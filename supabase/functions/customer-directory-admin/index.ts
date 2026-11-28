@@ -30,7 +30,7 @@ Deno.serve(async(req:Request)=>{
   if(!profile)return reply(404,{error:"customer_not_found"});
   const [{data:customer,error:customerError},{data:bookings,error:bookingError},{data:userResult,error:userError}]=await Promise.all([
    admin.from("customer_profiles").select("full_name,phone,updated_at").eq("owner_hash",customerId).maybeSingle(),
-   admin.from("customer_bookings").select("waybill,pickup,dropoff,vehicle,price,customer_total_cents,voucher_discount_cents,voucher_code,payment_method,payment_source,paid_at,completed_at,scheduled_at,status,created_at,refunded_at,assigned_driver").eq("owner_hash",customerId).order("created_at",{ascending:false}).limit(100),
+   admin.from("customer_bookings").select("waybill,pickup,dropoff,vehicle,price,customer_total_cents,voucher_discount_cents,voucher_code,payment_method,payment_source,paid_at,completed_at,scheduled_at,status,created_at,refunded_at,assigned_driver",{count:"exact"}).eq("owner_hash",customerId).order("created_at",{ascending:false}).limit(100),
    admin.auth.admin.getUserById(String(customerId))
   ]);
   if(customerError)return reply(500,{error:"customer_details_lookup_failed"});
@@ -44,7 +44,7 @@ Deno.serve(async(req:Request)=>{
    id:profile.id,full_name:customer?.full_name||profile.full_name||"Customer",phone:customer?.phone||profile.phone||"",
    email:userResult.user?.email||"",account_status:profile.account_status,created_at:profile.created_at,
    updated_at:customer?.updated_at||profile.updated_at,last_sign_in_at:userResult.user?.last_sign_in_at||null,
-   total_bookings:rows.length,completed_bookings:completed,active_bookings:active,total_spend_cents:totalSpend,
+   total_bookings:bookingCount||0,completed_bookings:completed,active_bookings:active,total_spend_cents:totalSpend,
    bookings:rows
   }});
  }
