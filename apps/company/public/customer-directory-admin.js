@@ -43,7 +43,7 @@
   const seq=++request;status.textContent='Loading customer records…';
   pageSize=Number($('#customer-directory-size').value)||25;
   try{
-   const data=await call({action:'list',page,page_size:pageSize,search:'',status:$('#customer-directory-status').value});
+   const data=await call({action:'list',page,page_size:pageSize,search:$('#customer-directory-search').value.trim(),status:$('#customer-directory-status').value});
    if(seq!==request)return;
    rows=data.customers||[];summary=data.summary||{};totalPages=Math.max(1,Number(data.total_pages)||1);
    $('#customer-directory-total').textContent=String(summary.total_customers??'—');
@@ -78,7 +78,7 @@
  $('#customer-directory-next').addEventListener('click',()=>{if(page<totalPages){page++;load();}});
  $('#customer-directory-status').addEventListener('change',()=>{page=1;load();});
  $('#customer-directory-size').addEventListener('change',()=>{page=1;load();});
- $('#customer-directory-search').addEventListener('input',()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>{page=1;renderRows();},180);});
+ $('#customer-directory-search').addEventListener('input',()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>{page=1;load();},250);});
  $('#customer-detail-close').addEventListener('click',()=>{detail.hidden=true;});
  $('#customer-directory-export').addEventListener('click',()=>{
   const csvRows=[['Customer ID','Name','Email','Phone','Account status','Registered','Deliveries','Active deliveries','Recorded spend (ZAR)'],...rows.map(r=>[r.id,r.full_name,r.email,r.phone,r.account_status,r.created_at,r.total_bookings,r.active_bookings,(Number(r.total_spend_cents||0)/100).toFixed(2)])];
