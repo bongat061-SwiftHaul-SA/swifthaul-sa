@@ -57,7 +57,12 @@ Deno.serve(async(req:Request)=>{
  if(status==="active"||status==="suspended"||status==="pending")query=query.eq("account_status",status);
  if(search){
   const term=search.replace(/[,%()]/g," ").trim();
-  if(term)query=query.or("full_name.ilike.%"+term+"%,phone.ilike.%"+term+"%,id.ilike.%"+term+"%");
+  if(term.includes("@")){
+   const matched:string[]=[];let authPage=1;
+   while(authPage<=20){const {data,error}=await admin.auth.admin.listUsers({page:authPage,perPage:1000});if(error)return reply(500,{error:"customer_email_search_failed"});const users=data?.users||[];for(const user of users){if(String(user.email||"").toLowerCase().includes(term.toLowerCase()))matched.push(user.id);}if(users.length<1000)break;authPage++;}
+   if(matched.length)query=query.in("id",matched);else query=query.eq("id","00000000-0000-0000-0000-000000000000");
+  }else if(uuid(term))query=query.eq("id",term);
+  else if(term)query=query.or("full_name.ilike.%"+term+"%,phone.ilike.%"+term+"%");
  }
  const start=(page-1)*pageSize;
  const {data:profiles,error:profilesError,count}=await query.range(start,start+pageSize-1);
