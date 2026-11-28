@@ -8,7 +8,11 @@
  const money=cents=>'R'+(Number(cents||0)/100).toFixed(2);
  const makeSection=(id,title,description)=>{
   let el=panel.querySelector('#'+id);
-  if(!el){el=document.createElement('section');el.id=id;el.className='panel';el.style.marginTop='18px';panel.append(el);}
+  if(!el){
+   el=document.createElement('section');el.id=id;el.className='panel';el.style.marginTop='18px';
+   const roundDetails=panel.querySelector('#dash-rewards-round-review');
+   if(id==='dash-rewards-notifications'&&roundDetails)panel.insertBefore(el,roundDetails);else panel.append(el);
+  }
   el.replaceChildren();
   const h=document.createElement('h3');h.textContent=title;el.append(h);
   if(description){const p=document.createElement('p');p.className='subtle';p.textContent=description;el.append(p);}
@@ -17,7 +21,15 @@
  };
  const notifications=makeSection('dash-rewards-notifications','Vouchers awaiting redemption','');
  notifications.closest('section').hidden=true;
- const cashoutQueue=makeSection('dash-rewards-cashouts','R150 cash-out requests','Verify the request, make the R150 bank transfer manually, then record the cleared payment reference. Rejecting a request leaves the customer’s points available.');
+ const cashoutDetails=document.createElement('details');
+ cashoutDetails.id='dash-rewards-cashouts-details';
+ cashoutDetails.style.marginTop='14px';
+ const cashoutSummary=document.createElement('summary');
+ cashoutSummary.textContent='Cash-out requests (separate from vouchers)';
+ cashoutDetails.append(cashoutSummary);
+ panel.append(cashoutDetails);
+ const cashoutQueue=makeSection('dash-rewards-cashouts','R150 cash-out requests','Verify the R150 bank transfer manually, then record the cleared payment reference.');
+ cashoutDetails.append(cashoutQueue.closest('section'));
  const empty=(target,message)=>{const p=document.createElement('p');p.className='subtle';p.textContent=message;target.append(p);};
  async function loadNotifications(client){
   notifications.textContent='Checking for customer voucher redemption requests…';
@@ -49,7 +61,19 @@
       ?'Voucher redeemed and issued successfully.'
       :'Voucher request rejected.';
      await load();
-    }catch(e){status.textContent=e?.message||'Could not save voucher review. Refresh and retry.';approve.disabled=false;reject.disabled=false;}
+    }catch(e){
+     let detail=e?.message||'Could not save voucher review. Refresh and retry.';
+     try{const payload=await e?.context?.clone?.().json();if(payload?.error)detail=payload.error;}catch{}
+     const friendly={
+      claim_not_pending:'This voucher has already been reviewed. Refresh the page to see its current status.',
+      active_administrator_required:'Your Admin account is not active for voucher approvals. Sign out and back in, or contact the account administrator.',
+      insufficient_available_points:'The customer no longer has enough unused points for this voucher.',
+      cashout_pending:'This customer has a cash-out request pending. Resolve it before redeeming a voucher.',
+      voucher_claim_review_failed:'The voucher could not be redeemed. The server recorded a review error; retry after refreshing.'
+     };
+     status.textContent=friendly[detail]||detail;
+     approve.disabled=false;reject.disabled=false;
+    }
    };
    approve.addEventListener('click',()=>review('approve'));
    reject.addEventListener('click',()=>review('reject'));
