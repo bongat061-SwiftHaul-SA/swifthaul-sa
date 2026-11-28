@@ -79,13 +79,21 @@ function observeCustomerOrderUpdates(orders) {
   const next=new Map();
   for(const order of orders||[]){
     const previous=knownCustomerOrderStates.get(order.waybill);
-    const assigned=Boolean(order.assigned_driver)||['assigned','accepted','picked_up','in_transit'].includes(String(order.status||'').toLowerCase());
+    const status=String(order.status||'').toLowerCase();
+    const assigned=Boolean(order.assigned_driver)||['assigned','accepted','picked_up','in_transit'].includes(status);
+    const approved=['approved','admin_approved','booking_approved','confirmed'].includes(status);
     const offerStatus=String(order.counter_offer_status||'').toLowerCase();
     if(!firstCustomerOrderLoad&&previous){
-      if(!previous.assigned&&assigned)notifyCustomer('A driver has been found for delivery '+order.waybill+'.');
+      if(!previous.approved&&approved){
+        notifyCustomer('Your booking '+order.waybill+' has been approved.');
+        window.dispatchEvent(new CustomEvent('swifthaul:dash-notification',{detail:{kind:'booking_approved',title:'Your booking has been approved',body:'Booking '+order.waybill+' is approved. Open your booking to view the details.',url:'#ordersContainer'}}));
+      }else if(!previous.assigned&&assigned){
+        notifyCustomer('A driver has been found for delivery '+order.waybill+'.');
+        window.dispatchEvent(new CustomEvent('swifthaul:dash-notification',{detail:{kind:'driver_assigned',title:'A driver has been found',body:'A driver has been assigned to delivery '+order.waybill+'. Open your booking to view the details.',url:'#ordersContainer'}}));
+      }
       if(previous.offerStatus!=='accepted'&&offerStatus==='accepted')notifyCustomer('Your counter-offer for delivery '+order.waybill+' has been accepted.');
     }
-    next.set(order.waybill,{assigned,offerStatus});
+    next.set(order.waybill,{assigned,approved,offerStatus});
   }
   knownCustomerOrderStates=next;
   firstCustomerOrderLoad=false;
