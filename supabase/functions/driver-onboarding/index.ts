@@ -84,6 +84,9 @@ Deno.serve(async(req:Request)=>{
  const requiredFiles:string[]=[];
 if(!["sa_citizen","foreign_national"].includes(identityType))return reply(400,{error:"valid_identity_type_required"});
  if(text(form.get("background_consent"),5)!=="on")return reply(400,{error:"background_verification_consent_required"});
+ const driverTermsVersion="2026-11-29-driver-onboarding-terms-v1";
+ if(text(form.get("terms_accepted"),5)!=="on")return reply(400,{error:"driver_terms_acceptance_required"});
+ const driverTermsAcceptedAt=new Date().toISOString();
  if(email.toLowerCase()!==(u.user.email||"").toLowerCase())return reply(400,{error:"application_email_must_match_signed_in_account"});
  if(!validDate(dob)||Date.parse(dob+"T00:00:00")>Date.now())return reply(400,{error:"valid_date_of_birth_required"});
  const birth=new Date(dob+"T00:00:00"),today=new Date();let applicantAge=today.getFullYear()-birth.getFullYear();if(today.getMonth()<birth.getMonth()||(today.getMonth()===birth.getMonth()&&today.getDate()<birth.getDate()))applicantAge--;if(applicantAge<18)return reply(400,{error:"driver_must_be_at_least_18"});
@@ -166,8 +169,10 @@ if(!["sa_citizen","foreign_national"].includes(identityType))return reply(400,{e
    encryptGcm(db,account)
   ]);
   if(identityCipher.error||bankCipher.error||!identityCipher.data||!bankCipher.data)throw new Error("secure_pii_encryption_unavailable");
-  const {error:saveError}=await db.from("driver_onboarding_applications").upsert({driver_user_id:u.user.id,identity_type:identityType,identity_details:{},identity_details_encrypted:identityCipher,licence_details:licence,vehicle_details:vehicle,banking_details:{},banking_details_encrypted:bankCipher,verification_status:"pending",submitted_at:new Date().toISOString(),updated_at:new Date().toISOString()},{onConflict:"driver_user_id"});
+  const {error:saveError}=await db.from("driver_onboarding_applications").upsert({driver_user_id:u.user.id,identity_type:identityType,identity_details:{},identity_details_encrypted:identityCipher,licence_details:licence,vehicle_details:vehicle,banking_details:{},banking_details_encrypted:bankCipher,verification_status:"pending",terms_version:driverTermsVersion,terms_accepted_at:driverTermsAcceptedAt,background_consent_at:driverTermsAcceptedAt,submitted_at:new Date().toISOString(),updated_at:new Date().toISOString()},{onConflict:"driver_user_id"});
   if(saveError)throw new Error("application_save_failed");
+  const {error:legalRecordError}=await db.from("legal_acceptance_register").insert({party_type:"driver",user_id:u.user.id,reference_type:"driver_application",reference_id:u.user.id,terms_version:driverTermsVersion,accepted_at:driverTermsAcceptedAt,acceptance_method:"checkbox",source_table:"driver_onboarding_applications",source_record_id:u.user.id}).select("id").maybeSingle();
+  if(legalRecordError)throw new Error("driver_terms_acceptance_record_failed");
   const bankDetailsCipher=bankCipher;
   if(bankDetailsCipher.error)throw new Error("secure_profile_pii_encryption_failed");
   const {error:profileSaveError}=await db.from("driver_profiles").update({
