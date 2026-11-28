@@ -100,11 +100,11 @@ if(panel){
     catch(error){status.textContent=error.message;}
     finally{button.disabled=false;}
   }
-  async function reviewDocument(driver,doc,reviewStatus,button){
+  async function reviewDocument(driver,doc,reviewStatus,button,rejectionReason=''){
     button.disabled=true;
     try{
-      await call('POST',{action:'review_document',user_id:driver.user_id,document_id:doc.id,review_status:reviewStatus==='accepted'?'approved':reviewStatus});
-      await load();status.textContent='Document review saved.';
+      await call('POST',{action:'review_document',user_id:driver.user_id,document_id:doc.id,review_status:reviewStatus==='accepted'?'approved':reviewStatus,...(reviewStatus==='rejected'?{rejection_reason:rejectionReason}:{})});
+      await load();status.textContent=reviewStatus==='rejected'?'Document rejected. The reason has been saved.':'Document review saved.';
     }catch(error){status.textContent=error.message;}
     finally{button.disabled=false;}
   }
@@ -158,7 +158,7 @@ if(panel){
     if(!docs.length){const missing=document.createElement('p');missing.textContent='No documents uploaded yet.';reviewPanel.append(missing);}
     for(const doc of docs){
       const row=document.createElement('p');
-      row.textContent=doc.document_type.replaceAll('_',' ')+' · '+doc.review_status+' · '+doc.original_name+' ';
+      row.textContent=doc.document_type.replaceAll('_',' ')+' · '+doc.review_status+' · '+doc.original_name+(doc.rejection_reason?' · Rejection reason: '+doc.rejection_reason:'')+' ';
       if(doc.signed_url){const link=document.createElement('a');link.href=doc.signed_url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='View securely';row.append(link);}
       reviewPanel.append(row);
       if(doc.review_status!=='accepted'){
@@ -167,7 +167,7 @@ if(panel){
       }
       if(doc.review_status!=='rejected'){
         const reject=document.createElement('button');reject.type='button';reject.textContent='Reject document';
-        reject.addEventListener('click',()=>reviewDocument(driver,doc,'rejected',reject));reviewPanel.append(reject);
+        reject.addEventListener('click',()=>{const reason=window.prompt('Enter the reason this document is being rejected (required):');if(reason===null)return;if(reason.trim().length<3){status.textContent='Enter a rejection reason of at least 3 characters.';return;}reviewDocument(driver,doc,'rejected',reject,reason.trim());});reviewPanel.append(reject);
       }
     }
     const button=(label,action)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.addEventListener('click',()=>review(driver,action,b));reviewPanel.append(b);};
