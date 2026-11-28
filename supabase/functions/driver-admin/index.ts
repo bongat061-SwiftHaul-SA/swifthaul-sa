@@ -138,6 +138,9 @@ Deno.serve(async(req:Request)=>{
   return reply(200,{criminal_background_clearance:data.criminal_background_clearance,can_go_online:eligible===true});
  }
  if(body.action==="activate"){
+  const {data:isTestDriver,error:testDriverError}=await admin.rpc("is_swifthaul_staging_test_driver",{p_driver_user_id:driverId});
+  if(testDriverError)return reply(500,{error:"staging_test_driver_guard_failed"});
+  if(isTestDriver===true)return reply(409,{error:"staging_test_driver_must_use_test_only_dispatch"});
   const {data:profile,error:profileError}=await admin.from("driver_profiles").select("user_id,identity_type,prdp_holder,criminal_background_clearance,license_expiry,bank_details_encrypted,account_number_aesgcm,sa_id_number_aesgcm,passport_number_aesgcm,paystack_recipient_code").eq("user_id",driverId).maybeSingle();
   if(profileError)return reply(500,{error:"driver_profile_lookup_failed"});
   if(!profile)return reply(404,{error:"driver_not_found"});
