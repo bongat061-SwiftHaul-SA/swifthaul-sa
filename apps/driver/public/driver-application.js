@@ -10,7 +10,7 @@ for(const child of original){
  if(child.tagName==="H4")continue;
  if(child===documentBlock){stepPanels[1].append(child);continue;}
  const control=child.matches("label")?child.querySelector("[name]"):null;
- if(control){const index=wizardByName.get(control.name);stepPanels[index===undefined?5:index].append(child);}
+ if(control){const index=wizardByName.get(control.name);stepPanels[index===undefined?1:index].append(child);}
  else if(child.tagName==="BUTTON"){stepPanels[1].append(child);}
  else if(child.id==="driver-documents-status")continue;
  else stepPanels[1].append(child);
