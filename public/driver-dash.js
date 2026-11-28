@@ -49,8 +49,8 @@
   const canvas=overlay.querySelector('canvas'), ctx=canvas.getContext('2d');
   const scoreEl=overlay.querySelector('[data-dash-score]'), timeEl=overlay.querySelector('[data-dash-time]'), bestEl=overlay.querySelector('[data-dash-best]');
   const startBtn=overlay.querySelector('[data-dash-start]'), message=overlay.querySelector('.driver-dash-message');
-  const notice=overlay.querySelector('[data-dash-notice]'), noticeTitle=overlay.querySelector('[data-dash-notice-title]'), noticeBody=overlay.querySelector('[data-dash-notice-body']);
-  const savedButton=overlay.querySelector('[data-dash-saved]'), savedCount=overlay.querySelector('[data-dash-saved-count']);
+  const notice=overlay.querySelector('[data-dash-notice]'), noticeTitle=overlay.querySelector('[data-dash-notice-title]'), noticeBody=overlay.querySelector('[data-dash-notice-body]');
+  const savedButton=overlay.querySelector('[data-dash-saved]'), savedCount=overlay.querySelector('[data-dash-saved-count]');
   let activeNotice=null, gamePaused=false;
   const savedKey='swifthaul-driver-dash-saved-updates';
   function readSaved(){try{return JSON.parse(localStorage.getItem(savedKey)||'[]').filter(x=>x&&x.title);}catch{return [];}}
