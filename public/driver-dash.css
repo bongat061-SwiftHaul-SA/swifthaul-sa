@@ -92,3 +92,8 @@ body.driver-dash-open{overflow:hidden;overscroll-behavior:none}
 .driver-dash-saved-updates{position:absolute;z-index:6;right:12px;top:calc(env(safe-area-inset-top,0px) + 56px);padding:7px 10px;border:1px solid #657181;border-radius:99px;background:#26313e;color:#f4f6f8;font-size:10px;font-weight:800}
 .driver-dash-saved-updates span{display:inline-grid;place-items:center;min-width:17px;height:17px;margin-left:4px;border-radius:99px;background:#e2e6ea;color:#1b222a}
 @media(min-width:700px){.driver-dash-notice{left:22px;right:22px}}
+
+/* Driver Dash optional sound control */
+.driver-dash-header-actions{display:flex;align-items:center;gap:8px}
+.driver-dash-sound{min-height:36px;padding:0 11px;border:1px solid #657181;border-radius:999px;background:#26313e;color:#f4f6f8;font-size:10px;font-weight:800;white-space:nowrap}
+.driver-dash-sound[aria-pressed="true"]{background:#e6e9ed;color:#1b222a;border-color:#e6e9ed}
