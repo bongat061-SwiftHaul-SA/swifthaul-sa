@@ -33,6 +33,13 @@
         <details class="driver-dash-how"><summary>Rewards rules and conditions <span>Read more</span></summary><div class="driver-dash-how-content"><p><strong>Play and earn:</strong> Each 30-second run can earn reward points when you are signed in. Guest and offline games are for fun only. Every submitted round is checked by SwiftHaul Admin before points are credited.</p><p><strong>Voucher stages:</strong> Reach 1,000 points for R10, 2,500 points for R20, or 5,000 points for R40. You can choose to claim a stage when it becomes available. A voucher is only usable after Admin approval and reduces a delivery quote of R200 or more. SwiftHaul absorbs the discount; driver earnings are not reduced.</p><p><strong>Save towards R150:</strong> Instead of claiming voucher stages, you can keep your unused points and work towards 25,000 unused points. At 25,000, you may choose to keep your points or request the optional R150 cash-out. The request is reviewed by Admin.</p><p><strong>Cash-out conditions:</strong> If Admin rejects the cash-out, your points remain intact. While a cash-out is pending, reward earning and voucher actions are paused. After Admin confirms the R150 payment, all remaining unused points and unredeemed milestone rewards are forfeited. Reaching 25,000 points does not automatically submit a request.</p><p><strong>Fair play:</strong> Game rewards never change delivery prices, driver matching or driver earnings. Admin verification applies to every game round and reward claim.</p></div></details>
       </div></details>
       <div class="driver-dash-stats"><span>Score <strong data-dash-score>0</strong></span><span>Time <strong data-dash-time>30</strong>s</span><span>Best <strong data-dash-best>0</strong></span></div>
+      <section class="driver-dash-notice" data-dash-notice hidden role="alertdialog" aria-live="assertive" aria-labelledby="dash-notice-title">
+        <div class="driver-dash-notice-top"><span>SWIFTHAUL UPDATE</span><button type="button" data-dash-notice-x aria-label="Save for later">×</button></div>
+        <h3 id="dash-notice-title" data-dash-notice-title>New update</h3>
+        <p data-dash-notice-body></p>
+        <div class="driver-dash-notice-actions"><button type="button" data-dash-notice-open>Open</button><button type="button" data-dash-notice-minimise>Minimise</button><button type="button" data-dash-notice-later>Later</button></div>
+      </section>
+      <button type="button" class="driver-dash-saved-updates" data-dash-saved hidden>Saved updates <span data-dash-saved-count>0</span></button>
       <canvas class="driver-dash-canvas" width="360" height="480" aria-label="Delivery van game. Use the left and right controls to collect parcels and avoid traffic obstacles."></canvas>
       <p class="driver-dash-message" role="status" aria-live="polite">Tap Start, then steer left and right to collect parcels.</p>
       <div class="driver-dash-controls"><button type="button" data-dash-left aria-label="Steer left">←</button><button type="button" data-dash-start>Start game</button><button type="button" data-dash-right aria-label="Steer right">→</button></div>
@@ -42,6 +49,25 @@
   const canvas=overlay.querySelector('canvas'), ctx=canvas.getContext('2d');
   const scoreEl=overlay.querySelector('[data-dash-score]'), timeEl=overlay.querySelector('[data-dash-time]'), bestEl=overlay.querySelector('[data-dash-best]');
   const startBtn=overlay.querySelector('[data-dash-start]'), message=overlay.querySelector('.driver-dash-message');
+  const notice=overlay.querySelector('[data-dash-notice]'), noticeTitle=overlay.querySelector('[data-dash-notice-title]'), noticeBody=overlay.querySelector('[data-dash-notice-body']);
+  const savedButton=overlay.querySelector('[data-dash-saved]'), savedCount=overlay.querySelector('[data-dash-saved-count']);
+  let activeNotice=null, gamePaused=false;
+  const savedKey='swifthaul-driver-dash-saved-updates';
+  function readSaved(){try{return JSON.parse(localStorage.getItem(savedKey)||'[]').filter(x=>x&&x.title);}catch{return [];}}
+  function writeSaved(items){try{localStorage.setItem(savedKey,JSON.stringify(items.slice(-20)));}catch{}updateSavedButton();}
+  function updateSavedButton(){const n=readSaved().length;savedButton.hidden=!n;savedCount.textContent=String(n);}
+  function pauseGame(){if(!running||gamePaused)return;gamePaused=true;cancelAnimationFrame(raf);draw();}
+  function resumeGame(){if(!running||!gamePaused)return;gamePaused=false;lastTime=0;raf=requestAnimationFrame(tick);}
+  function saveNotice(item){const list=readSaved();list.push({...item,savedAt:new Date().toISOString()});writeSaved(list);}
+  function dismissNotice(mode){if(!activeNotice)return;const item=activeNotice;activeNotice=null;notice.hidden=true;if(mode==='later')saveNotice(item);if(mode==='minimise'||mode==='later')resumeGame();}
+  function showNotice(item){if(!item||!item.title)return;if(!overlay.hidden&&running){activeNotice={title:String(item.title).slice(0,100),body:String(item.body||'').slice(0,240),url:item.url||'#ordersContainer',kind:item.kind||'update'};noticeTitle.textContent=activeNotice.title;noticeBody.textContent=activeNotice.body;notice.hidden=false;pauseGame();}else{const banner=document.getElementById('customer-alert-banner');const label=banner&&banner.querySelector('[data-customer-alert-text]');if(banner&&label){label.textContent=String(item.title)+(item.body?' · '+String(item.body):'');banner.hidden=false;}}}
+  window.SwiftHaulDashNotify=showNotice;
+  overlay.querySelector('[data-dash-notice-open]').addEventListener('click',()=>{const target=activeNotice&&activeNotice.url||'#ordersContainer';dismissNotice('open');close();if(target.startsWith('http'))window.location.assign(target);else{window.location.hash=target;const node=document.querySelector(target);if(node)node.scrollIntoView({behavior:'smooth',block:'start'});}});
+  overlay.querySelector('[data-dash-notice-minimise]').addEventListener('click',()=>dismissNotice('minimise'));
+  overlay.querySelector('[data-dash-notice-later]').addEventListener('click',()=>dismissNotice('later'));
+  overlay.querySelector('[data-dash-notice-x]').addEventListener('click',()=>dismissNotice('later'));
+  savedButton.addEventListener('click',()=>{const list=readSaved();if(!list.length)return;const next=list[0];noticeTitle.textContent='Saved update';noticeBody.textContent=next.title+(next.body?' · '+next.body:'');notice.hidden=false;activeNotice={...next,url:next.url||'#ordersContainer'};savedButton.hidden=true;});
+  updateSavedButton();
   const rewardsPanel=overlay.querySelector('[data-dash-rewards]'), rewardProgress=overlay.querySelector('[data-reward-progress]'), rewardFill=overlay.querySelector('[data-reward-fill]'), rewardBest=overlay.querySelector('[data-reward-best]'), rewardHistory=overlay.querySelector('[data-reward-history]'), rewardWallet=overlay.querySelector('[data-reward-wallet]');
   let rewardRoundId=null, rewardEligible=false, rewardSubmitting=false, rewardSummary=null, lifetimeRewardPoints=0, hardMode=false;
   function signedInCustomer(){return document.body.dataset.authState==='authenticated'&&document.body.dataset.guestPreview!=='true'&&!!window.swiftHaulSupabase;}
@@ -130,6 +156,7 @@
   }
   function tick(now){
     if(!running)return;
+    if(gamePaused)return;
     const dt=Math.min(40,now-lastTime||16);lastTime=now;frame+=dt;
     if(frame-lastSpawn>(hardMode?500:650)){items.push({lane:Math.floor(Math.random()*3),y:-20,type:hardMode?(Math.random()<.56?'parcel':Math.random()<.37?'cone':Math.random()<.5?'car':'tree'):(Math.random()<.68?'parcel':'cone')});lastSpawn=frame}
     items.forEach(o=>o.y+=dt*(hardMode?.29:.23));
@@ -145,7 +172,7 @@
   overlay.querySelector('[data-dash-left]').addEventListener('click',()=>move(-1));
   overlay.querySelector('[data-dash-right]').addEventListener('click',()=>move(1));
   startBtn.addEventListener('click',()=>{void start()});
-  function close(){running=false;cancelAnimationFrame(raf);overlay.hidden=true;document.body.classList.remove('driver-dash-open');launch.focus()}
+  function close(){running=false;gamePaused=false;activeNotice=null;notice.hidden=true;cancelAnimationFrame(raf);overlay.hidden=true;document.body.classList.remove('driver-dash-open');launch.focus()}
   overlay.querySelector('.driver-dash-close').addEventListener('click',close);
   launch.addEventListener('click',()=>{overlay.hidden=false;document.body.classList.add('driver-dash-open');draw();overlay.querySelector('.driver-dash-close').focus()});
   overlay.addEventListener('click',e=>{if(e.target===overlay)close()});
@@ -155,6 +182,9 @@
   const launchHint = launch.querySelector('small');
   window.addEventListener('swifthaul:no-drivers',()=>{launch.hidden=false;if(launchHint)launchHint.textContent='No drivers showing nearby? Play a quick delivery run while you wait.'});
   window.addEventListener('swifthaul:drivers-available',()=>{launch.hidden=false;if(launchHint)launchHint.textContent='Take a quick delivery run while you explore SwiftHaul.'});
+  let lastDriverNoticeAt=0;
+  window.addEventListener('swifthaul:drivers-available',event=>{const now=Date.now();if(now-lastDriverNoticeAt<120000)return;lastDriverNoticeAt=now;showNotice({kind:'driver_available',title:'A driver is available nearby',body:'There are '+Number(event.detail&&event.detail.count||1)+' online driver(s) showing in this area. Open your booking to continue.',url:'#ordersContainer'});});
+  window.addEventListener('swifthaul:dash-notification',event=>showNotice(event.detail||{}));
   return true;
   }
   if (!boot()) {
