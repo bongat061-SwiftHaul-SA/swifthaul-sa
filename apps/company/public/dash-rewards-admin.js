@@ -32,52 +32,47 @@
  cashoutDetails.append(cashoutQueue.closest('section'));
  const empty=(target,message)=>{const p=document.createElement('p');p.className='subtle';p.textContent=message;target.append(p);};
  async function loadNotifications(client){
-  notifications.textContent='Checking for customer voucher redemption requests…';
+  notifications.textContent='Checking for voucher redemption requests…';
   const {data,error}=await client.functions.invoke('customer-dash-rewards',{body:{action:'list_pending_voucher_claims'}});
   if(error)throw error;
   const rows=data?.pending_voucher_claims||[];
   notifications.replaceChildren();
   const section=notifications.closest('section');
   section.hidden=false;
-  if(!rows.length){empty(notifications,'No vouchers are waiting for redemption.');return;}
+  if(!rows.length){empty(notifications,'No vouchers are waiting to be redeemed.');return;}
   rows.forEach(row=>{
    const card=document.createElement('article');card.className='panel';card.style.margin='10px 0';
    const title=document.createElement('h4');title.textContent=money(row.reward_cents)+' voucher · '+(row.customer_name||'Customer');card.append(title);
-   const meta=document.createElement('p');meta.className='subtle';
-   meta.textContent='Requested '+(row.claim_requested_at?new Date(row.claim_requested_at).toLocaleString('en-ZA'):'—');
-   card.append(meta);
-   const actions=document.createElement('div');actions.className='driver-dash-controls';
-   const approve=document.createElement('button');approve.type='button';approve.className='primary';approve.textContent='Redeem voucher';
-   const reject=document.createElement('button');reject.type='button';reject.textContent='Reject';
-   const review=async(decision)=>{
-    if(decision==='approve'&&!window.confirm('Redeem this voucher for '+money(row.reward_cents)+'?'))return;
-    if(decision==='reject'&&!window.confirm('Reject this voucher request?'))return;
-    approve.disabled=true;reject.disabled=true;status.textContent='Saving voucher review…';
+   const redeem=document.createElement('button');redeem.type='button';redeem.className='primary';redeem.textContent='Redeem';
+   redeem.addEventListener('click',async()=>{
+    if(!window.confirm('Approve and issue this '+money(row.reward_cents)+' voucher?'))return;
+    redeem.disabled=true;status.textContent='Approving voucher…';
     try{
-     const {data,error}=await client.functions.invoke('customer-dash-rewards',{body:{action:'review_voucher_claim',milestone_id:row.id,decision,note:''}});
-     if(error)throw error;
-     if(data?.error)throw new Error(data.error);
-     status.textContent=decision==='approve'
-      ?'Voucher redeemed and issued successfully.'
-      :'Voucher request rejected.';
+     const response=await client.functions.invoke('customer-dash-rewards',{body:{action:'review_voucher_claim',milestone_id:row.id,decision:'approve',note:''}});
+     if(response.error){
+      let reason=response.error.message||'voucher_claim_review_failed';
+      try{const payload=await response.error.context?.clone?.().json();if(payload?.error)reason=payload.error;}catch{}
+      const messages={
+       claim_not_pending:'This voucher has already been processed. Refresh to see its latest status.',
+       active_administrator_required:'Your Admin account is not active for voucher approvals. Sign out and back in.',
+       insufficient_available_points:'The customer no longer has enough unused points for this voucher.',
+       cashout_pending:'This customer has a pending cash-out request. Resolve it before redeeming this voucher.',
+       voucher_claim_review_failed:'The server could not issue this voucher. Refresh and try again.'
+      };
+      throw new Error(messages[reason]||reason);
+     }
+     const result=response.data?.result;
+     if(response.data?.ok!==true||result?.status!=='approved'||!result?.voucher_code){
+      throw new Error(response.data?.error||'The server did not confirm voucher issuance. Refresh and retry.');
+     }
+     status.textContent='Voucher issued successfully: '+result.voucher_code+'.';
      await load();
     }catch(e){
-     let detail=e?.message||'Could not save voucher review. Refresh and retry.';
-     try{const payload=await e?.context?.clone?.().json();if(payload?.error)detail=payload.error;}catch{}
-     const friendly={
-      claim_not_pending:'This voucher has already been reviewed. Refresh the page to see its current status.',
-      active_administrator_required:'Your Admin account is not active for voucher approvals. Sign out and back in, or contact the account administrator.',
-      insufficient_available_points:'The customer no longer has enough unused points for this voucher.',
-      cashout_pending:'This customer has a cash-out request pending. Resolve it before redeeming a voucher.',
-      voucher_claim_review_failed:'The voucher could not be redeemed. The server recorded a review error; retry after refreshing.'
-     };
-     status.textContent=friendly[detail]||detail;
-     approve.disabled=false;reject.disabled=false;
+     status.textContent=e?.message||'Could not redeem this voucher. Refresh and retry.';
+     redeem.disabled=false;
     }
-   };
-   approve.addEventListener('click',()=>review('approve'));
-   reject.addEventListener('click',()=>review('reject'));
-   actions.append(approve,reject);card.append(actions);notifications.append(card);
+   });
+   card.append(redeem);notifications.append(card);
   });
  }
  async function loadCashouts(client){
