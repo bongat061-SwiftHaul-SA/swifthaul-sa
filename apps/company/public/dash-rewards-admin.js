@@ -20,7 +20,7 @@
   return body;
  };
  const notifications=makeSection('dash-rewards-notifications','Vouchers awaiting redemption','');
- notifications.closest('section').hidden=true;
+ notifications.closest('section').hidden=false;
  const cashoutDetails=document.createElement('details');
  cashoutDetails.id='dash-rewards-cashouts-details';
  cashoutDetails.style.marginTop='14px';
@@ -38,8 +38,8 @@
   const rows=data?.pending_voucher_claims||[];
   notifications.replaceChildren();
   const section=notifications.closest('section');
-  if(!rows.length){section.hidden=true;return;}
   section.hidden=false;
+  if(!rows.length){empty(notifications,'No vouchers are waiting for redemption.');return;}
   rows.forEach(row=>{
    const card=document.createElement('article');card.className='panel';card.style.margin='10px 0';
    const title=document.createElement('h4');title.textContent=money(row.reward_cents)+' voucher · '+(row.customer_name||'Customer');card.append(title);
