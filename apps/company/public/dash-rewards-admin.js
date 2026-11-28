@@ -20,26 +20,42 @@
  const cashoutQueue=makeSection('dash-rewards-cashouts','R150 cash-out requests','Verify the request, make the R150 bank transfer manually, then record the cleared payment reference. Rejecting a request leaves the customer’s points available.');
  const empty=(target,message)=>{const p=document.createElement('p');p.className='subtle';p.textContent=message;target.append(p);};
  async function loadNotifications(client){
-  notifications.textContent='Loading customer notifications…';
-  const {data,error}=await client.functions.invoke('customer-dash-rewards',{body:{action:'list_admin_notifications'}});
+  notifications.textContent='Checking for customer voucher redemption requests…';
+  const {data,error}=await client.functions.invoke('customer-dash-rewards',{body:{action:'list_pending_voucher_claims'}});
   if(error)throw error;
-  const rows=(data?.notifications||[]).filter(row=>['voucher_claim','voucher_redemption'].includes(String(row.notification_type||'')));
+  const rows=data?.pending_voucher_claims||[];
   notifications.replaceChildren();
   const section=notifications.closest('section');
   if(!rows.length){section.hidden=true;return;}
   section.hidden=false;
   rows.forEach(row=>{
    const card=document.createElement('article');card.className='panel';card.style.margin='10px 0';
-   const h=document.createElement('h4');h.textContent=row.title;card.append(h);
-   const meta=document.createElement('p');meta.className='subtle';meta.textContent=(row.customer_name||'Customer')+' · '+(row.customer_email||row.customer_user_id)+' · '+new Date(row.created_at).toLocaleString('en-ZA');card.append(meta);
-   const msg=document.createElement('p');msg.textContent=row.message;card.append(msg);
-   if(row.read_at){const read=document.createElement('small');read.textContent='Read';card.append(read);}
-   else{
-    const button=document.createElement('button');button.type='button';button.textContent='Mark as read';
-    button.addEventListener('click',async()=>{button.disabled=true;try{const {error}=await client.functions.invoke('customer-dash-rewards',{body:{action:'mark_admin_notification_read',notification_id:row.id}});if(error)throw error;await loadNotifications(client);}catch{button.disabled=false;status.textContent='Could not update this notification.';}});
-    card.append(button);
-   }
-   notifications.append(card);
+   const title=document.createElement('h4');title.textContent=(row.customer_name||'Customer')+' · '+money(row.reward_cents)+' voucher';card.append(title);
+   const meta=document.createElement('p');meta.className='subtle';
+   meta.textContent=(row.customer_email||row.user_id)+' · '+Number(row.milestone_points||0).toLocaleString()+' points · Cycle '+(row.cycle_number||'—')+' · Requested '+(row.claim_requested_at?new Date(row.claim_requested_at).toLocaleString('en-ZA'):'—');
+   card.append(meta);
+   const explanation=document.createElement('p');explanation.textContent='Approval deducts the points and issues the voucher. Rejection leaves the customer’s points available.';card.append(explanation);
+   const note=document.createElement('textarea');note.rows=2;note.maxLength=500;note.placeholder='Optional Admin review note';note.style.width='100%';card.append(note);
+   const actions=document.createElement('div');actions.className='driver-dash-controls';
+   const approve=document.createElement('button');approve.type='button';approve.className='primary';approve.textContent='Approve voucher & deduct points';
+   const reject=document.createElement('button');reject.type='button';reject.textContent='Reject claim — keep points';
+   const review=async(decision)=>{
+    if(decision==='approve'&&!window.confirm('Approve this voucher? The customer’s points will be deducted and the voucher will be issued.'))return;
+    if(decision==='reject'&&!window.confirm('Reject this voucher request? The customer’s points will remain available.'))return;
+    approve.disabled=true;reject.disabled=true;status.textContent='Saving voucher review…';
+    try{
+     const {data,error}=await client.functions.invoke('customer-dash-rewards',{body:{action:'review_voucher_claim',milestone_id:row.id,decision,note:note.value}});
+     if(error)throw error;
+     if(data?.error)throw new Error(data.error);
+     status.textContent=decision==='approve'
+      ?'Voucher approved and issued. '+Number(row.milestone_points||0).toLocaleString()+' points deducted.'
+      :'Voucher request rejected. Customer points remain available.';
+     await load();
+    }catch(e){status.textContent=e?.message||'Could not save voucher review. Refresh and retry.';approve.disabled=false;reject.disabled=false;}
+   };
+   approve.addEventListener('click',()=>review('approve'));
+   reject.addEventListener('click',()=>review('reject'));
+   actions.append(approve,reject);card.append(actions);notifications.append(card);
   });
  }
  async function loadCashouts(client){
