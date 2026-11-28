@@ -108,6 +108,22 @@ if(panel){
     }catch(error){status.textContent=error.message;}
     finally{button.disabled=false;}
   }
+  function driverApprovalChecklist(driver){
+    const docs=driver.documents||[];
+    const identityType=driver.identity_type||driver.application?.identity_type||'sa_citizen';
+    const required=identityType==='sa_citizen'
+      ?[['id_front','SA ID — front'],['id_back','SA ID — back'],['profile_selfie','Profile selfie'],['licence_front','Driver licence — front'],['licence_back','Driver licence — back'],['vehicle_licence_disc','Vehicle licence disc'],['vehicle_insurance','Vehicle insurance'],['proof_of_address','Proof of address']]
+      :[['passport','Passport'],['work_permit','Work permit'],['licence_front','Driver licence — front'],['licence_back','Driver licence — back'],['vehicle_licence_disc','Vehicle licence disc'],['vehicle_insurance','Vehicle insurance'],['proof_of_address','Proof of address']];
+    const today=new Date().toISOString().slice(0,10);
+    const recentDate=new Date(Date.now()-92*86400000).toISOString().slice(0,10);
+    const expiryTypes=new Set(['licence_front','licence_back','vehicle_licence_disc','vehicle_insurance','passport','work_permit','enatis_certificate','fleet_lease_agreement','prdp']);
+    const valid=doc=>doc.verification_status==='approved'&&(!expiryTypes.has(doc.document_type)||(!!doc.expiry_date&&doc.expiry_date>=today))&&(!doc.expiry_date||doc.expiry_date>=today)&&(doc.document_type!=='proof_of_address'||!!doc.issued_at&&doc.issued_at>=recentDate&&doc.issued_at<=today);
+    const missing=required.filter(([type])=>!docs.some(doc=>doc.document_type===type&&valid(doc))).map(([,label])=>label);
+    if(!docs.some(doc=>['enatis_certificate','fleet_lease_agreement','vehicle_document'].includes(doc.document_type)&&valid(doc)))missing.push('eNaTIS certificate or fleet lease agreement / vehicle document');
+    if(driver.prdp_holder&&!docs.some(doc=>doc.document_type==='prdp'&&valid(doc)))missing.push('PrDP');
+    if(!driver.license_expiry||driver.license_expiry<today)missing.push('Current driver licence expiry recorded on driver profile');
+    return {missing,backgroundCleared:driver.criminal_background_clearance===true};
+  }
   function render(driver,unclassified){
     const card=document.createElement('article');card.className='order';
     const title=document.createElement('h3');title.textContent=driver.user_profiles?.full_name||'Driver applicant';
@@ -170,8 +186,42 @@ if(panel){
         reject.addEventListener('click',()=>{const reason=window.prompt('Enter the reason this document is being rejected (required):');if(reason===null)return;if(reason.trim().length<3){status.textContent='Enter a rejection reason of at least 3 characters.';return;}reviewDocument(driver,doc,'rejected',reject,reason.trim());});reviewPanel.append(reject);
       }
     }
-    const button=(label,action)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.addEventListener('click',()=>review(driver,action,b));reviewPanel.append(b);};
-    if(driver.verification_status!=='approved')button('Approve driver','approve');
+    const approval=driverApprovalChecklist(driver);
+    const complianceTitle=document.createElement('strong');complianceTitle.textContent='Final approval checklist';reviewPanel.append(complianceTitle);
+    const background=document.createElement('p');
+    background.textContent='Criminal background clearance: '+(approval.backgroundCleared?'Confirmed by Admin':'Not confirmed');
+    reviewPanel.append(background);
+    const backgroundNote=document.createElement('p');
+    backgroundNote.textContent='Only confirm clearance after the official background check has been completed and reviewed. This confirmation is recorded in the verification audit.';
+    reviewPanel.append(backgroundNote);
+    const backgroundButton=document.createElement('button');backgroundButton.type='button';
+    backgroundButton.textContent=approval.backgroundCleared?'Revoke background clearance':'Confirm background clearance';
+    backgroundButton.addEventListener('click',async()=>{
+      const next=!approval.backgroundCleared;
+      const prompt=next
+        ?'Confirm that you have reviewed the official background-check result and it clears this driver. This action will be recorded.'
+        :'Revoke this driver’s background clearance? They will no longer qualify for activation.';
+      if(!window.confirm(prompt))return;
+      backgroundButton.disabled=true;
+      try{
+        await call('POST',{user_id:driver.user_id,action:'set_background_clearance',cleared:next});
+        status.textContent=next?'Background clearance confirmed.':'Background clearance revoked.';
+        await load();
+      }catch(error){status.textContent=error.message;}
+      finally{backgroundButton.disabled=false;}
+    });
+    reviewPanel.append(backgroundButton);
+    const checklist=document.createElement('ul');checklist.className='driver-approval-checklist';
+    const backgroundItem=document.createElement('li');backgroundItem.textContent=(approval.backgroundCleared?'✓ ':'○ ')+'Criminal background clearance';checklist.append(backgroundItem);
+    for(const item of approval.missing){const li=document.createElement('li');li.textContent='○ '+item;checklist.append(li);}
+    if(!approval.missing.length&&approval.backgroundCleared){const ready=document.createElement('li');ready.textContent='✓ All visible approval requirements are satisfied. The server will run its final eligibility checks.';checklist.append(ready);}
+    reviewPanel.append(checklist);
+    const button=(label,action)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.addEventListener('click',()=>review(driver,action,b));reviewPanel.append(b);return b;};
+    if(driver.verification_status!=='approved'){
+      const approveButton=button('Approve driver','approve');
+      approveButton.disabled=!approval.backgroundCleared||approval.missing.length>0;
+      if(approveButton.disabled)approveButton.title='Complete the approval checklist before activation.';
+    }
     if(driver.verification_status!=='rejected')button('Reject application','reject');
     if(driver.verification_status==='approved')button('Suspend driver','suspend');
     list.append(card);
