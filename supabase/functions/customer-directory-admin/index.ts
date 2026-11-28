@@ -72,6 +72,8 @@ Deno.serve(async(req:Request)=>{
  const customerMap=new Map((customerProfiles||[]).map((row:any)=>[row.owner_hash,row]));
  const bookingMap=new Map<string,any[]>();
  for(const row of bookings||[]){const key=String(row.owner_hash);const list=bookingMap.get(key)||[];list.push(row);bookingMap.set(key,list);}
+ const authUsers=await Promise.all(ids.map(async(id:string)=>{const {data,error}=await admin.auth.admin.getUserById(id);return {id,email:error?"":data.user?.email||""};}));
+ const emailMap=new Map(authUsers.map((row:any)=>[row.id,row.email]));
  const rows=(profiles||[]).map((profile:any)=>{
   const contact:any=customerMap.get(profile.id)||{};
   const history=bookingMap.get(profile.id)||[];
