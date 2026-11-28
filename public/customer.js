@@ -55,7 +55,22 @@ async function customerApi(method, body) {
   const client = window.swiftHaulSupabase;
   if (!client) throw new Error('Customer sign-in connection is unavailable. Reload the page.');
   const { data, error } = await client.functions.invoke('customer-portal', { method, ...(body ? { body } : {}) });
-  if (error) throw new Error(data?.error || error.message || 'Customer service is unavailable.');
+  if (error) {
+    let serverError = data?.error || '';
+    try {
+      const response = error.context;
+      if (!serverError && response && typeof response.clone === 'function') {
+        const payload = await response.clone().json();
+        serverError = typeof payload?.error === 'string' ? payload.error : '';
+      }
+    } catch {}
+    const messages = {
+      voucher_invalid_already_used_or_not_redeemed: 'This Dash Rewards voucher has already been used or is no longer available. It cannot be applied to another booking.',
+      voucher_requires_quote_of_at_least_R200: 'Dash Rewards vouchers can only be used on delivery quotes of R200 or more.',
+      voucher_not_available_with_wallet_payment_yet: 'Dash Rewards vouchers cannot currently be combined with wallet payment. Choose Cash or another available payment method.'
+    };
+    throw new Error(messages[serverError] || serverError || error.message || 'Customer service is unavailable.');
+  }
   if (data?.error) throw new Error(data.error);
   return data;
 }
