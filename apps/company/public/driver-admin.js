@@ -110,17 +110,14 @@ if(panel){
   }
   function driverApprovalChecklist(driver){
     const docs=driver.documents||[];
-    const identityType=driver.identity_type||driver.application?.identity_type||'sa_citizen';
-    const required=identityType==='sa_citizen'
-      ?[['id_front','SA ID — front'],['id_back','SA ID — back'],['profile_selfie','Profile selfie'],['licence_front','Driver licence — front'],['licence_back','Driver licence — back'],['vehicle_licence_disc','Vehicle licence disc'],['vehicle_insurance','Vehicle insurance'],['proof_of_address','Proof of address']]
-      :[['passport','Passport'],['work_permit','Work permit'],['licence_front','Driver licence — front'],['licence_back','Driver licence — back'],['vehicle_licence_disc','Vehicle licence disc'],['vehicle_insurance','Vehicle insurance'],['proof_of_address','Proof of address']];
     const today=new Date().toISOString().slice(0,10);
-    const recentDate=new Date(Date.now()-92*86400000).toISOString().slice(0,10);
-    const expiryTypes=new Set(['licence_front','licence_back','vehicle_licence_disc','vehicle_insurance','passport','work_permit','enatis_certificate','fleet_lease_agreement','prdp']);
-    const valid=doc=>doc.verification_status==='approved'&&(!expiryTypes.has(doc.document_type)||(!!doc.expiry_date&&doc.expiry_date>=today))&&(!doc.expiry_date||doc.expiry_date>=today)&&(doc.document_type!=='proof_of_address'||!!doc.issued_at&&doc.issued_at>=recentDate&&doc.issued_at<=today);
-    const missing=required.filter(([type])=>!docs.some(doc=>doc.document_type===type&&valid(doc))).map(([,label])=>label);
-    if(!docs.some(doc=>['enatis_certificate','fleet_lease_agreement','vehicle_document'].includes(doc.document_type)&&valid(doc)))missing.push('eNaTIS certificate or fleet lease agreement / vehicle document');
-    if(driver.prdp_holder&&!docs.some(doc=>doc.document_type==='prdp'&&valid(doc)))missing.push('PrDP');
+    const valid=doc=>doc.verification_status==='approved'&&(!doc.expiry_date||doc.expiry_date>=today);
+    const has=types=>docs.some(doc=>types.includes(doc.document_type)&&valid(doc));
+    const missing=[];
+    if(!has(['drivers_licence','licence_front','licence_back']))missing.push('Driver’s licence');
+    if(!has(['vehicle_document','enatis_certificate']))missing.push('Vehicle certificate');
+    if(!has(['vehicle_licence_disc']))missing.push('Vehicle licence disc');
+    if(driver.prdp_holder&&!has(['prdp']))missing.push('PrDP');
     if(!driver.license_expiry||driver.license_expiry<today)missing.push('Current driver licence expiry recorded on driver profile');
     return {missing,backgroundCleared:driver.criminal_background_clearance===true};
   }
