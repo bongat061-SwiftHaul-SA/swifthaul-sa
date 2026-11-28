@@ -15,15 +15,19 @@
   const body=document.createElement('div');body.id=id+'-list';el.append(body);
   return body;
  };
- const notifications=makeSection('dash-rewards-notifications','Customer reward claims & notifications','Customers claim vouchers themselves or request cash-out. These requests appear here for Admin visibility; voucher claims do not require Admin to claim or issue the reward on the customer’s behalf.');
+ const notifications=makeSection('dash-rewards-notifications','Voucher redemption verification','This queue appears only after a customer submits a voucher redemption request from the Customer app. Reaching a points milestone alone does not create a verification item.');
+ notifications.closest('section').hidden=true;
  const cashoutQueue=makeSection('dash-rewards-cashouts','R150 cash-out requests','Verify the request, make the R150 bank transfer manually, then record the cleared payment reference. Rejecting a request leaves the customer’s points available.');
  const empty=(target,message)=>{const p=document.createElement('p');p.className='subtle';p.textContent=message;target.append(p);};
  async function loadNotifications(client){
   notifications.textContent='Loading customer notifications…';
   const {data,error}=await client.functions.invoke('customer-dash-rewards',{body:{action:'list_admin_notifications'}});
   if(error)throw error;
-  const rows=data?.notifications||[];notifications.replaceChildren();
-  if(!rows.length){empty(notifications,'No new customer reward claims or cash-out requests.');return;}
+  const rows=(data?.notifications||[]).filter(row=>['voucher_claim','voucher_redemption'].includes(String(row.notification_type||'')));
+  notifications.replaceChildren();
+  const section=notifications.closest('section');
+  if(!rows.length){section.hidden=true;return;}
+  section.hidden=false;
   rows.forEach(row=>{
    const card=document.createElement('article');card.className='panel';card.style.margin='10px 0';
    const h=document.createElement('h4');h.textContent=row.title;card.append(h);
