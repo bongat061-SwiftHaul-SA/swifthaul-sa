@@ -132,9 +132,18 @@
   if(termsLabel){
     const consent=document.createElement('div');
     consent.className='booking-review-consent';
+    const termsRead=document.createElement('p');
+    termsRead.className='booking-terms-read';
+    const termsLink=document.createElement('a');
+    termsLink.className='booking-terms-link';
+    termsLink.href='terms.html#goods-in-transit';
+    termsLink.target='_blank';
+    termsLink.rel='noopener noreferrer';
+    termsLink.textContent='Read Customer Protection & Handling Terms and Conditions';
+    termsRead.append(termsLink);
     const consentText=document.createElement('p');
     consentText.textContent='I have read and agree to the customer protection and handling terms.';
-    consent.append(consentText,termsLabel);
+    consent.append(termsRead,consentText,termsLabel);
     review.append(consent);
   }
   panes[3].append(review,submit,counterSubmit,message);
