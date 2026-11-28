@@ -103,6 +103,18 @@ Deno.serve(async req => {
     const {data:offer,error}=await db.from("driver_delivery_offers").select("id,waybill,status,expires_at").eq("id",body.offer_id).eq("driver_user_id",actor).maybeSingle();
     if(error||!offer) return reply(404,{error:"offer_not_found"});
     if(offer.status!=="offered"||new Date(offer.expires_at).getTime()<=Date.now()) return reply(409,{error:"offer_expired_or_closed"});
+    if(body.response==="accept"){
+      const {data:booking,error:bookingError}=await db.from("customer_bookings")
+        .select("status,driver_user_id,refunded_at,payment_method,paid_at,counter_offer_status")
+        .eq("waybill",offer.waybill).maybeSingle();
+      if(bookingError)return reply(500,{error:"booking_eligibility_lookup_failed"});
+      if(!booking||booking.status!=="pending"||booking.driver_user_id||booking.refunded_at)
+        return reply(409,{error:"delivery_no_longer_open"});
+      if(booking.counter_offer_status==="pending")
+        return reply(409,{error:"counter_offer_decision_required_before_acceptance"});
+      if(booking.payment_method!=="cash"&&!booking.paid_at)
+        return reply(409,{error:"payment_confirmation_required_before_acceptance"});
+    }
     if(body.response==="decline") {
       await db.from("driver_delivery_offers").update({status:"declined",responded_at:new Date().toISOString()}).eq("id",offer.id).eq("status","offered");
       return reply(200,{declined:true});
