@@ -59,9 +59,9 @@
   try{
    const data=await call({action:'details',customer_id:id});const c=data.customer;
    $('#customer-detail-name').textContent=c.full_name||'Customer';$('#customer-detail-id').textContent='Customer ID · '+c.id;
-   const items=[['Email',c.email||'Not provided'],['Phone',c.phone||'Not provided'],['Account status',c.account_status],['Registered',date(c.created_at)],['Last sign-in',date(c.last_sign_in_at)],['Total deliveries',String(c.total_bookings)],['Completed deliveries',String(c.completed_bookings)],['Active deliveries',String(c.active_bookings)],['Recorded delivery spend',money(c.total_spend_cents)]];
+   const items=[['Email',c.email||'Not provided'],['Phone',c.phone||'Not provided'],['Account status',c.account_status],['Registered',date(c.created_at)],['Last sign-in',date(c.last_sign_in_at)],['Total deliveries',String(c.total_bookings)],['Completed (latest 100)',String(c.completed_bookings)],['Active (latest 100)',String(c.active_bookings)],['Spend (latest 100)',money(c.total_spend_cents)]];
    for(const [label,value] of items){const box=document.createElement('article'),name=document.createElement('span'),val=document.createElement('strong');name.textContent=label;val.textContent=value;box.append(name,val);$('#customer-detail-summary').append(box);}
-   const history=$('#customer-detail-bookings');
+   const history=$('#customer-detail-bookings');const historyTitle=detail.querySelector('h4');if(historyTitle)historyTitle.textContent='Delivery history · latest 100 of '+c.total_bookings+' total';
    if(!c.bookings?.length){const empty=document.createElement('p');empty.className='empty';empty.textContent='No delivery history is recorded for this customer.';history.append(empty);}
    for(const booking of c.bookings||[]){
     const card=document.createElement('article');card.className='customer-booking-history';
