@@ -77,8 +77,11 @@ Deno.serve(async(req:Request)=>{
  const plate=text(form.get("registration_plate"),20),year=Number(text(form.get("vehicle_year"),4));
  const idNumber=text(form.get("id_number"),13),dob=text(form.get("date_of_birth"),10),passport=text(form.get("passport_number"),30),trn=text(form.get("traffic_register_number"),30);
  const prdp=["on","true"].includes(text(form.get("prdp_holder"),5)),gvm=Number(text(form.get("vehicle_gvm_kg"),8)),prdpCategory=text(form.get("prdp_category"),30),prdpExpiry=text(form.get("prdp_expiry"),10);
- const requiredFiles=identityType==="sa_citizen"?["id_front","id_back","profile_selfie"]:["passport","work_permit"];
- requiredFiles.push("licence_front","licence_back","vehicle_licence_disc","proof_of_address","enatis_certificate");
+ const batchRaw=text(form.get("upload_batch_ids"),4000);let batchIds:string[]=[];
+ try{batchIds=batchRaw?JSON.parse(batchRaw):[];}catch{return reply(400,{error:"invalid_upload_batch_ids"});}
+ if(!Array.isArray(batchIds)||batchIds.length<1||batchIds.length>15||batchIds.some((id:any)=>typeof id!=="string"))return reply(400,{error:"required_document_uploads_missing"});
+ const batchMode=true;
+ const requiredFiles:string[]=[];
 if(!["sa_citizen","foreign_national"].includes(identityType))return reply(400,{error:"valid_identity_type_required"});
  if(text(form.get("background_consent"),5)!=="on")return reply(400,{error:"background_verification_consent_required"});
  if(email.toLowerCase()!==(u.user.email||"").toLowerCase())return reply(400,{error:"application_email_must_match_signed_in_account"});
@@ -96,12 +99,12 @@ if(!["sa_citizen","foreign_national"].includes(identityType))return reply(400,{e
  const proofDate=text(form.get("proof_of_address_date"),10),discExpiry=text(form.get("vehicle_disc_expiry"),10),insuranceExpiry=text(form.get("insurance_expiry"),10);
  if(!validDate(discExpiry)||Date.parse(discExpiry+"T00:00:00")<=Date.now())return reply(400,{error:"vehicle_licence_disc_must_be_current"});if(insuranceExpiry&&(!validDate(insuranceExpiry)||Date.parse(insuranceExpiry+"T00:00:00")<=Date.now()))return reply(400,{error:"vehicle_insurance_expiry_must_be_future"});
  const enatisFile=form.get("enatis_certificate"),leaseFile=form.get("fleet_lease_agreement");
- if(!(enatisFile instanceof File&&enatisFile.size>0))return reply(400,{error:"enatis_certificate_required"});
- if(!validDate(proofDate)||Date.now()-Date.parse(proofDate+"T00:00:00")>92*86400000||Date.parse(proofDate+"T00:00:00")>Date.now())return reply(400,{error:"proof_of_residence_must_be_under_three_months_old"});
+ if(!batchMode&&!(enatisFile instanceof File&&enatisFile.size>0))return reply(400,{error:"enatis_certificate_required"});
+ if(!batchMode&&(!validDate(proofDate)||Date.now()-Date.parse(proofDate+"T00:00:00")>92*86400000||Date.parse(proofDate+"T00:00:00")>Date.now()))return reply(400,{error:"proof_of_residence_must_be_under_three_months_old"});
  if(identityType==="foreign_national"&&(!validDate(text(form.get("passport_expiry"),10))||Date.parse(text(form.get("passport_expiry"),10)+"T00:00:00")<=Date.now()||!validDate(text(form.get("work_permit_expiry"),10))||Date.parse(text(form.get("work_permit_expiry"),10)+"T00:00:00")<=Date.now()))return reply(400,{error:"passport_and_work_permit_must_be_current"});
- if(!validDate(text(form.get("registration_document_expiry"),10))||Date.parse(text(form.get("registration_document_expiry"),10)+"T00:00:00")<=Date.now())return reply(400,{error:"registration_document_must_be_current"});
+ if(!batchMode&&(!validDate(text(form.get("registration_document_expiry"),10))||Date.parse(text(form.get("registration_document_expiry"),10)+"T00:00:00")<=Date.now()))return reply(400,{error:"registration_document_must_be_current"});
  for(const t of requiredFiles){const f=form.get(t);if(!(f instanceof File)||f.size<1||f.size>10485760||!allowed.has(f.type))return reply(400,{error:"missing_or_invalid_document_"+t});}
- if(prdp){const f=form.get("prdp");if(!(f instanceof File)||f.size<1||f.size>10485760||!allowed.has(f.type))return reply(400,{error:"prdp_document_required"});}
+ if(prdp&&!batchMode){const f=form.get("prdp");if(!(f instanceof File)||f.size<1||f.size>10485760||!allowed.has(f.type))return reply(400,{error:"prdp_document_required"});}
  if(text(form.get("background_consent"),5)!=="on")return reply(400,{error:"background_verification_consent_required"});
  const bank=text(form.get("bank_name"),40),holder=text(form.get("account_holder"),120),account=text(form.get("account_number"),30),accountType=text(form.get("account_type"),20);
  if(!["FNB","Nedbank","Standard Bank","Absa","Capitec","TymeBank"].includes(bank)||!holder||!/^\d{6,20}$/.test(account)||!["current","cheque","savings","transmission","other"].includes(accountType))return reply(400,{error:"valid_sa_bank_details_required"});
@@ -109,6 +112,35 @@ if(!["sa_citizen","foreign_national"].includes(identityType))return reply(400,{e
  const expiryFor=(type:string):string|null=>({licence_front:licenceExpiry,licence_back:licenceExpiry,vehicle_licence_disc:discExpiry,vehicle_insurance:insuranceExpiry||null,prdp:prdpExpiry,passport:text(form.get("passport_expiry"),10)||null,work_permit:text(form.get("work_permit_expiry"),10)||null,enatis_certificate:text(form.get("registration_document_expiry"),10)||null,fleet_lease_agreement:text(form.get("registration_document_expiry"),10)||null}[type]??null);
  const issuedFor=(type:string):string|null=>type==="proof_of_address"?proofDate:null;
  try{
+  const {data:batchRows,error:batchError}=await db.from("driver_document_upload_batches")
+   .select("id,storage_path,original_filename,content_type,file_size_bytes,document_group,upload_completed,classification_status")
+   .eq("driver_user_id",u.user.id).in("id",batchIds);
+  if(batchError||!batchRows||batchRows.length!==batchIds.length||batchRows.some((row:any)=>row.upload_completed!==true||row.classification_status!=="pending_classification"))throw new Error("uploaded_document_batch_not_found_or_incomplete");
+  const groupTypes:Record<string,string>={driver_licence:"drivers_licence",vehicle_registration:"vehicle_document",vehicle_licence_disc:"vehicle_licence_disc",prdp:"prdp",identity_personal:"id_document",residential_address:"proof_of_address",vehicle_insurance:"vehicle_insurance"};
+  const requiredGroups=["driver_licence","vehicle_registration","vehicle_licence_disc",...(prdp?["prdp"]:[])];
+  const groups=new Set(batchRows.map((row:any)=>row.document_group));
+  const missingGroups=requiredGroups.filter(group=>!groups.has(group));
+  if(missingGroups.length)throw new Error("missing_required_upload_groups:"+missingGroups.join(","));
+  const insertedIds:string[]=[];
+  for(const row of batchRows){
+   const documentType=groupTypes[row.document_group];
+   if(!documentType)continue;
+   const expiryDate=documentType==="vehicle_licence_disc"?discExpiry:documentType==="prdp"?prdpExpiry:null;
+   if(["vehicle_licence_disc","prdp"].includes(documentType)&&(!validDate(expiryDate)||Date.parse(expiryDate+"T00:00:00")<=Date.now()))throw new Error("valid_document_expiry_required:"+documentType);
+   if(documentType==="prdp"&&!prdp)throw new Error("prdp_upload_without_prdp_declaration");
+   const {data:created,error:createError}=await db.from("driver_documents").insert({
+    driver_user_id:u.user.id,document_type:documentType,storage_path:row.storage_path,file_url:row.storage_path,
+    original_name:row.original_filename,content_type:row.content_type,file_size_bytes:row.file_size_bytes,
+    expiry_date:expiryDate,verification_status:"pending",review_status:"pending"
+   }).select("id").single();
+   if(createError)throw new Error("driver_document_record_creation_failed");
+   insertedIds.push(created.id);
+   const {error:batchUpdateError}=await db.from("driver_document_upload_batches").update({
+    classification_status:"classified",document_type:documentType,document_id:created.id,classified_at:new Date().toISOString()
+   }).eq("id",row.id).eq("classification_status","pending_classification");
+   if(batchUpdateError)throw new Error("driver_document_batch_classification_failed");
+   await db.from("driver_verification_audit").insert({driver_user_id:u.user.id,document_id:created.id,event_type:"document_uploaded_for_review",details:{document_type:documentType,source:"driver_application_batch"}});
+  }
   for(const type of files){
    const file=form.get(type) as File;
    const safe=file.name.replace(/[^a-zA-Z0-9._-]/g,"_").slice(-100)||"document";
