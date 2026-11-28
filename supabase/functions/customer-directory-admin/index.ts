@@ -84,5 +84,10 @@ Deno.serve(async(req:Request)=>{
    last_booking_at:last?.created_at||null,last_booking_status:last?.status||null,
    total_spend_cents:history.reduce((sum:number,x:any)=>sum+Number(x.customer_total_cents??Math.round(Number(x.price||0)*100)),0)};
  });
- return reply(200,{customers:rows,total_count:count||0,page,page_size:pageSize,total_pages:Math.ceil((count||0)/pageSize)});
+ const [{count:allCount,error:allCountError},{count:activeCount,error:activeCountError}]=await Promise.all([
+  admin.from("user_profiles").select("id",{count:"exact",head:true}).eq("role","customer"),
+  admin.from("user_profiles").select("id",{count:"exact",head:true}).eq("role","customer").eq("account_status","active")
+ ]);
+ if(allCountError||activeCountError)return reply(500,{error:"customer_directory_summary_failed"});
+ return reply(200,{customers:rows,total_count:count||0,page,page_size:pageSize,total_pages:Math.ceil((count||0)/pageSize),summary:{total_customers:allCount||0,active_customers:activeCount||0}});
 });
