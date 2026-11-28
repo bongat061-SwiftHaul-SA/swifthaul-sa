@@ -184,7 +184,7 @@ if(panel){
       }
     }
     const approval=driverApprovalChecklist(driver);
-    const complianceTitle=document.createElement('strong');complianceTitle.textContent='Final approval checklist';reviewPanel.append(complianceTitle);
+    const complianceTitle=document.createElement('strong');complianceTitle.textContent='Final approval checklist · 4 mandatory document categories';reviewPanel.append(complianceTitle);
     const background=document.createElement('p');
     background.textContent='Criminal background clearance: '+(approval.backgroundCleared?'Confirmed by Admin':'Not confirmed');
     reviewPanel.append(background);
