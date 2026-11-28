@@ -9,6 +9,8 @@ let accountEpoch = 0;
 let bookingBusy = false;
 let walletAvailableCents = 0;
 let knownCustomerOrderStates = new Map();
+let customerChatSeenByWaybill = new Map();
+let customerChatPollRunning = false;
 let firstCustomerOrderLoad = true;
 const quoteStatus = document.getElementById('quote-status');
 const calculateButton = document.getElementById('calculate-route');
@@ -74,6 +76,42 @@ function notifyCustomer(text) {
     const Audio=window.AudioContext||window.webkitAudioContext;
     if(Audio){const context=new Audio();const oscillator=context.createOscillator();const gain=context.createGain();oscillator.type='sine';oscillator.frequency.value=880;gain.gain.setValueAtTime(0.0001,context.currentTime);gain.gain.exponentialRampToValueAtTime(0.12,context.currentTime+0.025);gain.gain.exponentialRampToValueAtTime(0.0001,context.currentTime+0.22);oscillator.connect(gain);gain.connect(context.destination);oscillator.start();oscillator.stop(context.currentTime+0.24);oscillator.onended=()=>context.close();}
   } catch {}
+}
+async function observeCustomerChatMessages(orders) {
+  if(customerChatPollRunning || document.body.dataset.guestPreview === 'true') return;
+  const client=window.swiftHaulSupabase;
+  if(!client) return;
+  customerChatPollRunning=true;
+  try {
+    const active=(orders||[]).filter(order=>order.tracking_code && !order.refunded_at &&
+      !['cancelled','failed'].includes(String(order.status||'').toLowerCase()));
+    for(const order of active.slice(0,20)) {
+      try {
+        const {data,error}=await client.functions.invoke('order-chat',{body:{
+          action:'list',order_id:order.waybill,tracking_code:order.tracking_code
+        }});
+        if(error || data?.error || !Array.isArray(data?.messages)) continue;
+        const messages=data.messages;
+        const latest=messages[messages.length-1];
+        if(!latest) continue;
+        const previous=customerChatSeenByWaybill.get(order.waybill);
+        const incoming=messages.filter(item=>['admin','driver'].includes(String(item.sender_role)) &&
+          item.id!==previous && (previous ? Date.parse(item.created_at)>=Date.parse(messages.find(m=>m.id===previous)?.created_at||0) : item.is_read===false));
+        if(incoming.length) {
+          const newest=incoming[incoming.length-1];
+          const sender=String(newest.sender_role)==='admin'?'SwiftHaul Admin':'Your driver';
+          const preview=String(newest.message_text||'').trim().slice(0,180);
+          window.dispatchEvent(new CustomEvent('swifthaul:customer-message',{detail:{
+            kind:'customer_message',title:'New message from '+sender,
+            body:preview || 'You have a new delivery message for booking '+order.waybill+'.',
+            url:'#ordersContainer',waybill:order.waybill
+          }}));
+          notifyCustomer('New message from '+sender+' · '+order.waybill);
+        }
+        customerChatSeenByWaybill.set(order.waybill,latest.id);
+      } catch(error) { console.warn('Customer delivery message check unavailable',error); }
+    }
+  } finally { customerChatPollRunning=false; }
 }
 function observeCustomerOrderUpdates(orders) {
   const next=new Map();
@@ -243,6 +281,7 @@ async function loadOrders(silent = false) {
     const data = await customerApi('GET');
     if (version !== loadVersion) return;
     observeCustomerOrderUpdates(data.orders);
+    void observeCustomerChatMessages(data.orders);
     document.getElementById('legacy-import').hidden = !data.canImport;
     container.replaceChildren();
     refundRequestsByWaybill = new Map((data.refundRequests || []).map(request => [request.waybill, request]));
