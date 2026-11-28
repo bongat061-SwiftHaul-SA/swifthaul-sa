@@ -185,6 +185,7 @@
   let lastDriverNoticeAt=0;
   window.addEventListener('swifthaul:drivers-available',event=>{const now=Date.now();if(now-lastDriverNoticeAt<120000)return;lastDriverNoticeAt=now;showNotice({kind:'driver_available',title:'A driver is available nearby',body:'There are '+Number(event.detail&&event.detail.count||1)+' online driver(s) showing in this area. Open your booking to continue.',url:'#ordersContainer'});});
   window.addEventListener('swifthaul:dash-notification',event=>showNotice(event.detail||{}));
+  window.addEventListener('swifthaul:customer-message',event=>{const d=event.detail||{};showNotice({kind:'message',title:(d.sender||'SwiftHaul')+' sent you a message',body:d.preview||d.body||'You have a new message. Open to read and reply.',url:d.url||'#ordersContainer'});});
   return true;
   }
   if (!boot()) {
