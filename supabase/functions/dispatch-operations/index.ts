@@ -28,6 +28,13 @@ Deno.serve(async (req: Request) => {
 
   const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
   const sendNotification=async(payload:Record<string,unknown>)=>{try{const response=await fetch(url+"/functions/v1/notification-dispatch",{method:"POST",headers:{Authorization:"Bearer "+service,apikey:anon,"Content-Type":"application/json"},body:JSON.stringify({action:"send",...payload})});if(!response.ok)console.error("Notification dispatch failed",response.status,await response.text());}catch(error){console.error("Notification dispatch unavailable",String(error));}};
+  const sendPush=async(userId:string,title:string,message:string,target:string,tag:string)=>{
+    if(!userId||!message)return;
+    try{
+      const response=await fetch(url+"/functions/v1/push-notifications",{method:"POST",headers:{Authorization:"Bearer "+service,apikey:anon,"Content-Type":"application/json"},body:JSON.stringify({action:"send",user_id:userId,title,body:message,url:target,tag})});
+      if(!response.ok)console.error("Web push notification failed",response.status,await response.text());
+    }catch(error){console.error("Web push notification unavailable",String(error));}
+  };
   const notifyCustomerMilestone=async(event:string,subject:string,message:string)=>{
     const ownerId=String(order.owner_hash||"");
     if(!ownerId)return;
@@ -37,10 +44,7 @@ Deno.serve(async (req: Request) => {
     ]);
     const payload={waybill:String(order.waybill),pickup:String(order.pickup||""),dropoff:String(order.dropoff||"")};
     if(customer?.phone)await sendNotification({event_type:event,recipient_type:"sender",recipient_phone:customer.phone,payload_json:payload});
-    try{
-      const push=await fetch(url+"/functions/v1/push-notifications",{method:"POST",headers:{Authorization:"Bearer "+service,apikey:anon,"Content-Type":"application/json"},body:JSON.stringify({action:"send",user_id:ownerId,title:subject,body:message,url:"./customer.html",tag:String(order.waybill)+"-"+event})});
-      if(!push.ok)console.error("Customer push notification failed",push.status,await push.text());
-    }catch(error){console.error("Customer push notification unavailable",String(error));}
+    await sendPush(ownerId,subject,message,"./customer.html?page=tracking",String(order.waybill)+"-"+event);
     const email=authResult?.user?.email;
     const resendKey=Deno.env.get("RESEND_API_KEY");
     if(email&&resendKey){
@@ -362,6 +366,8 @@ Deno.serve(async (req: Request) => {
     const payload={driver_first_name:String(driverUser?.full_name||"Your driver").trim().split(/\s+/)[0],vehicle_registration:String(driverContact?.vehicle_registration||""),tracking_url:trackingUrl,pickup_area:String(order.pickup||""),dropoff_area:String(order.dropoff||"")};
     if(sender?.phone&&order.recipient_phone)await sendNotification({event_type:"order_dispatched",recipients:[{recipient_type:"sender",recipient_phone:sender.phone},{recipient_type:"recipient",recipient_phone:order.recipient_phone}],payload_json:payload});
     else console.error("Dispatch notification skipped: sender or recipient phone missing",order.waybill);
+    await sendPush(driver.user_id,"New delivery assigned","A new delivery is waiting for your acceptance.","./index.html?page=deliveries",String(order.waybill)+"-assigned");
+    await sendPush(String(order.owner_hash||""),"Delivery assigned","Your delivery has been assigned. Your driver will accept shortly.","./customer.html?page=tracking",String(order.waybill)+"-assigned");
     return reply(200, { assigned: true });
   }
 
@@ -412,7 +418,7 @@ Deno.serve(async (req: Request) => {
       console.error("Delivery status transition could not be saved", String(error));
       return reply(500, { error: "delivery_status_save_failed" });
     }
-    if(body.action==="accept")await notifyCustomerMilestone("driver_accepted_delivery","Your driver accepted the delivery","Your driver has accepted your delivery. Please choose Paystack or cash in your booking before pickup.");
+    if(body.action==="accept")await notifyCustomerMilestone("driver_en_route_pickup","Your driver accepted the delivery","Your driver has accepted your delivery and is on the way to pickup. Please choose Paystack or cash before pickup.");
     if(body.action==="in_transit")await notifyCustomerMilestone("driver_en_route_dropoff","Your parcel is on the way","Your parcel has been collected and your driver is on the way to the delivery address.");
     if(body.action==="pickup")await admin.from("driver_route_stops").update({status:"completed",completed_at:new Date().toISOString()}).eq("order_id",order.waybill).eq("driver_id",actorId).eq("stop_type","pickup");
     return reply(200, { updated: true, status: savedStatus.status });
