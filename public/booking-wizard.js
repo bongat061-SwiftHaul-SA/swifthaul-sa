@@ -16,7 +16,7 @@
   const returnTrip = form.querySelector('#request-return')?.closest('fieldset');
   const parcel = byText('fieldset', 'what are you sending');
   const vehicle = byText('fieldset', 'choose your vehicle');
-  const payment = byText('fieldset', 'payment option');
+  const payment = byText('fieldset', 'payment');
   const counterToggle = form.querySelector('#make-counter-offer')?.closest('label');
   const counterCheckbox = form.querySelector('#make-counter-offer');
   const counterField = form.querySelector('#counter-offer-field');
