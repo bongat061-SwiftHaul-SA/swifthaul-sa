@@ -170,6 +170,45 @@ function whatsapp(order) {
 *Payment:* ${order.paid_at?'Confirmed via '+order.payment_source:order.payment_source==='pay_later'?'Pay later':order.payment_method==='cash'?'Cash requested (unconfirmed)':'Arrange with dispatch'}${order.counter_offer?'\n*Counteroffer:* '+money(order.counter_offer)+' · '+order.counter_offer_status:''}${order.scheduled_at?'\n*Scheduled pickup:* '+localTime(order.scheduled_at):''}${order.return_address?'\n*Return request (separate quote):* '+order.return_address:''}${order.return_at?'\n*Requested return:* '+localTime(order.return_at):''}`;
   return `https://wa.me/27615083880?text=${encodeURIComponent(text)}`;
 }
+function createCustomerDeliveryProgress(order) {
+  const stages = ['Booking received','Driver assigned','Driver accepted','Picked up','On the way','Delivered'];
+  const status = order.refunded_at ? 'refunded' : order.status;
+  const stageIndex = ({pending:0,awaiting_assignment:0,assigned:1,accepted:2,picked_up:3,in_transit:4,delivered:5})[status] ?? (order.completed_at ? 5 : 0);
+  const progress = document.createElement('section');
+  progress.className = 'customer-delivery-progress';
+  progress.setAttribute('aria-label','Delivery progress');
+  const heading = document.createElement('div');
+  heading.className = 'customer-progress-heading';
+  const title = document.createElement('strong');
+  title.textContent = 'Delivery progress';
+  const current = document.createElement('span');
+  current.textContent = status === 'refunded' ? 'Refunded' : status === 'failed' ? 'Delivery issue' : status === 'cancelled' ? 'Cancelled' : stages[stageIndex];
+  heading.append(title,current);
+  const list = document.createElement('ol');
+  list.className = 'customer-progress-steps';
+  list.setAttribute('aria-label','Booking received, driver assigned, driver accepted, picked up, on the way, delivered');
+  stages.forEach((label,index)=>{
+    const item=document.createElement('li');
+    item.className=index<stageIndex?'is-complete':index===stageIndex?'is-current':'';
+    if(index===stageIndex)item.setAttribute('aria-current','step');
+    const marker=document.createElement('span');marker.className='customer-progress-marker';marker.setAttribute('aria-hidden','true');
+    const text=document.createElement('span');text.className='customer-progress-label';text.textContent=label;
+    item.append(marker,text);list.append(item);
+  });
+  const note=document.createElement('p');
+  note.className='customer-progress-note';
+  note.textContent=status==='refunded'?'This booking has been refunded.'
+    :status==='failed'?'Delivery could not be completed. Please use the request action below or contact dispatch.'
+    :status==='cancelled'?'This booking has been cancelled.'
+    :status==='delivered'||order.completed_at?'Delivery marked complete.'
+    :status==='in_transit'?'Your parcel is on its way to the drop-off address.'
+    :status==='picked_up'?'Your parcel has been picked up and is awaiting the journey to the destination.'
+    :status==='accepted'?'Your driver has accepted. Payment choices are shown above; pickup is confirmed separately.'
+    :status==='assigned'?'A driver has been assigned. Waiting for the driver to accept the delivery.'
+    :'Booking received. Dispatch is arranging a driver.';
+  progress.append(heading,list,note);
+  return progress;
+}
 function addOrder(order, prepend = false) {
   for (const existing of container.querySelectorAll('.order')) {if (existing.dataset.waybill===order.waybill) existing.remove();}
   const card = document.createElement('article'); card.className = 'order';
@@ -207,7 +246,7 @@ function addOrder(order, prepend = false) {
     :order.payment_method==='cash'?'Cash selected · payment remains due and unconfirmed.'
     :order.payment_method==='card'?'Paystack selected · waiting for payment confirmation.'
     :'Your driver accepted · choose Paystack or cash to continue.';
-  card.append(paymentInfo);
+  card.append(paymentInfo, createCustomerDeliveryProgress(order));
   if(order.counter_offer){const offer=document.createElement('p');offer.textContent=`Counteroffer: ${money(order.counter_offer)} · ${order.counter_offer_status}. ${order.counter_offer_status==='pending'?'Original fare '+money(order.price)+' remains until company approval.':order.counter_offer_status==='accepted'?'Accepted fare '+money(order.price)+'. Original fare '+money(order.original_price)+'.':'Original fare '+money(order.price)+'.'}`;card.append(offer);}
   if(order.load?.customer_description){const items=document.createElement('p');items.textContent='Customer item description: '+order.load.customer_description;card.append(items);}
   if(order.load) {const weight=document.createElement('p');weight.textContent=order.load.freeMinutes!=null?`${order.load.truckClass || order.vehicle.toUpperCase()} · Estimated payload ${mass(order.load.chargeable)} kg · ${order.load.freeMinutes} minutes loading/offloading included`:`${order.load.truckClass || order.vehicle.toUpperCase()} · Original tariff booking · Estimated payload ${mass(order.load.chargeable)} kg`;card.append(weight);}
