@@ -70,6 +70,25 @@ Deno.serve(async(req:Request)=>{
   const {data:config,error:configError}=await admin.rpc("get_swifthaul_vapid_config");
   if(configError||!config?.public_key)return reply(503,{error:"web_push_not_configured"});
   if(body.action==="public_key")return reply(200,{public_key:config.public_key});
+  if(body.action==="test"){
+    if(!config.private_key)return reply(503,{error:"web_push_not_configured"});
+    webpush.setVapidDetails("mailto:notifications@swifthaul-sa.co.za",config.public_key,config.private_key);
+    const {data:subscriptions,error}=await admin.from("web_push_subscriptions").select("id,endpoint,p256dh,auth").eq("user_id",userId);
+    if(error)return reply(500,{error:"push_subscription_lookup_failed"});
+    let sent=0,removed=0,failed=0;
+    for(const sub of subscriptions||[]){
+      try{
+        await webpush.sendNotification({endpoint:sub.endpoint,keys:{p256dh:sub.p256dh,auth:sub.auth}},
+          JSON.stringify({title:"SwiftHaul alerts are working",body:"This phone is ready to receive booking and delivery updates.",url:"./",tag:"swifthaul-test-alert"}),{TTL:300});
+        sent++;
+      }catch(error){
+        const status=Number((error as any)?.statusCode||0);
+        if(status===404||status===410){await admin.from("web_push_subscriptions").delete().eq("id",sub.id);removed++;}
+        else{failed++;console.error("Web push test failed",status,String(error).slice(0,180));}
+      }
+    }
+    return reply(200,{success:sent>0,sent,removed,failed});
+  }
   if(body.action==="subscribe"){
     const endpoint=safeEndpoint(body.subscription?.endpoint);
     const p256dh=String(body.subscription?.keys?.p256dh||"");
