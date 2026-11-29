@@ -227,7 +227,7 @@ function addOrder(order, prepend = false) {
     const driver=order.driver_details,driverCard=document.createElement("section");
     driverCard.className="customer-assigned-driver";
     const avatar=document.createElement("div");avatar.className="customer-assigned-driver-avatar";
-    const initials=String(driver.name||"Driver").trim().split(/\\s+/).slice(0,2).map(part=>part[0]||"").join("").toUpperCase()||"D";
+    const initials=String(driver.name||"Driver").trim().split(" ").filter(Boolean).slice(0,2).map(part=>part[0]||"").join("").toUpperCase()||"D";
     if(driver.photo_url){
       const photo=document.createElement("img");photo.src=driver.photo_url;photo.alt=String(driver.name||"Driver")+" profile photo";
       photo.loading="lazy";photo.referrerPolicy="no-referrer";
