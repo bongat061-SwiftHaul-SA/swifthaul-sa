@@ -1,4 +1,4 @@
-const CACHE = 'swifthaul-shell-brand-v1-3';
+const CACHE = 'swifthaul-shell-brand-v1-4';
 const SCOPE = self.registration.scope;
 const ASSETS = ['app.css', '../../../public/brand-splash.css', '../../../public/brand-splash-logo.svg', 'icon.svg', 'icon-192.png', 'icon-512.png', 'offline.html', 'location-picker.js']
   .map(name => new URL(name, SCOPE).pathname);
