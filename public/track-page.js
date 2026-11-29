@@ -10,6 +10,7 @@ else{
   document.getElementById("track-waybill").textContent="Reference "+order.waybill;
   document.getElementById("track-pickup").textContent=order.pickup||"Pickup location";
   document.getElementById("track-dropoff").textContent=order.dropoff||"Drop-off location";
+  document.getElementById("track-refresh").addEventListener("click",()=>{const b=document.getElementById("track-refresh");b.disabled=true;b.textContent="Refreshing…";location.reload();});
   document.getElementById("track-chat").addEventListener("click",()=>window.openSwiftHaulChat({orderId:order.waybill,trackingCode:code,role:"recipient"}));
   content.hidden=false;status.textContent="Your delivery details are available.";
   const timeline=document.createElement("section");timeline.className="track-card";timeline.id="track-progress";
