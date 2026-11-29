@@ -213,3 +213,77 @@
     gap: 7px;
   }
 }
+
+
+/* Full-width handset navigation: five equal destinations, no zoom-dependent overflow. */
+@media (max-width: 760px) {
+  html, body {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    overflow-x: hidden !important;
+  }
+  body[data-app="customer"] #workspace .customer-bottom-nav {
+    position: fixed !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    transform: none !important;
+    width: 100% !important;
+    max-width: none !important;
+    min-width: 0 !important;
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+    gap: 2px !important;
+    box-sizing: border-box !important;
+    padding: 7px max(6px, env(safe-area-inset-left)) calc(7px + env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-right)) !important;
+    border-radius: 16px 16px 0 0 !important;
+  }
+  body[data-app="customer"] #workspace .customer-bottom-nav-link {
+    min-width: 0 !important;
+    min-height: 50px !important;
+    width: 100% !important;
+    padding: 5px 1px !important;
+    gap: 3px !important;
+    overflow: hidden !important;
+  }
+  body[data-app="customer"] #workspace .customer-bottom-nav-link > small {
+    max-width: 100% !important;
+    font-size: clamp(8px, 2.5vw, 10px) !important;
+    line-height: 1.15 !important;
+    white-space: nowrap !important;
+  }
+  body[data-app="driver"] #workspace .courier-bottom-nav {
+    position: fixed !important;
+    left: max(6px, env(safe-area-inset-left)) !important;
+    right: max(6px, env(safe-area-inset-right)) !important;
+    bottom: calc(6px + env(safe-area-inset-bottom)) !important;
+    transform: none !important;
+    width: auto !important;
+    max-width: none !important;
+    min-width: 0 !important;
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+    gap: 2px !important;
+    box-sizing: border-box !important;
+    padding: 6px !important;
+  }
+  body[data-app="driver"] #workspace .courier-bottom-link {
+    min-width: 0 !important;
+    min-height: 50px !important;
+    width: 100% !important;
+    padding: 4px 1px !important;
+    gap: 2px !important;
+    overflow: hidden !important;
+  }
+  body[data-app="driver"] #workspace .courier-bottom-link > small {
+    max-width: 100% !important;
+    font-size: clamp(8px, 2.4vw, 9px) !important;
+    line-height: 1.15 !important;
+    white-space: nowrap !important;
+  }
+  body[data-app="customer"] #workspace main.page {
+    padding-bottom: calc(82px + env(safe-area-inset-bottom)) !important;
+  }
+  body[data-app="driver"] #workspace main.page {
+    padding-bottom: calc(92px + env(safe-area-inset-bottom)) !important;
+  }
+}
