@@ -16,9 +16,33 @@ if (app === 'driver' || app === 'company') {
   scorePanel.setAttribute('aria-label', 'Driver performance and ratings');
   const itineraryPanel = document.createElement('section');
   itineraryPanel.className = 'driver-itinerary-panel';
+  const deliveryPickerPanel = document.createElement('section');
+  deliveryPickerPanel.className = 'driver-delivery-picker';
+  const deliveryPickerLabel = document.createElement('label');
+  deliveryPickerLabel.textContent = 'Choose active delivery';
+  const deliveryPicker = document.createElement('select');
+  deliveryPicker.setAttribute('aria-label','Choose active delivery');
+  deliveryPickerPanel.append(deliveryPickerLabel,deliveryPicker);
   const list = document.createElement('div');
   list.className = 'operations-list';
-  panel.replaceChildren(heading, refresh, message, scorePanel, offerPanel, itineraryPanel, list);
+  panel.replaceChildren(heading, refresh, message, scorePanel, offerPanel, itineraryPanel, deliveryPickerPanel, list);
+  let selectedDriverWaybill = '';
+  function syncDriverDeliveryPicker() {
+    const all = [...list.querySelectorAll(':scope > .order')];
+    const activeCards = all.filter(card => ['assigned','accepted','picked_up','in_transit'].includes(card.dataset.deliveryStatus));
+    if (!activeCards.some(card => card.dataset.waybill === selectedDriverWaybill)) selectedDriverWaybill = activeCards[0]?.dataset.waybill || '';
+    deliveryPicker.replaceChildren();
+    activeCards.forEach((card,index) => {
+      const option = document.createElement('option');
+      option.value = card.dataset.waybill;
+      option.textContent = (index+1)+'. '+card.dataset.waybill+' · '+(card.dataset.deliveryStatus||'active').replaceAll('_',' ');
+      deliveryPicker.append(option);
+    });
+    deliveryPicker.value = selectedDriverWaybill;
+    deliveryPickerPanel.hidden = activeCards.length < 2;
+    all.forEach(card => { card.hidden = !activeCards.includes(card) || card.dataset.waybill !== selectedDriverWaybill; });
+  }
+  deliveryPicker.addEventListener('change',() => { selectedDriverWaybill=deliveryPicker.value; syncDriverDeliveryPicker(); });
 
   let active = false;
   let requestNumber = 0;
@@ -245,144 +269,8 @@ if (app === 'driver' || app === 'company') {
         empty.textContent = 'No deliveries are currently assigned to this account.';
         list.append(empty);
 
-        // Keep the parcel-style map visible even before the first dispatch is assigned.
-        if (app === 'driver') {
-          const preview = document.createElement('section');
-          preview.className = 'driver-tracking';
-          const head = document.createElement('div');
-          head.className = 'tracking-head';
-          const heading = document.createElement('h4');
-          heading.textContent = 'Live delivery map';
-          const state = document.createElement('span');
-          state.className = 'tracking-state';
-          state.textContent = 'Awaiting assignment';
-          head.append(heading, state);
-
-          const stage = document.createElement('div');
-          stage.className = 'tracking-map-stage';
-          const mapElement = document.createElement('div');
-          mapElement.className = 'driver-tracking-map';
-          mapElement.setAttribute('role', 'region');
-          mapElement.setAttribute('aria-label', 'Driver location map preview');
-          const tools = document.createElement('div');
-          tools.className = 'tracking-map-tools';
-          const recenter = document.createElement('button');
-          recenter.type = 'button';
-          recenter.className = 'tracking-map-tool';
-          recenter.textContent = '◎  Recenter';
-          tools.append(recenter);
-          stage.append(mapElement, tools);
-
-          const sheet = document.createElement('div');
-          sheet.className = 'tracking-trip-sheet';
-          const etaRow = document.createElement('div');
-          etaRow.className = 'tracking-eta-row';
-          const eta = document.createElement('div');
-          eta.className = 'tracking-eta';
-          const etaValue = document.createElement('strong');
-          etaValue.textContent = '—';
-          const etaLabel = document.createElement('span');
-          etaLabel.textContent = 'Estimated arrival';
-          eta.append(etaValue, etaLabel);
-          const distance = document.createElement('div');
-          distance.className = 'tracking-distance';
-          const distanceValue = document.createElement('strong');
-          distanceValue.textContent = 'No active route';
-          const distanceLabel = document.createElement('span');
-          distanceLabel.textContent = 'Route appears when a delivery is assigned';
-          distance.append(distanceValue, distanceLabel);
-          etaRow.append(eta, distance);
-
-          const actions = document.createElement('div');
-          actions.className = 'tracking-actions';
-          const start = document.createElement('button');
-          start.type = 'button';
-          start.className = 'primary';
-          start.textContent = 'Show my location';
-          const stop = document.createElement('button');
-          stop.type = 'button';
-          stop.textContent = 'Stop';
-          stop.disabled = true;
-          actions.append(start, stop);
-          const note = document.createElement('p');
-          note.className = 'tracking-note';
-          note.textContent = 'Your map is ready. Once dispatch assigns a delivery, its pickup, destination, route and ETA will appear here. Location stays on this device in this preview.';
-          const updated = document.createElement('small');
-          updated.className = 'tracking-updated';
-          updated.textContent = 'Your location is off.';
-          sheet.append(etaRow, actions, note, updated);
-          preview.append(head, sheet, stage);
-          list.append(preview);
-
-          let previewMap = null, marker = null, ring = null, watch = null, lastPoint = null, lastPosition = null, mapsApi = null;
-          const showPosition = position => {
-            lastPosition = position;
-            const {latitude,longitude,accuracy}=position.coords; lastPoint=[latitude,longitude];
-            if(previewMap&&mapsApi){
-              const point={lat:latitude,lng:longitude};
-              if(!marker)marker=new mapsApi.Marker({map:previewMap,position:point,title:'Your current position',icon:{path:mapsApi.SymbolPath.CIRCLE,scale:10,fillColor:'#176b52',fillOpacity:1,strokeColor:'#fff',strokeWeight:4}});
-              else marker.setPosition(point);
-              if(!ring)ring=new mapsApi.Circle({map:previewMap,center:point,radius:Math.max(10,accuracy||10),strokeColor:'#176b52',strokeOpacity:.7,strokeWeight:1,fillColor:'#176b52',fillOpacity:.10,clickable:false});
-              else{ring.setCenter(point);ring.setRadius(Math.max(10,accuracy||10));}
-              previewMap.panTo(point);previewMap.setZoom(15);
-            }
-            state.textContent='● GPS active';
-            updated.textContent='Updated '+new Date(position.timestamp).toLocaleTimeString('en-ZA')+' · accuracy ±'+Math.round(accuracy||0)+' m';
-          };
-          if(window.SwiftHaulGoogleMaps){
-            window.SwiftHaulGoogleMaps.load().then(maps=>{
-              if(!mapElement.isConnected)return;mapsApi=maps;
-              previewMap=new maps.Map(mapElement,{center:{lat:-29,lng:25},zoom:5,mapTypeControl:false,streetViewControl:false,fullscreenControl:false,zoomControl:true,gestureHandling:'greedy',backgroundColor:'#111720'});
-              maps.event.addListener(previewMap,'tilesloaded',()=>{mapElement.dataset.googleMapReady='true';if(lastPosition)showPosition(lastPosition);});
-            }).catch(error=>{mapElement.textContent=error.message;});
-          } else mapElement.textContent='Google Maps configuration unavailable.';
-          start.addEventListener('click', () => {
-            if (!navigator.geolocation) {
-              updated.textContent = 'This browser does not support device location.';
-              return;
-            }
-            if (watch !== null) return;
-            state.textContent = 'Getting GPS fix…';
-            start.disabled = true;
-            navigator.geolocation.getCurrentPosition(position => {
-              showPosition(position);
-              watch = navigator.geolocation.watchPosition(showPosition, error => {
-                state.textContent = 'GPS signal interrupted';
-                updated.textContent = error.code === 1 ? 'Location permission denied. Enable it in browser settings.' : 'Could not refresh GPS. Check device location services.';
-                start.disabled = false;
-                stop.disabled = true;
-                if (watch !== null) navigator.geolocation.clearWatch(watch);
-                watch = null;
-              }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
-              stop.disabled = false;
-            }, error => {
-              state.textContent = 'GPS permission needed';
-              updated.textContent = error.code === 1 ? 'Allow location access to show your position.' : 'Could not get a GPS fix. Check device location services.';
-              start.disabled = false;
-            }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
-          });
-          stop.addEventListener('click', () => {
-            if (watch !== null) navigator.geolocation.clearWatch(watch);
-            watch = null;
-            state.textContent = 'Tracking paused';
-            updated.textContent = 'Location updates have stopped on this device.';
-            start.disabled = false;
-            stop.disabled = true;
-          });
-          recenter.addEventListener('click', () => {
-            if (previewMap && lastPoint) { previewMap.panTo({lat:lastPoint[0],lng:lastPoint[1]}); previewMap.setZoom(16); }
-            else if (previewMap) { previewMap.panTo({lat:-29,lng:25}); previewMap.setZoom(5); }
-          });
-          const cleanupPreview = () => {
-            if (watch !== null && navigator.geolocation) navigator.geolocation.clearWatch(watch);
-            watch = null;
-            if (previewMap && mapsApi) mapsApi.event.clearInstanceListeners(previewMap); if(marker)marker.setMap(null); if(ring)ring.setMap(null); previewMap = null;
-            activeTrackingCleanups.delete(cleanupPreview);
-          };
-          activeTrackingCleanups.add(cleanupPreview);
-        }
-      }
       for (const order of data.orders || []) render(order);
+      syncDriverDeliveryPicker();
       document.dispatchEvent(new CustomEvent('dispatches-rendered', { detail: { orders: data.orders || [] } }));
       if (app === 'driver' && historyList() && !historyList().children.length) { const empty=document.createElement('p'); empty.textContent='No completed, failed or cancelled deliveries yet.'; historyList().append(empty); }
       if (app === 'driver' && !list.children.length) { const empty=document.createElement('p'); empty.textContent='No active deliveries are assigned right now.'; list.append(empty); }
@@ -476,9 +364,6 @@ if (app === 'driver' || app === 'company') {
     });
     nextStep.append(nextStepLabel, progress, nextStepDetail);
     card.append(nextStep);
-    const fullMap=document.createElement('a');fullMap.className='open-booking-map';fullMap.textContent='Open full-screen tracking map ↗';
-    fullMap.href='map.html';
-  fullMap.addEventListener('click',()=>{try{sessionStorage.setItem('swiftHaulMapContext',JSON.stringify({waybill:order.waybill,pickup:order.pickup,dropoff:order.dropoff,status:order.status||'Booking route',pickupLat:order.pickup_latitude,pickupLng:order.pickup_longitude,dropoffLat:order.dropoff_latitude,dropoffLng:order.dropoff_longitude}));}catch{} });card.append(fullMap);
 
     // Driver-only, Uber Parcel-inspired tracking experience. GPS remains local to this device.
     if (app === 'driver' && ['accepted', 'picked_up', 'in_transit'].includes(order.status)) {
@@ -495,10 +380,20 @@ if (app === 'driver' || app === 'company') {
       const trackingState = document.createElement('span');
       trackingState.className = 'tracking-state';
       trackingState.textContent = 'GPS not started';
-      trackingHead.append(trackingTitle, trackingState);
+      const mapToggle = document.createElement('button');
+      mapToggle.type = 'button';
+      mapToggle.className = 'tracking-map-tool';
+      mapToggle.textContent = 'Show route map';
+      trackingHead.append(trackingTitle, trackingState, mapToggle);
 
       const mapStage = document.createElement('div');
       mapStage.className = 'tracking-map-stage';
+      mapStage.hidden = true;
+      mapToggle.addEventListener('click',() => {
+        mapStage.hidden = !mapStage.hidden;
+        mapToggle.textContent = mapStage.hidden ? 'Show route map' : 'Hide route map';
+        if (!mapStage.hidden && map) requestAnimationFrame(() => map.resize());
+      });
       const trackingMap = document.createElement('div');
       trackingMap.className = 'driver-tracking-map';
       trackingMap.setAttribute('role', 'region');
