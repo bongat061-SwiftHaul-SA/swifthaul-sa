@@ -231,3 +231,24 @@ body[data-app="company"] #dispatches .dispatch-counteroffer-actions button:first
 body[data-app="company"] #dispatches .dispatch-counteroffer-actions button:last-child{background:#fff;color:#344252;border:1px solid #c7d1d8}
 body[data-app="company"] #dispatches .dispatch-counteroffer-result{margin:12px 0;padding:10px 12px;border-radius:9px;background:#f1f4f6;color:#344252;font-size:13px}
 @media(max-width:560px){body[data-app="company"] #dispatches .dispatch-counteroffer-actions{display:grid;grid-template-columns:1fr}body[data-app="company"] #dispatches .dispatch-counteroffer-actions button{width:100%}}
+
+
+/* Admin Dispatch Control Centre: overview, quick filters and operational scanability. */
+body[data-app="company"] #dispatches .dispatch-overview{margin:14px 0 18px;padding:18px;border:1px solid #dfe5e8;border-radius:18px;background:linear-gradient(135deg,#fff 0%,#f6f8fa 100%);box-shadow:0 8px 24px #17282008}
+body[data-app="company"] #dispatches .dispatch-overview-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+body[data-app="company"] #dispatches .dispatch-overview-heading strong{font-size:15px;font-weight:900;color:#1b2a38}
+body[data-app="company"] #dispatches .dispatch-overview-heading span{font-size:10px;color:#77838d}
+body[data-app="company"] #dispatches .dispatch-stat-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+body[data-app="company"] #dispatches .dispatch-stat-tile{display:grid;gap:7px;min-width:0;padding:14px;text-align:left;border:1px solid #e1e7eb;border-radius:13px;background:#fff;color:#263744;box-shadow:none}
+body[data-app="company"] #dispatches .dispatch-stat-tile:hover{border-color:#aebbc5;background:#fbfcfd}
+body[data-app="company"] #dispatches .dispatch-stat-tile span{font-size:10px;font-weight:800;color:#687783}
+body[data-app="company"] #dispatches .dispatch-stat-tile strong{font-size:27px;line-height:1;font-weight:900;letter-spacing:-1px;color:#172b3b}
+body[data-app="company"] #dispatches .dispatch-stat-tile small{font-size:9px;color:#89949c}
+body[data-app="company"] #dispatches .dispatch-toolbar{display:grid;grid-template-columns:minmax(0,1fr) minmax(190px,240px);gap:10px;margin:0 0 14px}
+body[data-app="company"] #dispatches .dispatch-toolbar input,body[data-app="company"] #dispatches .dispatch-toolbar select{width:100%;min-width:0;min-height:45px;padding:10px 13px;border:1px solid #dce3e8;border-radius:11px;background:#fff;color:#263744;font-size:12px}
+body[data-app="company"] #dispatches .operations-list .order{padding:19px;margin:0 0 13px;border:1px solid #e1e7eb;border-radius:16px;background:#fff;box-shadow:0 5px 18px #17282006}
+body[data-app="company"] #dispatches .operations-list .order[hidden]{display:none!important}
+body[data-app="company"] #dispatches .operations-list .order>h3{font-size:14px;font-weight:900;color:#1b2d3b;letter-spacing:.2px}
+body[data-app="company"] #dispatches .operations-list .order>p{font-size:12px;line-height:1.65;color:#64727d;overflow-wrap:anywhere}
+body[data-app="company"] #dispatches .operations-list .order>p:nth-of-type(2){display:inline-flex;flex-wrap:wrap;gap:7px;margin:9px 0;padding:7px 10px;border-radius:8px;background:#f2f5f7;color:#344654;font-size:10px;font-weight:800}
+@media(max-width:650px){body[data-app="company"] #dispatches .dispatch-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}body[data-app="company"] #dispatches .dispatch-toolbar{grid-template-columns:1fr}body[data-app="company"] #dispatches .dispatch-overview{padding:14px}body[data-app="company"] #dispatches .dispatch-overview-heading{align-items:flex-start;flex-direction:column;gap:4px}}
