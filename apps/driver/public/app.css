@@ -408,3 +408,6 @@ body[data-app="driver"] #workspace .tracking-eta-row{padding-bottom:10px}
 body[data-app="driver"] #workspace .tracking-eta strong{font-size:25px}
 body[data-app="driver"] #workspace .tracking-note{font-size:10px}
 @media(max-width:600px){body[data-app="driver"] #workspace .tracking-map-stage{height:32dvh;min-height:250px;max-height:320px}body[data-app="driver"] #workspace .driver-parcel-progress li{font-size:8px}body[data-app="driver"] #workspace .driver-next-step{padding:13px}}
+
+/* Driver active trip: keep non-urgent information tucked away. */
+.driver-delivery-details{margin:8px 0 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:0 14px}.driver-delivery-details>summary{cursor:pointer;list-style:none;padding:13px 0;font-size:12px;font-weight:800;color:var(--brand)}.driver-delivery-details>summary::-webkit-details-marker{display:none}.driver-delivery-details>summary:after{content:'＋';float:right;color:var(--muted)}.driver-delivery-details[open]>summary:after{content:'−'}.driver-delivery-details p{margin:0 0 13px;font-size:12px;line-height:1.6;color:var(--muted)}.driver-tracking{display:flex;flex-direction:column}.driver-tracking .tracking-map-stage{order:1}.driver-tracking .tracking-trip-sheet{order:2}
