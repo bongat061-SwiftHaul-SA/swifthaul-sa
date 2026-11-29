@@ -81,8 +81,8 @@
       ['Voucher discounts (ZAR)',Number(data.voucher_discounts_cents||0)/100],['Current booking statuses',JSON.stringify(data.bookings_by_current_status||{})],
       ['Failure reasons',JSON.stringify(data.failure_reasons||{})],['Accounting note',data.note||'']
     ];
-    const csv=rows.map(row=>row.map(value=>'"'+String(value??'').replaceAll('"','""')+'"').join(',')).join('\\r\\n');
-    const blob=new Blob(['\\ufeff'+csv],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='swifthaul-delivery-performance-'+data.report.from+'-to-'+data.report.to+'.csv';a.click();URL.revokeObjectURL(url);
+    const csv=rows.map(row=>row.map(value=>'"'+String(value??'').replaceAll('"','""')+'"').join(',')).join('\r\n');
+    const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='swifthaul-delivery-performance-'+data.report.from+'-to-'+data.report.to+'.csv';a.click();URL.revokeObjectURL(url);
   });
   const pages = {
     overview: { title:'Operations overview.', description:'A company-wide snapshot of delivery activity and fleet availability.', show:['stats'] },
