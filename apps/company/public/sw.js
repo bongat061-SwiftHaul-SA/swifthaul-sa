@@ -1,6 +1,6 @@
-const CACHE = 'swifthaul-shell-v3';
+const CACHE = 'swifthaul-shell-brand-v1-3';
 const SCOPE = self.registration.scope;
-const ASSETS = ['app.css', 'icon.svg', 'icon-192.png', 'icon-512.png', 'offline.html', 'location-picker.js']
+const ASSETS = ['app.css', '../../../public/brand-splash.css', '../../../public/brand-splash-logo.svg', 'icon.svg', 'brand-splash.css', 'brand-splash-logo.svg', 'icon-192.png', 'icon-512.png', 'offline.html', 'location-picker.js']
   .map(name => new URL(name, SCOPE).pathname);
 const OFFLINE = new URL('offline.html', SCOPE).pathname;
 self.addEventListener('install', event => {
