@@ -114,6 +114,20 @@
     stop.addEventListener("click", () => stopLocal(order.waybill));
   }
 
+  function attachRenderedOrders(orders) {
+    if (!enabled || !Array.isArray(orders)) return;
+    const cards = [...document.querySelectorAll("#dispatches .operations-list .order[data-waybill]")];
+    const byWaybill = new Map(cards.map(card => [card.dataset.waybill, card]));
+    for (const order of orders) {
+      if (!activeStatuses.has(order.status)) {
+        stopLocal(order.waybill);
+        continue;
+      }
+      const card = byWaybill.get(order.waybill);
+      if (card) attach(card, order);
+    }
+  }
+
   async function sync() {
     if (!enabled || document.body.dataset.guestPreview === "true") return;
     const supabase = client();
