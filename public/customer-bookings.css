@@ -161,3 +161,30 @@ body[data-app="customer"] #bookings .order.is-tracking-view .track-delivery{widt
 @media(max-width:520px){body[data-app="customer"] .customer-order-picker{padding:12px}}
 
 body[data-app="customer"] .customer-order-picker[hidden]{display:none!important}
+
+
+/* Assigned driver identity — customer order card */
+body[data-app="customer"] .customer-assigned-driver{
+  display:flex;align-items:center;gap:12px;min-width:0;margin:12px 0;padding:12px;
+  border:1px solid #526174;border-radius:15px;background:#1b2735;color:#eef2f6
+}
+body[data-app="customer"] .customer-assigned-driver-avatar{
+  display:grid;place-items:center;flex:0 0 54px;width:54px;height:54px;overflow:hidden;
+  border:1px solid #7f8b99;border-radius:50%;background:#2c3948;color:#f4f6f8;
+  font-size:17px;font-weight:800
+}
+body[data-app="customer"] .customer-assigned-driver-avatar img{width:100%;height:100%;object-fit:cover}
+body[data-app="customer"] .customer-assigned-driver-info{display:grid;gap:3px;min-width:0;flex:1}
+body[data-app="customer"] .customer-assigned-driver-info>span:first-child{color:#aeb9c6;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+body[data-app="customer"] .customer-assigned-driver-info strong{font-size:14px;line-height:1.3;overflow-wrap:anywhere}
+body[data-app="customer"] .customer-assigned-driver-vehicle{color:#cbd4de;font-size:11px;line-height:1.4}
+body[data-app="customer"] .customer-driver-plate{
+  flex:0 0 auto;padding:6px 8px;border:2px solid #cbd3dc;border-radius:6px;
+  background:#edf0f3;color:#172332;font-size:10px;font-weight:900;letter-spacing:.07em;
+  white-space:nowrap
+}
+@media(max-width:380px){
+  body[data-app="customer"] .customer-assigned-driver{gap:8px;padding:9px}
+  body[data-app="customer"] .customer-assigned-driver-avatar{flex-basis:46px;width:46px;height:46px}
+  body[data-app="customer"] .customer-driver-plate{font-size:9px;padding:5px}
+}
