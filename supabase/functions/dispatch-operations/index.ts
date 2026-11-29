@@ -396,17 +396,45 @@ Deno.serve(async (req: Request) => {
       }).eq("waybill", order.waybill);
       return reply(400, { error: "incorrect_recipient_pin" });
     }
-    await admin.from("customer_bookings").update({
-      status: "delivered", completed_at: new Date().toISOString(),
-      pin_attempts: 0, pin_locked_until: null,
-    }).eq("waybill", order.waybill);
-    await admin.from("proof_of_delivery").update({ recipient_pin_verified_at: new Date().toISOString() }).eq("waybill", order.waybill);
-    await admin.from("delivery_status_events").insert({
+    // Verify the recipient PIN on the proof record first. The database settlement
+    // trigger only credits earnings once the booking is also delivered, paid and
+    // has a verified recipient PIN. This ordering makes a partial retry safe.
+    const verifiedAt = new Date().toISOString();
+    const { data: verifiedProof, error: proofUpdateError } = await admin.from("proof_of_delivery")
+      .update({ recipient_pin_verified_at: verifiedAt })
+      .eq("waybill", order.waybill)
+      .select("id")
+      .maybeSingle();
+    if (proofUpdateError || !verifiedProof) {
+      console.error("Recipient PIN verification could not be saved", proofUpdateError?.message || "proof_not_updated");
+      return reply(500, { error: "recipient_pin_verification_save_failed" });
+    }
+    const { data: deliveredBooking, error: deliveryUpdateError } = await admin.from("customer_bookings")
+      .update({
+        status: "delivered", completed_at: verifiedAt,
+        pin_attempts: 0, pin_locked_until: null,
+      })
+      .eq("waybill", order.waybill)
+      .eq("driver_user_id", actorId)
+      .eq("status", "in_transit")
+      .select("waybill,status")
+      .maybeSingle();
+    if (deliveryUpdateError || !deliveredBooking) {
+      console.error("Delivery completion could not be saved", deliveryUpdateError?.message || "delivery_state_changed");
+      return reply(deliveryUpdateError ? 500 : 409, {
+        error: deliveryUpdateError ? "delivery_completion_save_failed" : "delivery_state_changed_refresh",
+      });
+    }
+    const { error: eventError } = await admin.from("delivery_status_events").insert({
       waybill: order.waybill, actor_user_id: actorId, previous_status: order.status,
       new_status: "delivered", notes: "Recipient PIN verified",
     });
-    await admin.from("driver_route_stops").update({status:"completed",completed_at:new Date().toISOString()}).eq("order_id",order.waybill).eq("driver_id",actorId).eq("stop_type","dropoff");
-    return reply(200, { completed: true });
+    if (eventError) console.error("Delivery completion event insert failed", eventError.message);
+    const { error: stopError } = await admin.from("driver_route_stops")
+      .update({status:"completed",completed_at:verifiedAt})
+      .eq("order_id",order.waybill).eq("driver_id",actorId).eq("stop_type","dropoff");
+    if (stopError) console.error("Drop-off route stop completion failed", stopError.message);
+    return reply(200, { completed: true, status: deliveredBooking.status });
   }
   return reply(400, { error: "unknown_dispatch_action" });
 });
