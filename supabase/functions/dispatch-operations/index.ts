@@ -73,13 +73,25 @@ Deno.serve(async (req: Request) => {
     }
     const waybills = (data ?? []).map((order: Record<string, unknown>) => order.waybill as string);
     const { data: proofs } = waybills.length
-      ? await admin.from("proof_of_delivery").select("waybill,recipient_name,created_at").in("waybill", waybills)
+      ? await admin.from("proof_of_delivery").select("waybill,recipient_name,notes,storage_path,recipient_pin_verified_at,created_at").in("waybill", waybills)
       : { data: [] };
-    const proofMap = new Map<string, Record<string, unknown>>(
-      (proofs ?? []).map((proof: Record<string, unknown>) =>
-        [String(proof.waybill), proof] as [string, Record<string, unknown>]
-      )
-    );
+    const proofMap = new Map<string, Record<string, unknown>>();
+    for (const proof of proofs ?? []) {
+      let signedUrl: string | null = null;
+      if (!isDriver && typeof proof.storage_path === "string" && proof.storage_path) {
+        const { data: signed, error: signedError } = await admin.storage.from("delivery-proof").createSignedUrl(proof.storage_path, 600);
+        if (signedError) console.error("Proof review URL unavailable", signedError.message);
+        signedUrl = signed?.signedUrl ?? null;
+      }
+      proofMap.set(String(proof.waybill), {
+        waybill: proof.waybill,
+        recipient_name: proof.recipient_name,
+        notes: proof.notes,
+        created_at: proof.created_at,
+        recipient_pin_verified_at: proof.recipient_pin_verified_at,
+        review_url: signedUrl
+      });
+    }
     const orders = (data ?? []).map((order: Record<string, unknown>) => ({
       ...order, proof: proofMap.get(String(order.waybill)) ?? null
     }));
