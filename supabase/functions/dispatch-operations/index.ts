@@ -233,30 +233,21 @@ Deno.serve(async (req: Request) => {
     if (Number(activeCount || 0) > 0 && !driver.allow_stacked_orders)
       return reply(409, { error: "replacement_driver_stacking_disabled" });
 
-    const { data: reassigned, error: reassignmentError } = await admin.from("customer_bookings")
-      .update({ driver_user_id: driver.user_id, assigned_driver: driver.user_id, status: "assigned" })
-      .eq("waybill", order.waybill).eq("status", "failed")
-      .eq("driver_user_id", order.driver_user_id).is("refunded_at", null)
-      .select("waybill").maybeSingle();
-    if (reassignmentError) return reply(500, { error: "failed_delivery_reassignment_save_failed" });
-    if (!reassigned) return reply(409, { error: "failed_delivery_changed_refresh_and_retry" });
-
-    const { data: lastStop, error: stopLookupError } = await admin.from("driver_route_stops")
-      .select("sequence_order").eq("driver_id", driver.user_id).neq("status", "completed")
-      .order("sequence_order", { ascending: false }).limit(1).maybeSingle();
-    if (stopLookupError) return reply(500, { error: "replacement_driver_route_lookup_failed" });
-    const sequence = Number(lastStop?.sequence_order || 0) + 1;
-    const { error: routeError } = await admin.from("driver_route_stops").upsert([
-      { driver_id: driver.user_id, order_id: order.waybill, stop_type: "pickup", sequence_order: sequence, address: order.pickup || "", lat: order.pickup_latitude, lng: order.pickup_longitude, status: "pending", completed_at: null },
-      { driver_id: driver.user_id, order_id: order.waybill, stop_type: "dropoff", sequence_order: sequence + 1, address: order.dropoff || "", lat: order.dropoff_latitude, lng: order.dropoff_longitude, status: "pending", completed_at: null }
-    ], { onConflict: "order_id,stop_type" });
-    if (routeError) console.error("Replacement driver route stops could not be refreshed", routeError.message);
-    const { error: eventError } = await admin.from("delivery_status_events").insert({
-      waybill: order.waybill, actor_user_id: actorId, previous_status: "failed",
-      new_status: "assigned", notes: "Dispatch reassigned failed delivery to another approved driver. Resolution: " + body.resolution_note.trim()
+    const { data: reassignmentResult, error: reassignmentError } = await admin.rpc("reassign_failed_delivery_atomic", {
+      p_waybill: order.waybill,
+      p_expected_driver: order.driver_user_id,
+      p_replacement_driver: driver.user_id,
+      p_actor_user_id: actorId,
+      p_resolution_note: body.resolution_note.trim()
     });
-    if (eventError) console.error("Failed-delivery reassignment event could not be recorded", eventError.message);
-    return reply(200, { reassigned: true, status: "assigned", driver_user_id: driver.user_id });
+    if (reassignmentError) {
+      console.error("Atomic failed-delivery reassignment failed", reassignmentError.message);
+      const conflict = /changed_refresh|not_eligible|delivery_not_found/i.test(reassignmentError.message);
+      return reply(conflict ? 409 : 500, {
+        error: conflict ? reassignmentError.message : "failed_delivery_reassignment_transaction_failed"
+      });
+    }
+    return reply(200, reassignmentResult as Record<string, unknown>);
   }
 
   if (isDispatcher && body.action === "assign") {
