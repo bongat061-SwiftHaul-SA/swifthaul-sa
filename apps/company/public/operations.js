@@ -345,6 +345,61 @@ if (app === 'driver' || app === 'company') {
       reason.textContent = 'Failure reason: ' + order.failure_reason;
       card.append(reason);
     }
+    if (app === 'company' && order.status === 'failed') {
+      const recovery = document.createElement('section');
+      recovery.className = 'failed-delivery-recovery';
+      const heading = document.createElement('h4');
+      heading.textContent = 'Dispatch recovery';
+      const explanation = document.createElement('p');
+      explanation.textContent = 'Review the recorded failure, then reassign this delivery to a different approved driver who is available and cleared to accept work.';
+      const form = document.createElement('form');
+      const driverLabel = document.createElement('label');
+      driverLabel.textContent = 'Replacement driver';
+      const driverSelect = document.createElement('select');
+      driverSelect.required = true;
+      const placeholder = document.createElement('option');
+      placeholder.value = '';
+      placeholder.textContent = 'Choose an approved available driver';
+      driverSelect.append(placeholder);
+      const replacements = approvedDrivers.filter(driver => driver.user_id !== order.driver_user_id);
+      for (const driver of replacements) {
+        const option = document.createElement('option');
+        option.value = driver.user_id;
+        option.textContent = (driver.user_profiles?.full_name || 'Driver') + ' · ' +
+          String(driver.vehicle_type || 'Vehicle not recorded') + ' · ' + driver.user_id;
+        driverSelect.append(option);
+      }
+      if (!replacements.length) {
+        const unavailable = document.createElement('option');
+        unavailable.disabled = true;
+        unavailable.textContent = 'No other approved, available drivers are listed';
+        driverSelect.append(unavailable);
+      }
+      driverLabel.append(driverSelect);
+      const noteLabel = document.createElement('label');
+      noteLabel.textContent = 'Dispatch resolution note';
+      const note = document.createElement('textarea');
+      note.required = true;
+      note.maxLength = 300;
+      note.placeholder = 'Record what was checked or arranged before reassignment';
+      noteLabel.append(note);
+      const submit = document.createElement('button');
+      submit.type = 'submit';
+      submit.textContent = 'Reassign failed delivery';
+      submit.disabled = replacements.length === 0;
+      form.append(driverLabel, noteLabel, submit);
+      form.addEventListener('submit', event => {
+        event.preventDefault();
+        action({
+          waybill: order.waybill,
+          action: 'failed_delivery_reassign',
+          driver_id: driverSelect.value,
+          resolution_note: note.value.trim()
+        }, submit);
+      });
+      recovery.append(heading, explanation, form);
+      card.append(recovery);
+    }
 
     if (app === 'driver') {
       if (order.recipient) {
