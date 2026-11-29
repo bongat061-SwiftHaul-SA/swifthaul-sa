@@ -272,3 +272,9 @@ body[data-app="company"] #dispatches .company-live-gps button:disabled{opacity:.
   body[data-app="company"] #dispatches .company-live-gps{align-items:flex-start}
   body[data-app="company"] #dispatches .company-live-gps p{flex-basis:100%}
 }
+
+body[data-app="company"] #dispatches .company-live-gps-map-link{
+  display:inline-flex;align-items:center;padding:8px 11px;border:1px solid #c8ced4;
+  border-radius:9px;background:#fff;color:#26313b;font-size:12px;font-weight:700;text-decoration:none
+}
+body[data-app="company"] #dispatches .company-live-gps-map-link[hidden]{display:none}
