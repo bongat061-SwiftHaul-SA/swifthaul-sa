@@ -1,3 +1,4 @@
+import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './supabase-config.js';
 (() => {
   const app = document.body.dataset.app;
   if (!["customer", "company"].includes(app)) return;
@@ -13,8 +14,32 @@
   async function readLocation(waybill) {
     const client = getClient();
     if (!client) throw new Error("Secure account connection unavailable.");
-    const { data, error } = await client.functions.invoke("driver-location?waybill=" + encodeURIComponent(waybill), { method: "GET" });
-    if (error || data?.error) throw new Error(data?.error || error?.message || "Unable to load driver location.");
+    const { data: sessionData, error: sessionError } = await client.auth.getSession();
+    const token = sessionData?.session?.access_token;
+    if (sessionError || !token) throw new Error("Your secure session has expired. Please sign in again.");
+    const endpoint = new URL("/functions/v1/driver-location", SUPABASE_URL);
+    endpoint.searchParams.set("waybill", waybill);
+    const response = await fetch(endpoint.toString(), {
+      method: "GET",
+      headers: {
+        apikey: SUPABASE_PUBLISHABLE_KEY,
+        Authorization: "Bearer " + token,
+        Accept: "application/json"
+      },
+      cache: "no-store"
+    });
+    const contentType = response.headers.get("content-type") || "";
+    const raw = await response.text();
+    if (!contentType.toLowerCase().includes("application/json")) {
+      console.error("Driver location endpoint returned a non-JSON response:", response.status, raw.slice(0, 240));
+      throw new Error(response.status === 404
+        ? "Live tracking service was not found. Please contact support."
+        : "Live tracking service returned an unexpected response. Please try again shortly.");
+    }
+    let data;
+    try { data = raw ? JSON.parse(raw) : {}; }
+    catch { throw new Error("Live tracking service returned invalid data. Please try again."); }
+    if (!response.ok || data?.error) throw new Error(data?.error || "Unable to load driver location.");
     return data;
   }
   function attach(card) {
