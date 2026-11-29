@@ -1,5 +1,5 @@
 (() => {
-  let button=null, status=null, busy=false;
+  let button=null, testButton=null, status=null, busy=false;
   const supported=()=>('serviceWorker' in navigator)&&('PushManager' in window)&&('Notification' in window);
   const standalone=()=>window.matchMedia?.('(display-mode: standalone)').matches||navigator.standalone===true;
   const encodeKey=value=>{
@@ -26,10 +26,17 @@
       button.style.cssText='margin-right:8px;white-space:nowrap';
       status=document.createElement('span');status.className='push-alert-status';status.setAttribute('role','status');status.setAttribute('aria-live','polite');
       button.addEventListener('click',enable);
+      testButton=document.createElement('button');
+      testButton.type='button';testButton.className='quiet push-alert-test';
+      testButton.textContent='Send test alert';
+      testButton.style.cssText='margin-right:8px;white-space:nowrap';
+      testButton.addEventListener('click',sendTest);
       account.insertBefore(button,account.querySelector('#sign-out')||account.firstChild);
+      account.insertBefore(testButton,account.querySelector('#sign-out')||null);
       account.append(status);
     }
     button.hidden=false;
+    testButton.hidden=Notification.permission!=='granted';
     if(Notification.permission==='granted')button.textContent='Turn on delivery alerts';
     if(/iPhone|iPad|iPod/i.test(navigator.userAgent)&&!standalone()){
       button.title='On iPhone or iPad, add SwiftHaul to your Home Screen before enabling web push.';
@@ -56,9 +63,21 @@
       else button.title=error.message||'Could not enable notifications.';
     }finally{busy=false;button.disabled=false;}
   }
+  async function sendTest(){
+    if(busy||!testButton)return;
+    busy=true;testButton.disabled=true;
+    try{
+      const result=await invoke({action:'test'});
+      if(!result.sent)throw new Error('No active push subscription was found for this account.');
+      if(status)status.textContent='Test alert sent to this phone. Check your notification shade.';
+    }catch(error){
+      if(status)status.textContent=error.message||'Could not send the test alert.';
+    }finally{busy=false;testButton.disabled=false;}
+  }
   document.addEventListener('account-ready',mount);
   document.addEventListener('account-cleared',async()=>{
     if(button){button.hidden=true;}
+    if(testButton){testButton.hidden=true;}
     try{
       const registration=await navigator.serviceWorker.getRegistration('./');
       const subscription=await registration?.pushManager?.getSubscription();
