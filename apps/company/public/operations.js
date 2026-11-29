@@ -342,6 +342,12 @@ if (app === 'driver' || app === 'company') {
         : order.driver_user_id
           ? 'Checking the latest driver location…'
           : 'No driver has been assigned yet.';
+      const mapLink = document.createElement('a');
+      mapLink.className = 'company-live-gps-map-link';
+      mapLink.textContent = 'View driver on map';
+      mapLink.target = '_blank';
+      mapLink.rel = 'noopener noreferrer';
+      mapLink.hidden = true;
       const refreshGps = document.createElement('button');
       refreshGps.type = 'button';
       refreshGps.textContent = 'Refresh GPS';
@@ -367,9 +373,14 @@ if (app === 'driver' || app === 'company') {
             const accuracy = Number.isFinite(Number(location.accuracy_m))
               ? ' · accuracy ±' + Math.round(Number(location.accuracy_m)) + ' m' : '';
             liveGpsState.textContent = 'Live GPS · last update ' + time + accuracy;
+            mapLink.href = 'https://www.google.com/maps/search/?api=1&query=' +
+              encodeURIComponent(Number(location.latitude) + ',' + Number(location.longitude));
+            mapLink.hidden = false;
             liveGps.dataset.gpsState = 'live';
           } else {
             liveGpsState.textContent = 'GPS unavailable · the driver is not currently sharing a recent location.';
+            mapLink.hidden = true;
+            mapLink.removeAttribute('href');
             liveGps.dataset.gpsState = 'unavailable';
           }
         } catch (error) {
@@ -380,7 +391,7 @@ if (app === 'driver' || app === 'company') {
         }
       };
       refreshGps.addEventListener('click', refreshLiveGps);
-      liveGps.append(liveGpsHeading, liveGpsState, refreshGps);
+      liveGps.append(liveGpsHeading, liveGpsState, mapLink, refreshGps);
       tracking.append(head, details, note, liveGps, stage);
       card.append(tracking);
       if (order.driver_user_id && ['accepted','picked_up','in_transit'].includes(order.status)) refreshLiveGps();
