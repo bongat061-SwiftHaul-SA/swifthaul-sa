@@ -21,7 +21,7 @@ assert.match(dispatch,/body.action === "process_queue"/);
 assert.match(dispatchOps,/event_type:"order_dispatched"/);
 assert.match(dispatchOps,/event_type:"delivery_otp"/);
 const pushFunction=fs.readFileSync("supabase/functions/push-notifications/index.ts","utf8");
-assert.ok(pushFunction.includes("match(/^Bearer\\\\s+(.+)$/i)"));
+assert.ok(pushFunction.includes("match(/^Bearer\\s+(.+)$/i)"));
 assert.ok(pushFunction.includes("requestedTarget.startsWith(\"./\")"));
 assert.match(dispatchOps,/sendPush\(driver\.user_id,"New delivery assigned"/);
 assert.match(dispatchOps,/driver_en_route_pickup/);
