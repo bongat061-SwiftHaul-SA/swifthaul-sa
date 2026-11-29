@@ -188,3 +188,66 @@ body[data-app="customer"] .customer-driver-plate{
   body[data-app="customer"] .customer-assigned-driver-avatar{flex-basis:46px;width:46px;height:46px}
   body[data-app="customer"] .customer-driver-plate{font-size:9px;padding:5px}
 }
+
+
+/* Compact mobile-first order layout: driver, progress, then optional details. */
+body[data-app="customer"] #ordersContainer .customer-order-details{
+  min-width:0;margin:0;border:1px solid #344252;border-radius:12px;
+  background:#151f2b;color:#e8edf3;overflow:hidden
+}
+body[data-app="customer"] #ordersContainer .customer-order-details>summary{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  min-height:43px;padding:11px 13px;cursor:pointer;list-style:none;
+  color:#dce4ec;font-size:11px;font-weight:750
+}
+body[data-app="customer"] #ordersContainer .customer-order-details>summary::-webkit-details-marker{display:none}
+body[data-app="customer"] #ordersContainer .customer-order-details>summary::after{
+  content:"+";display:grid;place-items:center;flex:0 0 22px;width:22px;height:22px;
+  border:1px solid #566579;border-radius:50%;color:#e5ebf1;font-size:15px;line-height:1
+}
+body[data-app="customer"] #ordersContainer .customer-order-details[open]>summary::after{content:"−"}
+body[data-app="customer"] #ordersContainer .customer-order-details[open]>summary{
+  border-bottom:1px solid #344252;background:#1b2735
+}
+body[data-app="customer"] #ordersContainer .customer-order-details>p,
+body[data-app="customer"] #ordersContainer .customer-order-details>.order-meta,
+body[data-app="customer"] #ordersContainer .customer-order-details>a,
+body[data-app="customer"] #ordersContainer .customer-order-details>button{
+  display:block;margin:10px 12px!important
+}
+body[data-app="customer"] #ordersContainer .customer-order-details>p{
+  padding:9px 10px;border-left:2px solid #9eabb9;border-radius:0 8px 8px 0;
+  background:#202d3b;color:#cbd4de;font-size:10px;line-height:1.6;overflow-wrap:anywhere
+}
+body[data-app="customer"] #ordersContainer .customer-order-details>.route{
+  padding:11px!important;border:1px solid #303d4d;border-radius:9px;
+  background:#101823;color:#f1f4f7;font-size:11px;line-height:1.6
+}
+body[data-app="customer"] #ordersContainer .customer-order-details>a{
+  color:#d6e0e9;font-size:10px;text-underline-offset:3px
+}
+body[data-app="customer"] #ordersContainer .customer-order-actions-details{flex:1 1 100%}
+body[data-app="customer"] #ordersContainer .order-actions-secondary{
+  display:flex;gap:8px;flex-wrap:wrap;padding:10px 12px
+}
+body[data-app="customer"] #ordersContainer .order-actions-secondary button,
+body[data-app="customer"] #ordersContainer .order-actions-secondary a{
+  display:inline-flex;align-items:center;justify-content:center;min-height:38px;
+  padding:9px 11px;border:1px solid #536174;border-radius:10px;
+  background:#202d3c;color:#f0f3f7;text-decoration:none;font-size:10px;font-weight:750
+}
+body[data-app="customer"] #ordersContainer .order-actions .track-delivery{
+  flex:1 1 100%;min-height:43px;background:#e6ebf0;color:#111923;border-color:#e6ebf0;
+  font-size:11px
+}
+body[data-app="customer"] #bookings .order.is-tracking-view>details{display:none!important}
+@media(max-width:600px){
+  body[data-app="customer"] #ordersContainer>.order{gap:9px}
+  body[data-app="customer"] #ordersContainer .customer-assigned-driver{margin:2px 0 0;padding:10px;gap:10px}
+  body[data-app="customer"] #ordersContainer .customer-delivery-progress{padding:11px;gap:9px}
+  body[data-app="customer"] #ordersContainer .customer-progress-heading strong{font-size:11px}
+  body[data-app="customer"] #ordersContainer .customer-progress-steps li{font-size:8px}
+  body[data-app="customer"] #ordersContainer .customer-order-details>summary{min-height:42px;padding:10px 11px}
+  body[data-app="customer"] #ordersContainer .order-actions{grid-template-columns:1fr}
+  body[data-app="customer"] #ordersContainer .order-actions .track-delivery{grid-column:auto}
+}
