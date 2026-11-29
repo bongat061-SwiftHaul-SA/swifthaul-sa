@@ -143,6 +143,33 @@ Deno.serve(async (req: Request) => {
   let body: Record<string, unknown>;
   try { body = JSON.parse(raw); } catch { return reply(400, { error: "invalid_json" }); }
 
+  if (body.action === "select_cash") {
+    if (typeof body.waybill !== "string" || body.waybill.length > 100)
+      return reply(400, { error: "booking_reference_required" });
+    const { data: booking, error: bookingError } = await admin.from("customer_bookings")
+      .select("waybill,status,distance_meters,payment_method,paid_at,refunded_at")
+      .eq("waybill", body.waybill).eq("owner_hash", owner).maybeSingle();
+    if (bookingError) return reply(503, { error: "booking_lookup_failed" });
+    if (!booking) return reply(404, { error: "booking_not_found" });
+    if (booking.status !== "accepted") return reply(409, { error: "driver_acceptance_required_before_payment" });
+    if (booking.paid_at || booking.refunded_at) return reply(409, { error: "booking_not_eligible_for_cash_selection" });
+    if (Number(booking.distance_meters) >= 12000) return reply(409, { error: "cash_available_only_below_12km" });
+    if (booking.payment_method === "cash") return reply(200, { selected: true, payment_method: "cash" });
+    if (booking.payment_method !== "dispatch") return reply(409, { error: "another_payment_method_is_already_selected" });
+    const { data: pendingPayments, error: pendingError } = await admin.from("payment_transactions")
+      .select("id").eq("booking_waybill", booking.waybill).in("status", ["pending", "complete"]).limit(1);
+    if (pendingError) return reply(503, { error: "payment_status_lookup_failed" });
+    if (pendingPayments?.length) return reply(409, { error: "paystack_payment_already_in_progress" });
+    const { data: saved, error: saveError } = await admin.from("customer_bookings")
+      .update({ payment_method: "cash", payment_source: "cash" })
+      .eq("waybill", booking.waybill).eq("owner_hash", owner).eq("status", "accepted")
+      .eq("payment_method", "dispatch").is("paid_at", null)
+      .select("waybill,payment_method").maybeSingle();
+    if (saveError) return reply(503, { error: "cash_payment_selection_save_failed" });
+    if (!saved) return reply(409, { error: "booking_payment_choice_changed_refresh_and_retry" });
+    return reply(200, { selected: true, payment_method: "cash", waybill: saved.waybill });
+  }
+
   if (body.action === "refund_request") {
     if (typeof body.waybill !== "string" || body.waybill.length > 100 ||
         (body.request_type !== "cancellation" && body.request_type !== "refund") ||
@@ -330,9 +357,11 @@ Deno.serve(async (req: Request) => {
     const expectedFee = (isTruckClass ? 35000 : 18000) + ((assistanceMinutes / 30) - 1) * (isTruckClass ? 18000 : 10000);
     if (assistanceFeeCents !== expectedFee) return reply(400, { error: "assistance_quote_changed_recalculate_and_review" });
   } else if ((body.assistance_minutes ?? 0) !== 0 || (body.assistance_fee_cents ?? 0) !== 0) return reply(400, { error: "unexpected_assistance_amount" });
-  const method = body.payment_method ?? "dispatch";
-  if (method !== "cash" && method !== "dispatch" && method !== "wallet" && method !== "card") return reply(400, { error: "choose_a_valid_payment_method" });
-  if (method === "cash" && distance >= 12000) return reply(400, { error: "cash_available_only_below_12km" });
+  const requestedMethod = body.payment_method ?? "dispatch";
+  if (requestedMethod !== "cash" && requestedMethod !== "dispatch" && requestedMethod !== "wallet" && requestedMethod !== "card")
+    return reply(400, { error: "choose_a_valid_payment_method" });
+  // New bookings defer payment choice until the driver accepts. Preserve the legacy wallet path.
+  const method = requestedMethod === "wallet" ? "wallet" : "dispatch";
   let offer: number | null = null;
   let offerStatus = "none";
   if (body.counter_offer !== undefined && body.counter_offer !== null && body.counter_offer !== "") {

@@ -178,13 +178,17 @@ Deno.serve(async (req: Request) => {
       update.failure_reason = notes ?? "Delivery failed";
     }
     if (next === "delivered") update.completed_at = new Date().toISOString();
-    const { error } = await admin.from("customer_bookings").update(update).eq("waybill", order.waybill);
+    const { data: saved, error } = await admin.from("customer_bookings")
+      .update(update).eq("waybill", order.waybill).eq("status", order.status)
+      .select("waybill,status").maybeSingle();
     if (error) throw error;
+    if (!saved) throw new Error("delivery_status_not_saved");
     const { error: eventError } = await admin.from("delivery_status_events").insert({
       waybill: order.waybill, actor_user_id: actorId, previous_status: order.status,
       new_status: next, notes: notes ?? null,
     });
     if (eventError) console.error("Status event insert failed", eventError.message);
+    return saved;
   };
 
   if (isDispatcher && body.action === "failed_delivery_reassign") {
@@ -276,8 +280,8 @@ Deno.serve(async (req: Request) => {
     if(stagingTestEligibilityError)return reply(500,{error:"staging_test_driver_eligibility_check_failed"});
     const isStagingTestAssignment=stagingTestEligible===true;
     if(isStagingTestAssignment&&(!driver.staging_test_access||!driver.staging_test_documents_due_at||new Date(driver.staging_test_documents_due_at).getTime()<=Date.now()||!driver.staging_test_access_expires_at||new Date(driver.staging_test_access_expires_at).getTime()<=Date.now()))return reply(409,{error:"staging_test_access_expired_or_not_enabled"});
-    if (order.payment_method !== "cash" && !order.paid_at && !isStagingTestAssignment)
-      return reply(409, { error: "payment_confirmation_required_before_assignment" });
+    // Payment is intentionally collected after the assigned driver accepts.
+    // Assignment is therefore allowed before payment; pickup remains payment-gated.
     if(!isStagingTestAssignment&&driver.verification_status!=="approved")
       return reply(409,{error:"driver_not_approved"});
     const { data: driverAccount, error: driverAccountError } = await admin.from("user_profiles").select("account_status").eq("id", driver.user_id).maybeSingle();
@@ -364,12 +368,19 @@ Deno.serve(async (req: Request) => {
     }
     const transition = transitions[body.action];
     if(body.action==="pickup"&&!order.arrived_pickup_at)return reply(409,{error:"confirm_arrived_at_pickup_first"});
+    if(body.action==="pickup"&&!order.paid_at&&order.payment_method!=="cash")
+      return reply(409,{error:"customer_payment_required_before_pickup"});
     if (!transition.from.includes(order.status)) return reply(409, { error: "invalid_status_transition" });
-    await setStatus(transition.to);
-    if(body.action==="accept")await notifyCustomerMilestone("driver_en_route_pickup","Your driver is on the way","Your assigned driver is on the way to the pickup address.");
+    let savedStatus: Record<string, unknown>;
+    try { savedStatus = await setStatus(transition.to); }
+    catch (error) {
+      console.error("Delivery status transition could not be saved", String(error));
+      return reply(500, { error: "delivery_status_save_failed" });
+    }
+    if(body.action==="accept")await notifyCustomerMilestone("driver_accepted_delivery","Your driver accepted the delivery","Your driver has accepted your delivery. Please choose Paystack or cash in your booking before pickup.");
     if(body.action==="in_transit")await notifyCustomerMilestone("driver_en_route_dropoff","Your parcel is on the way","Your parcel has been collected and your driver is on the way to the delivery address.");
     if(body.action==="pickup")await admin.from("driver_route_stops").update({status:"completed",completed_at:new Date().toISOString()}).eq("order_id",order.waybill).eq("driver_id",actorId).eq("stop_type","pickup");
-    return reply(200, { updated: true, status: transition.to });
+    return reply(200, { updated: true, status: savedStatus.status });
   }
   if (body.action === "fail") {
     if (!["accepted", "picked_up", "in_transit"].includes(order.status)) return reply(409, { error: "invalid_status_transition" });

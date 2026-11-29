@@ -23,18 +23,36 @@ Deno.serve(async(req:Request)=>{
  if(typeof body.waybill!=="string"||body.waybill.length>100)return reply(400,{error:"booking_reference_required"});
  const {data:b,error:be}=await db.from("customer_bookings").select("waybill,owner_hash,price,customer_total_cents,paid_at,refunded_at,status,counter_offer_status,payment_method").eq("waybill",body.waybill).eq("owner_hash",ownerHash).maybeSingle();
  if(be||!b)return reply(404,{error:"booking_not_found"});
+ if(b.status!=="accepted")return reply(409,{error:"driver_acceptance_required_before_payment"});
  if(b.paid_at||b.refunded_at||["cancelled","delivered"].includes(b.status)||b.counter_offer_status==="pending")return reply(409,{error:"booking_not_payable"});
+ if(b.payment_method==="cash")return reply(409,{error:"cash_payment_already_selected"});
+ if(!["dispatch","card"].includes(String(b.payment_method)))return reply(409,{error:"booking_payment_choice_not_available"});
+ const {data:pendingPayments,error:pendingError}=await db.from("payment_transactions").select("id").eq("booking_waybill",b.waybill).eq("status","pending").limit(1);
+ if(pendingError)return reply(503,{error:"pending_payment_lookup_failed"});
+ if(pendingPayments?.length)return reply(409,{error:"paystack_payment_already_in_progress"});
  const amountCents=b.customer_total_cents==null?Math.round(Number(b.price)*100):Number(b.customer_total_cents);
  if(!Number.isSafeInteger(amountCents)||amountCents<100||amountCents>100000000)return reply(422,{error:"invalid_booking_amount"});
  const mode="sandbox";
  const reference="sh_"+crypto.randomUUID().replaceAll("-","");
  const callback=Deno.env.get("SWIFTHAUL_CUSTOMER_URL");
  if(!callback)return reply(503,{error:"customer_return_url_not_configured"});
+ const {data:choiceSaved,error:choiceError}=await db.from("customer_bookings").update({payment_method:"card"})
+   .eq("waybill",b.waybill).eq("owner_hash",ownerHash).eq("status","accepted")
+   .in("payment_method",["dispatch","card"]).is("paid_at",null).select("waybill").maybeSingle();
+ if(choiceError)return reply(503,{error:"payment_choice_save_failed"});
+ if(!choiceSaved)return reply(409,{error:"booking_payment_choice_changed_refresh_and_retry"});
  const {data:created,error:ce}=await db.from("payment_transactions").insert({owner_id:u.user.id,booking_waybill:b.waybill,provider:"paystack",m_payment_id:reference,provider_reference:reference,amount:amountCents/100,currency:"ZAR",status:"pending",payment_mode:mode}).select("id").single();
- if(ce||!created)return reply(503,{error:"payment_record_create_failed"});
+ if(ce||!created){
+   await db.from("customer_bookings").update({payment_method:"dispatch"}).eq("waybill",b.waybill).eq("status","accepted").eq("payment_method","card").is("paid_at",null);
+   return reply(503,{error:"payment_record_create_failed"});
+ }
  const response=await fetch("https://api.paystack.co/transaction/initialize",{method:"POST",headers:{"Authorization":"Bearer "+secret,"Content-Type":"application/json"},body:JSON.stringify({email:u.user.email,amount:amountCents,currency:"ZAR",reference,callback_url:callback+"?payment=paystack_return&reference="+encodeURIComponent(reference),metadata:{booking_waybill:b.waybill,payment_id:created.id,platform:"swifthaul_sa"}}),signal:AbortSignal.timeout(15000)});
  const payload=await response.json().catch(()=>null);
- if(!response.ok||payload?.status!==true||!payload?.data?.authorization_url){await db.from("payment_transactions").update({status:"failed",updated_at:new Date().toISOString()}).eq("id",created.id).eq("status","pending");return reply(502,{error:"paystack_initialization_failed"});}
+ if(!response.ok||payload?.status!==true||!payload?.data?.authorization_url){
+   await db.from("payment_transactions").update({status:"failed",updated_at:new Date().toISOString()}).eq("id",created.id).eq("status","pending");
+   await db.from("customer_bookings").update({payment_method:"dispatch"}).eq("waybill",b.waybill).eq("status","accepted").eq("payment_method","card").is("paid_at",null);
+   return reply(502,{error:"paystack_initialization_failed"});
+ }
  await db.from("payment_transactions").update({paystack_access_code:payload.data.access_code,provider_reference:reference,updated_at:new Date().toISOString()}).eq("id",created.id);
  return reply(200,{provider:"paystack",currency:"ZAR",amount_cents:amountCents,reference,authorization_url:payload.data.authorization_url,access_code:payload.data.access_code,mode});
 });

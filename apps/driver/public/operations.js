@@ -672,7 +672,18 @@ if (app === 'driver' || app === 'company') {
         card.append(recipient);
       }
       if (order.status === 'assigned') makeButton(card, 'Accept delivery', { waybill: order.waybill, action: 'accept' });
-      if (order.status === 'accepted') makeButton(card, 'Confirm pickup', { waybill: order.waybill, action: 'pickup' });
+      if (order.status === 'accepted') {
+        if (order.paid_at || order.payment_method === 'cash') {
+          makeButton(card, 'Confirm pickup', { waybill: order.waybill, action: 'pickup' });
+        } else {
+          const waiting = document.createElement('p');
+          waiting.className = 'delivery-payment-wait';
+          waiting.textContent = order.payment_method === 'card'
+            ? 'Waiting for Paystack payment confirmation before pickup.'
+            : 'Waiting for the customer to choose Paystack or cash before pickup.';
+          card.append(waiting);
+        }
+      }
       if (order.status === 'picked_up') makeButton(card, 'Start delivery', { waybill: order.waybill, action: 'in_transit' });
       if (order.status === 'in_transit') {
         if (order.proof) {
