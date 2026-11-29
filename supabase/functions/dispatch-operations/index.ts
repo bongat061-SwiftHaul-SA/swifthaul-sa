@@ -173,7 +173,7 @@ Deno.serve(async (req: Request) => {
     if (typeof body.driver_id !== "string" || !/^[0-9a-f-]{36}$/i.test(body.driver_id))
       return reply(400, { error: "enter_valid_driver_account_id" });
     const { data: driver, error } = await admin.from("driver_profiles")
-      .select("user_id,verification_status,can_go_online,vehicle_type,allow_stacked_orders").eq("user_id", body.driver_id).maybeSingle();
+      .select("user_id,verification_status,can_go_online,vehicle_type,allow_stacked_orders,staging_test_access,staging_test_documents_due_at,staging_test_access_expires_at").eq("user_id", body.driver_id).maybeSingle();
     if (error) return reply(500, { error: "driver_lookup_failed" });
     if (!driver) return reply(404,{error:"driver_not_found"});
     const {data:stagingTestEligible,error:stagingTestEligibilityError}=await admin.rpc("staging_driver_test_job_eligible",{
@@ -181,6 +181,7 @@ Deno.serve(async (req: Request) => {
     });
     if(stagingTestEligibilityError)return reply(500,{error:"staging_test_driver_eligibility_check_failed"});
     const isStagingTestAssignment=stagingTestEligible===true;
+    if(isStagingTestAssignment&&(!driver.staging_test_access||!driver.staging_test_documents_due_at||new Date(driver.staging_test_documents_due_at).getTime()<=Date.now()||!driver.staging_test_access_expires_at||new Date(driver.staging_test_access_expires_at).getTime()<=Date.now()))return reply(409,{error:"staging_test_access_expired_or_not_enabled"});
     if (order.payment_method !== "cash" && !order.paid_at && !isStagingTestAssignment)
       return reply(409, { error: "payment_confirmation_required_before_assignment" });
     if(!isStagingTestAssignment&&driver.verification_status!=="approved")
