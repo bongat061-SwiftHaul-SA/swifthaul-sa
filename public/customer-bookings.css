@@ -159,3 +159,5 @@ body[data-app="customer"] #bookings .order.is-tracking-view .route{font-size:13p
 body[data-app="customer"] #bookings .order.is-tracking-view .customer-delivery-progress{margin:14px 0}
 body[data-app="customer"] #bookings .order.is-tracking-view .track-delivery{width:100%;margin-top:10px}
 @media(max-width:520px){body[data-app="customer"] .customer-order-picker{padding:12px}}
+
+body[data-app="customer"] .customer-order-picker[hidden]{display:none!important}
