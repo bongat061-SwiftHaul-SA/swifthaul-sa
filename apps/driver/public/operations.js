@@ -190,6 +190,36 @@ if (app === 'driver' || app === 'company') {
       activeTrackingCleanups.clear();
       list.replaceChildren();
       historyList()?.replaceChildren();
+      if (app === 'driver') {
+        const earnings = data.earningsSummary || { earned: 0, adjustments: 0, total: 0 };
+        let earningsPanel = document.getElementById('driver-live-earnings-ledger');
+        if (!earningsPanel) {
+          earningsPanel = document.createElement('section');
+          earningsPanel.id = 'driver-live-earnings-ledger';
+          earningsPanel.className = 'driver-earnings-ledger panel';
+          panel.insertBefore(earningsPanel, list);
+        }
+        earningsPanel.replaceChildren();
+        const earningsTitle = document.createElement('h3'); earningsTitle.textContent = 'Earnings from completed deliveries';
+        const earningsTotal = document.createElement('p'); earningsTotal.className = 'driver-earnings-total';
+        earningsTotal.textContent = money(Number(earnings.earned || 0) / 100) + ' earned · 75% driver share';
+        const earningsHint = document.createElement('p'); earningsHint.className = 'subtle';
+        earningsHint.textContent = 'Only paid deliveries with verified recipient PIN and completed settlement appear here. Pending or failed deliveries are excluded. Payout requests are shown separately.';
+        const ledgerList = document.createElement('div'); ledgerList.className = 'driver-earnings-entries';
+        const entries = data.earningsLedger || [];
+        if (!entries.length) {
+          const empty = document.createElement('p'); empty.textContent = 'No settled delivery earnings yet. Earnings are credited after delivery completion, payment and recipient PIN verification.'; ledgerList.append(empty);
+        } else {
+          for (const entry of entries) {
+            const row = document.createElement('article'); row.className = 'driver-earnings-entry';
+            const title = document.createElement('strong'); title.textContent = entry.description || 'Earnings ledger entry';
+            const detail = document.createElement('span'); detail.textContent = (entry.waybill ? 'Waybill ' + entry.waybill + ' · ' : '') + (entry.created_at ? new Date(entry.created_at).toLocaleString('en-ZA', { timeZone: 'Africa/Johannesburg' }) : '');
+            const amount = document.createElement('b'); amount.textContent = money(Number(entry.amount_cents || 0) / 100);
+            row.append(title, detail, amount); ledgerList.append(row);
+          }
+        }
+        earningsPanel.append(earningsTitle, earningsTotal, earningsHint, ledgerList);
+      }
       if(app==='driver'){
         const score=data.driverProfile||{};
         scorePanel.replaceChildren();
