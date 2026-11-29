@@ -174,7 +174,7 @@ body[data-app="customer"] .customer-terms-acknowledgement label{display:flex;ali
 body[data-app="customer"] .customer-terms-acknowledgement input[type="checkbox"]{width:19px;height:19px;min-width:19px;margin:1px 0 0;accent-color:#176b52}
 
 /* SwiftHaul SA refreshed brand identity */
-.wordmark{display:inline-flex;align-items:center;min-height:38px;font-size:0!important;letter-spacing:0!important;text-decoration:none;}
+.wordmark{display:inline-flex;align-items:center;justify-content:flex-start;min-width:44px;min-height:44px;font-size:0!important;letter-spacing:0!important;text-decoration:none;}
 .wordmark span,.wordmark small{display:none!important;}
-.wordmark::before{content:"";display:block;width:190px;height:36px;max-width:52vw;background:url("./logo-horizontal.svg") left center/contain no-repeat;}
-@media(max-width:520px){.wordmark::before{width:158px;height:32px;}}
+.wordmark::before{content:"";display:block;width:44px;height:44px;flex:0 0 44px;border-radius:12px;background:url("./icon.svg") center/contain no-repeat;}
+@media(max-width:520px){.wordmark{min-height:40px;}.wordmark::before{width:40px;height:40px;flex-basis:40px;}}
