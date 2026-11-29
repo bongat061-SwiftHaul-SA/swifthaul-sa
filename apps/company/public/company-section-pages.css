@@ -48,3 +48,7 @@ body[data-app="company"] .admin-progress-note{
 @media(max-width:600px){
   body[data-app="company"] .admin-progress-steps{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:12px}
 }
+
+
+/* Dispatch live-driver map marker */
+body[data-app="company"] .company-tracking-legend .company-driver-dot{display:inline-block;width:11px;height:11px;border:2px solid #fff;border-radius:50%;background:#176b52;box-shadow:0 0 0 2px #176b5244;vertical-align:middle}
