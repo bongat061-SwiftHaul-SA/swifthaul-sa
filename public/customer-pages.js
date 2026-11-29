@@ -59,13 +59,16 @@
   activityColumn.append(noTrackable);
   const requestedWaybill = new URLSearchParams(location.search).get('waybill') || '';
   let selectedWaybill = requestedWaybill;
+  let pendingWaybill = requestedWaybill;
   function syncOrderPicker() {
     if (!ordersContainer) return;
     const all = [...ordersContainer.querySelectorAll(':scope > .order')];
     const trackingOrders = all.filter(card => ['accepted','picked_up','in_transit'].includes(card.dataset.deliveryStatus));
     const page = body.dataset.customerPage;
     const choices = page === 'tracking' ? trackingOrders : all;
-    if (!choices.some(card => card.dataset.waybill === selectedWaybill)) selectedWaybill = choices[0]?.dataset.waybill || '';
+    const requestedCard = pendingWaybill && choices.find(card => card.dataset.waybill === pendingWaybill);
+    if (requestedCard) { selectedWaybill = pendingWaybill; pendingWaybill = ''; }
+    else if (!pendingWaybill && !choices.some(card => card.dataset.waybill === selectedWaybill)) selectedWaybill = choices[0]?.dataset.waybill || '';
     picker.replaceChildren();
     choices.forEach((card,index) => {
       const option = document.createElement('option');
@@ -85,11 +88,12 @@
       card.classList.toggle('is-tracking-view',page === 'tracking' && selected);
     });
   }
-  picker.addEventListener('change', () => { selectedWaybill = picker.value; syncOrderPicker(); });
+  picker.addEventListener('change', () => { pendingWaybill = ''; selectedWaybill = picker.value; syncOrderPicker(); });
   window.addEventListener('swifthaul:open-booking', event => {
     const waybill = String(event.detail?.waybill || '');
     if (!waybill) return;
     selectedWaybill = waybill;
+    pendingWaybill = waybill;
     render('activity', true);
     const params = new URLSearchParams(location.search);
     params.set('waybill', waybill);
