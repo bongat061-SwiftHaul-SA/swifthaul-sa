@@ -62,7 +62,8 @@
           mapNode.hidden = false;
           requestAnimationFrame(() => map?.resize());
         }
-        const ageMs = Date.now() - new Date(p.updated_at).getTime();\n        status.dataset.state = ageMs > 60000 ? "stale" : "live";\n        status.textContent = "Location updated " + new Date(p.updated_at).toLocaleTimeString("en-ZA") + (ageMs > 60000 ? " · update may be delayed" : "") +
+        const ageMs = Date.now() - new Date(p.updated_at).getTime();
+        status.dataset.state = ageMs > 60000 ? "stale" : "live";\n        status.textContent = "Location updated " + new Date(p.updated_at).toLocaleTimeString("en-ZA") + (ageMs > 60000 ? " · update may be delayed" : "") +
           (p.accuracy_m == null ? "" : " · GPS accuracy ±" + Math.round(p.accuracy_m) + " m");
       } catch (error) { status.dataset.state = "error"; status.textContent = error.message; }
     };
