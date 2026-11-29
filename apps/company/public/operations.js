@@ -70,6 +70,7 @@ if (app === 'driver' || app === 'company') {
 
   let active = false;
   let requestNumber = 0;
+  let gpsRefreshTimer = null;
   const money = value => 'R' + Number(value || 0).toFixed(2);
   const statusLabel = value => ({
     pending: 'Awaiting dispatch', assigned: 'Assigned', accepted: 'Accepted',
@@ -391,6 +392,7 @@ if (app === 'driver' || app === 'company') {
         }
       };
       refreshGps.addEventListener('click', refreshLiveGps);
+      liveGps.refreshGps = refreshLiveGps;
       liveGps.append(liveGpsHeading, liveGpsState, mapLink, refreshGps);
       tracking.append(head, details, note, liveGps, stage);
       card.append(tracking);
@@ -746,15 +748,32 @@ if (app === 'driver' || app === 'company') {
   }
 
   refresh.addEventListener('click', load);
-  document.addEventListener('account-ready', () => { active = true; load(); });
+  document.addEventListener('account-ready', () => {
+    active = true;
+    load();
+    if (app === 'company') {
+      if (gpsRefreshTimer) clearInterval(gpsRefreshTimer);
+      gpsRefreshTimer = setInterval(() => {
+        if (!active || document.hidden) return;
+        for (const section of list.querySelectorAll('.company-live-gps')) {
+          const refreshButton = section.querySelector('button');
+          if (typeof section.refreshGps === 'function' && refreshButton && !refreshButton.disabled) section.refreshGps();
+        }
+      }, 15000);
+    }
+  });
   document.addEventListener('account-cleared', () => {
     active = false;
+    if (gpsRefreshTimer) clearInterval(gpsRefreshTimer);
+    gpsRefreshTimer = null;
     requestNumber++;
     list.replaceChildren();
     message.textContent = '';
   });
   document.addEventListener('guest-preview', () => {
     active = false;
+    if (gpsRefreshTimer) clearInterval(gpsRefreshTimer);
+    gpsRefreshTimer = null;
     requestNumber++;
     list.replaceChildren();
     message.textContent = 'Sign in to access assigned deliveries and company dispatch.';
