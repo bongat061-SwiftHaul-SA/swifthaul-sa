@@ -18,11 +18,14 @@ Deno.serve(async(req:Request)=>{
  if(!p||p.account_status!=="active"||!["driver","admin"].includes(p.role))return reply(403,{error:"payout_access_required"});
  if(p.role==="driver"){
   if(req.method==="GET"){
-   const [{data:ledger,error:le},{data:requests,error:re}]=await Promise.all([
+   const [{data:ledger,error:le},{data:rewards,error:rewardError},{data:requests,error:re},{data:balanceCents,error:balanceError}]=await Promise.all([
     db.from("driver_earnings_ledger").select("event_type,amount_cents,description,created_at").eq("driver_user_id",id).order("created_at",{ascending:false}).limit(100),
-    db.from("driver_payout_requests").select("id,amount_cents,status,bank_name,account_holder,account_type,branch_code,created_at,reviewed_at,paid_at").eq("driver_user_id",id).order("created_at",{ascending:false}).limit(30)
+    db.from("driver_reward_ledger").select("event_type,amount_cents,description,created_at").eq("driver_user_id",id).order("created_at",{ascending:false}).limit(100),
+    db.from("driver_payout_requests").select("id,amount_cents,status,bank_name,account_holder,account_type,branch_code,created_at,reviewed_at,paid_at").eq("driver_user_id",id).order("created_at",{ascending:false}).limit(30),
+    db.rpc("get_driver_payout_available_balance",{p_driver_id:id})
    ]);
-   if(le||re)return reply(500,{error:"payout_history_failed"});
+   if(le||rewardError||re||balanceError)return reply(500,{error:"payout_history_failed"});
+   const history=[...(ledger??[]),...(rewards??[])].sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at)).slice(0,100);
    const requestIds=(requests??[]).map(x=>x.id);
    const {data:transfers,error:transferError}=requestIds.length
     ? await db.from("paystack_driver_payout_records").select("payout_request_id,reference,status,transfer_code,failure_message,created_at").in("payout_request_id",requestIds).order("created_at",{ascending:false})
@@ -30,8 +33,7 @@ Deno.serve(async(req:Request)=>{
    if(transferError)return reply(500,{error:"payout_transfer_history_failed"});
    const latest=new Map<string,any>();
    for(const transfer of transfers??[])if(!latest.has(transfer.payout_request_id))latest.set(transfer.payout_request_id,transfer);
-   const balance=(ledger??[]).reduce((n,x)=>n+Number(x.amount_cents),0);
-   return reply(200,{available_cents:balance,ledger:ledger??[],requests:(requests??[]).map(x=>({...x,paystack_transfer:latest.get(x.id)||null}))});
+   return reply(200,{available_cents:Number(balanceCents??0),ledger:history,requests:(requests??[]).map(x=>({...x,paystack_transfer:latest.get(x.id)||null}))});
   }
   const raw=await req.text();if(raw.length>4096)return reply(413,{error:"request_too_large"});
   let b:Record<string,unknown>;try{b=JSON.parse(raw)}catch{return reply(400,{error:"invalid_json"})}
