@@ -3,7 +3,7 @@ import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './supabase-config.js';
   const app = document.body.dataset.app;
   if (!["customer", "company"].includes(app)) return;
   const styles = document.createElement("style");
-  styles.textContent = ".live-driver-view{margin-top:16px;padding:15px;border:1px solid #344253;border-radius:16px;background:linear-gradient(145deg,#17212d,#101720);color:#edf2f6;box-shadow:0 10px 24px #07101a18}.live-driver-view button{min-height:42px;border:1px solid #dce2e8;border-radius:11px;padding:10px 15px;background:#e7ecf1;color:#111923;font-weight:850;font-size:11px}.live-driver-view button:focus-visible{outline:3px solid #aeb9c5;outline-offset:3px}.live-driver-view .live-driver-map{height:250px;margin-top:12px;border:1px solid #344253;border-radius:13px;overflow:hidden;background:#0e151e}.live-driver-view .live-driver-status{margin:10px 0 0;font-size:11px;line-height:1.6;color:#b8c3ce}.live-driver-view .live-driver-status[data-state=live]:before{content:'LIVE · ';color:#dce4eb;font-weight:900;letter-spacing:.08em}.live-driver-view .live-driver-status[data-state=stale]{color:#e7c994}.live-driver-view .live-driver-status[data-state=error]{color:#f0aeb4}.live-driver-view[hidden]{display:none}@media(max-width:520px){.live-driver-view .live-driver-map{height:220px}.live-driver-view button{width:100%}}@media(prefers-reduced-motion:reduce){.live-driver-view *{transition:none!important}}";
+  styles.textContent = ".live-driver-view{margin-top:16px;padding:15px;border:1px solid #344253;border-radius:16px;background:linear-gradient(145deg,#17212d,#101720);color:#edf2f6;box-shadow:0 10px 24px #07101a18}.live-driver-view button{min-height:42px;border:1px solid #dce2e8;border-radius:11px;padding:10px 15px;background:#e7ecf1;color:#111923;font-weight:850;font-size:11px}.live-driver-view button:focus-visible{outline:3px solid #aeb9c5;outline-offset:3px}.live-driver-view .live-driver-map{height:250px;margin-top:12px;border:1px solid #344253;border-radius:13px;overflow:hidden;background:#e4e9ed}.live-driver-view .live-driver-status{margin:10px 0 0;font-size:11px;line-height:1.6;color:#b8c3ce}.live-driver-view .live-driver-status[data-state=live]:before{content:'LIVE · ';color:#dce4eb;font-weight:900;letter-spacing:.08em}.live-driver-view .live-driver-status[data-state=stale]{color:#e7c994}.live-driver-view .live-driver-status[data-state=error]{color:#f0aeb4}.live-driver-view[hidden]{display:none}@media(max-width:520px){.live-driver-view .live-driver-map{height:220px}.live-driver-view button{width:100%}}@media(prefers-reduced-motion:reduce){.live-driver-view *{transition:none!important}}";
   document.head.append(styles);
   let active = false;
   const viewers = new Map();
@@ -21,20 +21,14 @@ import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './supabase-config.js';
     endpoint.searchParams.set("waybill", waybill);
     const response = await fetch(endpoint.toString(), {
       method: "GET",
-      headers: {
-        apikey: SUPABASE_PUBLISHABLE_KEY,
-        Authorization: "Bearer " + token,
-        Accept: "application/json"
-      },
+      headers: { apikey: SUPABASE_PUBLISHABLE_KEY, Authorization: "Bearer " + token, Accept: "application/json" },
       cache: "no-store"
     });
     const contentType = response.headers.get("content-type") || "";
     const raw = await response.text();
     if (!contentType.toLowerCase().includes("application/json")) {
       console.error("Driver location endpoint returned a non-JSON response:", response.status, raw.slice(0, 240));
-      throw new Error(response.status === 404
-        ? "Live tracking service was not found. Please contact support."
-        : "Live tracking service returned an unexpected response. Please try again shortly.");
+      throw new Error(response.status === 404 ? "Live tracking service was not found. Please contact support." : "Live tracking service returned an unexpected response. Please try again shortly.");
     }
     let data;
     try { data = raw ? JSON.parse(raw) : {}; }
@@ -52,13 +46,53 @@ import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './supabase-config.js';
     button.textContent = "Track driver live";
     const status = document.createElement("p");
     status.className = "live-driver-status";
-    status.textContent = "Driver location appears only while the driver has enabled sharing.";
+    status.textContent = "Google Maps tracking appears while the driver has enabled location sharing.";
     const mapNode = document.createElement("div");
     mapNode.className = "live-driver-map";
     mapNode.hidden = true;
     box.append(button, status, mapNode);
     card.append(box);
-    let map = null, marker = null, timer = null, trackingEnabled = false, refreshing = false;
+    let map = null, maps = null, driverMarker = null, pickupMarker = null, dropoffMarker = null, routeLine = null, timer = null, trackingEnabled = false, refreshing = false;
+    let routeRequested = false;
+    const ensureMap = async (point, pickup, dropoff, hasPickup, hasDropoff) => {
+      if (map) return;
+      if (!window.SwiftHaulGoogleMaps?.load) throw new Error("Google Maps is not configured on this page. Please refresh and try again.");
+      maps = await window.SwiftHaulGoogleMaps.load();
+      const center = point || (hasPickup ? pickup : dropoff);
+      if (!center) throw new Error("Waiting for booking location details before displaying Google Maps.");
+      map = new maps.Map(mapNode, { center: { lat: center[1], lng: center[0] }, zoom: 13, mapTypeControl: false, streetViewControl: false, fullscreenControl: false, zoomControl: true, gestureHandling: "greedy", backgroundColor: "#e4e9ed" });
+      const bounds = new maps.LatLngBounds();
+      if (hasPickup) {
+        pickupMarker = new maps.Marker({ map, position: { lat: pickup[1], lng: pickup[0] }, title: "Pickup", icon: { path: maps.SymbolPath.CIRCLE, scale: 9, fillColor: "#176b52", fillOpacity: 1, strokeColor: "#fff", strokeWeight: 3 } });
+        bounds.extend({ lat: pickup[1], lng: pickup[0] });
+      }
+      if (hasDropoff) {
+        dropoffMarker = new maps.Marker({ map, position: { lat: dropoff[1], lng: dropoff[0] }, title: "Drop-off", icon: { path: maps.SymbolPath.CIRCLE, scale: 9, fillColor: "#9eb6d4", fillOpacity: 1, strokeColor: "#fff", strokeWeight: 3 } });
+        bounds.extend({ lat: dropoff[1], lng: dropoff[0] });
+      }
+      if (hasPickup && hasDropoff) {
+        routeLine = new maps.Polyline({ map, path: [{ lat: pickup[1], lng: pickup[0] }, { lat: dropoff[1], lng: dropoff[0] }], strokeColor: "#9eb6d4", strokeOpacity: .9, strokeWeight: 4 });
+        if (!routeRequested) {
+          routeRequested = true;
+          const service = new maps.DirectionsService();
+          service.route({ origin: { lat: pickup[1], lng: pickup[0] }, destination: { lat: dropoff[1], lng: dropoff[0] }, travelMode: maps.TravelMode.DRIVING }, (result, resultStatus) => {
+            if (resultStatus === "OK" && result?.routes?.[0]) {
+              routeLine.setPath(result.routes[0].overview_path);
+              map.fitBounds(result.routes[0].bounds, 48);
+            } else {
+              status.textContent = "Google Maps is showing the pickup-to-drop-off connection; road directions are temporarily unavailable.";
+            }
+          });
+        }
+      }
+      if (point) {
+        driverMarker = new maps.Marker({ map, position: { lat: point[1], lng: point[0] }, title: "Driver live location", zIndex: 1000, icon: { path: maps.SymbolPath.CIRCLE, scale: 9, fillColor: "#16845b", fillOpacity: 1, strokeColor: "#fff", strokeWeight: 3 } });
+        bounds.extend({ lat: point[1], lng: point[0] });
+      }
+      if (!bounds.isEmpty()) map.fitBounds(bounds, 48);
+      mapNode.hidden = false;
+      requestAnimationFrame(() => maps.event.trigger(map, "resize"));
+    };
     const refresh = async () => {
       if (refreshing || !trackingEnabled || document.hidden) return;
       refreshing = true;
@@ -71,62 +105,24 @@ import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './supabase-config.js';
         const dropoff = [Number(card.dataset.dropoffLng), Number(card.dataset.dropoffLat)];
         const hasPickup = pickup.every(Number.isFinite) && pickup[0] !== 0 && pickup[1] !== 0;
         const hasDropoff = dropoff.every(Number.isFinite) && dropoff[0] !== 0 && dropoff[1] !== 0;
-        if (window.maplibregl && (point || hasPickup || hasDropoff)) {
-          if (!map) {
-            const initialCenter = point || (hasPickup && hasDropoff
-              ? [(pickup[0] + dropoff[0]) / 2, (pickup[1] + dropoff[1]) / 2]
-              : hasPickup ? pickup : dropoff);
-            map = new maplibregl.Map({ container: mapNode, center: initialCenter, zoom: 12, style: {
-              version: 8, sources: { carto: { type: "raster", tiles: [
-                "https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png",
-                "https://b.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png"
-              ], tileSize: 256, attribution: "© OpenStreetMap contributors © CARTO" } },
-              layers: [{ id: "carto-voyager", type: "raster", source: "carto" }]
-            }});
-            map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
-            map.on("load", () => {
-              if (marker && point) marker.setLngLat(point);
-              const routePoints = [];
-              if (hasPickup) routePoints.push(pickup);
-              if (hasDropoff) routePoints.push(dropoff);
-              if (routePoints.length === 2) {
-                map.addSource("booking-route-overview", { type: "geojson", data: { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: routePoints } } });
-                map.addLayer({ id: "booking-route-overview-line", type: "line", source: "booking-route-overview", paint: { "line-color": "#aeb8c3", "line-width": 4, "line-dasharray": [2, 2], "line-opacity": 0.9 } });
-              }
-              if (hasPickup) new maplibregl.Marker({ color: "#176b52" }).setLngLat(pickup).setPopup(new maplibregl.Popup().setText("Pickup")).addTo(map);
-              if (hasDropoff) new maplibregl.Marker({ color: "#9eb6d4" }).setLngLat(dropoff).setPopup(new maplibregl.Popup().setText("Drop-off")).addTo(map);
-              const bounds = new maplibregl.LngLatBounds();
-              if (hasPickup) bounds.extend(pickup);
-              if (hasDropoff) bounds.extend(dropoff);
-              if (point) bounds.extend(point);
-              if (!bounds.isEmpty()) map.fitBounds(bounds, { padding: 48, maxZoom: 14, duration: 0 });
-            });
+        if (point || hasPickup || hasDropoff) {
+          await ensureMap(point, pickup, dropoff, hasPickup, hasDropoff);
+          if (point && maps && map) {
+            const position = { lat: point[1], lng: point[0] };
+            if (!driverMarker) driverMarker = new maps.Marker({ map, position, title: "Driver live location", zIndex: 1000, icon: { path: maps.SymbolPath.CIRCLE, scale: 9, fillColor: "#16845b", fillOpacity: 1, strokeColor: "#fff", strokeWeight: 3 } });
+            else driverMarker.setPosition(position);
           }
-          if (point) {
-            if (!marker) {
-              const el = document.createElement("div");
-              el.style.cssText = "width:20px;height:20px;border:4px solid #fff;border-radius:50%;background:#16845b;box-shadow:0 2px 12px #0006";
-              marker = new maplibregl.Marker({ element: el }).setLngLat(point).addTo(map);
-            } else marker.setLngLat(point);
-            if (map.loaded() && !hasPickup && !hasDropoff) map.easeTo({ center: point, duration: 500 });
-          }
-          mapNode.hidden = false;
-          requestAnimationFrame(() => map?.resize());
-        }
-        if (!window.maplibregl) {
-          mapNode.hidden = true;
         }
         if (!p) {
           status.dataset.state = "stale";
-          status.textContent = result.message || "Booking route shown. Waiting for your driver to share a live location.";
-          if (!window.maplibregl) status.textContent += " · Map display is unavailable on this device right now.";
+          status.textContent = result.message || "Google Maps shows the booking route. Waiting for your driver to share a live location.";
+          if (!map) status.textContent += " Booking location details are not available yet.";
           return;
         }
         const ageMs = Date.now() - new Date(p.updated_at).getTime();
         status.dataset.state = ageMs > 60000 ? "stale" : "live";
         status.textContent = "Location updated " + new Date(p.updated_at).toLocaleTimeString("en-ZA") + (ageMs > 60000 ? " · update may be delayed" : "") +
-          (p.accuracy_m == null ? "" : " · GPS accuracy ±" + Math.round(p.accuracy_m) + " m") + (hasPickup && hasDropoff ? " · Dashed line is a location overview, not turn-by-turn road directions." : "") +
-          (!window.maplibregl ? " · Live GPS is updating, but the map display is unavailable on this device right now." : "");
+          (p.accuracy_m == null ? "" : " · GPS accuracy ±" + Math.round(p.accuracy_m) + " m");
       } catch (error) { status.dataset.state = "error"; status.textContent = error.message; }
       finally { refreshing = false; }
     };
@@ -136,16 +132,17 @@ import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './supabase-config.js';
       refresh();
       timer = setInterval(refresh, 10000);
     };
-    const onVisibilityChange = () => {
-      if (document.hidden) stopPolling();
-      else startPolling();
-    };
+    const onVisibilityChange = () => { if (document.hidden) stopPolling(); else startPolling(); };
     document.addEventListener("visibilitychange", onVisibilityChange);
     button.addEventListener("click", () => {
       if (trackingEnabled) {
         trackingEnabled = false;
         stopPolling();
-        if (map) { map.remove(); map = null; marker = null; }
+        if (map) maps?.event?.clearInstanceListeners(map);
+        [driverMarker, pickupMarker, dropoffMarker].forEach(marker => marker?.setMap(null));
+        routeLine?.setMap(null);
+        map = null; maps = null; driverMarker = pickupMarker = dropoffMarker = routeLine = null; routeRequested = false;
+        mapNode.replaceChildren();
         mapNode.hidden = true;
         button.textContent = "Track driver live";
         status.textContent = "Live tracking paused.";
@@ -154,14 +151,16 @@ import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './supabase-config.js';
       trackingEnabled = true;
       button.textContent = "Pause live tracking";
       status.dataset.state = "stale";
-      status.textContent = "Connecting to your driver’s live GPS…";
+      status.textContent = "Connecting to Google Maps and your driver’s live GPS…";
       startPolling();
     });
     viewers.set(waybill, () => {
       trackingEnabled = false;
       stopPolling();
       document.removeEventListener("visibilitychange", onVisibilityChange);
-      if (map) map.remove();
+      if (map) maps?.event?.clearInstanceListeners(map);
+      [driverMarker, pickupMarker, dropoffMarker].forEach(marker => marker?.setMap(null));
+      routeLine?.setMap(null);
     });
   }
   function scan() {
@@ -170,11 +169,7 @@ import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './supabase-config.js';
     root?.querySelectorAll(".order").forEach(attach);
   }
   document.addEventListener("account-ready", () => { active = true; scan(); });
-  const clear = () => {
-    active = false;
-    for (const dispose of viewers.values()) dispose();
-    viewers.clear();
-  };
+  const clear = () => { active = false; for (const dispose of viewers.values()) dispose(); viewers.clear(); };
   document.addEventListener("account-cleared", clear);
   document.addEventListener("guest-preview", clear);
   const observer = new MutationObserver(scan);
