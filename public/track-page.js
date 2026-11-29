@@ -24,7 +24,7 @@ else{
    const [key,label]=stages[i];const item=document.createElement("li");item.className="track-progress-step";
    if(i<currentIndex||order.status==="delivered")item.classList.add("is-complete");
    if(key===order.status)item.classList.add("is-current");
-   const event=events.find(e=>e.new_status===key);
+   const event=[...events].reverse().find(e=>e.new_status===key);
    const name=document.createElement("strong");name.textContent=label;
    const detail=document.createElement("span");detail.textContent=event?.created_at?new Date(event.created_at).toLocaleString("en-ZA",{timeZone:"Africa/Johannesburg"}):key==="pending"?new Date().toLocaleDateString("en-ZA"):"Awaiting update";
    item.append(name,detail);timelineList.append(item);
