@@ -52,6 +52,117 @@ Deno.serve(async (req: Request) => {
   const { data: authData, error: authError } = await auth.auth.getUser(token);
   if (authError || !authData.user) return reply(401, { error: "invalid_or_expired_session" });
   const db = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
+
+
+  const fromDate = new URL(req.url).searchParams.get("from");
+  const toDate = new URL(req.url).searchParams.get("to");
+  if (fromDate || toDate) {
+    const validDate = (value: string | null) => !!value && /^\\d{4}-\\d{2}-\\d{2}$/.test(value) && !Number.isNaN(Date.parse(value + "T00:00:00Z"));
+    if (!validDate(fromDate) || !validDate(toDate) || String(fromDate) > String(toDate))
+      return reply(400, { error: "invalid_report_date_range" });
+    const start = new Date(String(fromDate) + "T00:00:00+02:00");
+    const end = new Date(String(toDate) + "T00:00:00+02:00");
+    end.setDate(end.getDate() + 1);
+    if ((end.getTime() - start.getTime()) > 366 * 86400000)
+      return reply(400, { error: "report_range_exceeds_366_days" });
+    try {
+      const fromIso = start.toISOString(), toIso = end.toISOString();
+      const [created, delivered, failed, ledger] = await Promise.all([
+        rowsInDateRange(db, "customer_bookings", "waybill,status,price,paid_at,refunded_at,created_at", "created_at", fromIso, toIso),
+        rowsInDateRange(db, "customer_bookings", "waybill,status,price,paid_at,refunded_at,completed_at,voucher_discount_cents", "completed_at", fromIso, toIso),
+        rowsInDateRange(db, "customer_bookings", "waybill,status,failed_at,failure_reason", "failed_at", fromIso, toIso),
+        rowsInDateRange(db, "driver_earnings_ledger", "waybill,event_type,event_key,amount_cents,created_at", "created_at", fromIso, toIso),
+      ]);
+      const deliveredWaybills = delivered.map(r => String(r.waybill));
+      const proofs = deliveredWaybills.length
+        ? (await db.from("proof_of_delivery").select("waybill,recipient_pin_verified_at").in("waybill", deliveredWaybills)).data ?? []
+        : [];
+      const verified = new Set(proofs.filter((p: Record<string, unknown>) => !!p.recipient_pin_verified_at).map((p: Record<string, unknown>) => String(p.waybill)));
+      const eligible = delivered.filter(r => r.status === "delivered" && !!r.paid_at && !r.refunded_at && verified.has(String(r.waybill)));
+      const eligibleKeys = new Set(eligible.map(r => String(r.waybill)));
+      const actualDriverLedgerCents = ledger.filter(r => eligibleKeys.has(String(r.waybill)) && r.event_type === "earning")
+        .reduce((n, r) => n + Number(r.amount_cents || 0), 0);
+      const grossCents = eligible.reduce((n, r) => n + Math.round(Number(r.price || 0) * 100), 0);
+      const voucherCents = eligible.reduce((n, r) => n + Number(r.voucher_discount_cents || 0), 0);
+      const failedCount = failed.filter(r => r.status === "failed").length;
+      return reply(200, {
+        report: { from: fromDate, to: toDate, timezone: "Africa/Johannesburg", generated_at: new Date().toISOString() },
+        bookings_created: created.length,
+        bookings_by_current_status: created.reduce((acc: Record<string, number>, row) => { const key = String(row.status || "unknown"); acc[key] = (acc[key] || 0) + 1; return acc; }, {}),
+        completed_deliveries: eligible.length,
+        completed_without_verified_paid_settlement: delivered.length - eligible.length,
+        failed_deliveries: failedCount,
+        failure_reasons: failed.filter(r => r.status === "failed").reduce((acc: Record<string, number>, row) => { const key = String(row.failure_reason || "Reason not recorded"); acc[key] = (acc[key] || 0) + 1; return acc; }, {}),
+        delivery_gross_cents: grossCents,
+        driver_share_target_75_cents: Math.round(grossCents * 0.75),
+        driver_earnings_ledger_cents: actualDriverLedgerCents,
+        platform_share_target_25_cents: grossCents - Math.round(grossCents * 0.75),
+        voucher_discounts_cents: voucherCents,
+        note: "Completed delivery totals include only delivered bookings with payment recorded, no refund, and verified recipient PIN. Driver ledger totals show actual earning entries for those waybills; fleet contract allocations can affect the amount credited directly to a driver."
+      });
+    } catch (error) {
+      console.error("Date-filtered delivery report failed", error instanceof Error ? error.message : error);
+      return reply(503, { error: "delivery_report_unavailable" });
+    }
+  }
+  const { data: profile, error: profileError } = await db.from("user_profiles")
+    .select("role,account_status").eq("id", authData.user.id).maybeSingle();
+  if (profileError) return reply(500, { error: "profile_lookup_failed" });
+  if (!profile || profile.role !== "admin" || profile.account_status !== "active")
+    return reply(403, { error: "administrator_access_required" });
+reateClient } from "npm:@supabase/supabase-js@2.49.1";
+
+const headers = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
+  "Access-Control-Allow-Methods": "GET, OPTIONS",
+  "Content-Type": "application/json",
+  "Cache-Control": "no-store",
+};
+const reply = (status: number, body: Record<string, unknown>) =>
+  new Response(JSON.stringify(body), { status, headers });
+
+async function allRows(client: ReturnType<typeof createClient>, table: string, columns: string) {
+  const rows: Record<string, any>[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await client.from(table).select(columns).range(from, from + 999);
+    if (error) throw new Error(table + ":" + error.message);
+    rows.push(...(data ?? []));
+    if (!data || data.length < 1000) break;
+    if (from >= 49000) throw new Error(table + ":pagination_limit");
+  }
+  return rows;
+}
+const sum = (rows: Record<string, any>[], field: string, predicate = (_r: Record<string, any>) => true) =>
+  rows.filter(predicate).reduce((n, r) => n + Number(r[field] ?? 0), 0);
+const cents = (n: number) => Math.round(n);
+
+async function rowsInDateRange(client: ReturnType<typeof createClient>, table: string, columns: string, field: string, from: string, to: string) {
+  const rows: Record<string, any>[] = [];
+  for (let offset = 0; ; offset += 1000) {
+    const { data, error } = await client.from(table).select(columns)
+      .gte(field, from).lt(field, to).range(offset, offset + 999);
+    if (error) throw new Error(table + ":" + error.message);
+    rows.push(...(data ?? []));
+    if (!data || data.length < 1000) break;
+    if (offset >= 49000) throw new Error(table + ":pagination_limit");
+  }
+  return rows;
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers });
+  if (req.method !== "GET") return reply(405, { error: "method_not_allowed" });
+  const token = (req.headers.get("Authorization") ?? "").match(/^Bearer\s+(.+)$/i)?.[1];
+  if (!token) return reply(401, { error: "missing_bearer_token" });
+  const url = Deno.env.get("SUPABASE_URL");
+  const anon = Deno.env.get("SUPABASE_ANON_KEY");
+  const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!url || !anon || !service) return reply(500, { error: "server_configuration_error" });
+  const auth = createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false } });
+  const { data: authData, error: authError } = await auth.auth.getUser(token);
+  if (authError || !authData.user) return reply(401, { error: "invalid_or_expired_session" });
+  const db = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
   const fromDate = new URL(req.url).searchParams.get("from");
   const toDate = new URL(req.url).searchParams.get("to");
   if (fromDate || toDate) {
