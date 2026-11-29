@@ -358,10 +358,10 @@ body[data-app="driver"] .driver-application-step input[type="file"]::file-select
 }
 
 /* SwiftHaul SA refreshed brand identity */
-.wordmark{display:inline-flex;align-items:center;min-height:38px;font-size:0!important;letter-spacing:0!important;text-decoration:none;}
+.wordmark{display:inline-flex;align-items:center;justify-content:flex-start;min-width:44px;min-height:44px;font-size:0!important;letter-spacing:0!important;text-decoration:none;}
 .wordmark span,.wordmark small{display:none!important;}
-.wordmark::before{content:"";display:block;width:190px;height:36px;max-width:52vw;background:url("./logo-horizontal.svg") left center/contain no-repeat;}
-@media(max-width:520px){.wordmark::before{width:158px;height:32px;}}
+.wordmark::before{content:"";display:block;width:44px;height:44px;flex:0 0 44px;border-radius:12px;background:url("./icon.svg") center/contain no-repeat;}
+@media(max-width:520px){.wordmark{min-height:40px;}.wordmark::before{width:40px;height:40px;flex-basis:40px;}}
 
 /* Explicit driver arrival checkpoints required by dispatch-operations. */
 .delivery-checkpoint-saved{padding:9px 11px;border-left:3px solid #aeb8c2;background:#202a36;color:#dbe2e9;border-radius:0 9px 9px 0;font-size:12px;line-height:1.5}
