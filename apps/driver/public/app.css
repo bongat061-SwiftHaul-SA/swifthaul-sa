@@ -425,3 +425,12 @@ body[data-app="driver"] #dispatches .tracking-head .tracking-map-tool{margin-lef
 body[data-app="driver"] #dispatches .driver-tracking{margin:12px 0 8px}
 body[data-app="driver"] #dispatches .tracking-map-stage{height:clamp(220px,32vh,320px)}
 body[data-app="driver"] #dispatches .driver-next-step{margin-top:12px}
+
+
+body[data-app="driver"] #dispatches .driver-secondary-details{margin-top:18px;border:1px solid #344253;border-radius:15px;background:#151e29;overflow:hidden}
+body[data-app="driver"] #dispatches .driver-secondary-details>summary{padding:14px 16px;color:#dce4eb;font-size:11px;font-weight:850;cursor:pointer;list-style:none}
+body[data-app="driver"] #dispatches .driver-secondary-details>summary::-webkit-details-marker{display:none}
+body[data-app="driver"] #dispatches .driver-secondary-content{display:grid;gap:12px;padding:0 12px 12px}
+body[data-app="driver"] #dispatches .driver-secondary-content>.driver-performance-card,
+body[data-app="driver"] #dispatches .driver-secondary-content>.driver-itinerary-panel,
+body[data-app="driver"] #dispatches .driver-secondary-content>.driver-earnings-ledger{margin:0}
