@@ -304,9 +304,41 @@ if (app === 'driver' || app === 'company') {
       card.append(scheduled);
     }
     if (order.proof && app === 'company') {
-      const proof = document.createElement('p');
-      proof.textContent = 'Proof of delivery received' + (order.proof.recipient_name ? ' · ' + order.proof.recipient_name : '') + '.';
-      card.append(proof);
+      const proofPanel = document.createElement('section');
+      proofPanel.className = 'admin-proof-review';
+      const proofHeading = document.createElement('h4');
+      proofHeading.textContent = 'Proof of delivery';
+      const proofMeta = document.createElement('p');
+      proofMeta.textContent = 'Uploaded ' + (order.proof.created_at ? new Date(order.proof.created_at).toLocaleString('en-ZA', { timeZone: 'Africa/Johannesburg' }) : '—') + (order.proof.recipient_name ? ' · Recipient: ' + order.proof.recipient_name : '');
+      proofPanel.append(proofHeading, proofMeta);
+      if (order.proof.review_url) {
+        const image = document.createElement('img');
+        image.src = order.proof.review_url;
+        image.alt = 'Proof-of-delivery photograph for ' + order.waybill;
+        image.loading = 'lazy';
+        image.className = 'admin-proof-image';
+        const open = document.createElement('a');
+        open.href = order.proof.review_url;
+        open.target = '_blank';
+        open.rel = 'noopener noreferrer';
+        open.textContent = 'Open full-size proof image';
+        proofPanel.append(image, open);
+      } else {
+        const unavailable = document.createElement('p');
+        unavailable.textContent = 'Proof image preview is temporarily unavailable. Refresh deliveries to request a new secure link.';
+        proofPanel.append(unavailable);
+      }
+      if (order.proof.notes) {
+        const notes = document.createElement('p');
+        notes.textContent = 'Driver notes: ' + order.proof.notes;
+        proofPanel.append(notes);
+      }
+      const verification = document.createElement('p');
+      verification.textContent = order.proof.recipient_pin_verified_at
+        ? 'Recipient PIN verified: ' + new Date(order.proof.recipient_pin_verified_at).toLocaleString('en-ZA', { timeZone: 'Africa/Johannesburg' })
+        : 'Recipient PIN has not yet been verified.';
+      proofPanel.append(verification);
+      card.append(proofPanel);
     }
     if (order.status === 'failed' && order.failure_reason) {
       const reason = document.createElement('p');
