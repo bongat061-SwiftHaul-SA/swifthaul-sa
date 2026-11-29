@@ -118,20 +118,34 @@ Deno.serve(async(req:Request)=>{
   const {data:driverTransfer,error:driverTransferError}=await db.from("paystack_driver_payout_records").select("id,payout_request_id,amount_cents,status").eq("reference",ref).maybeSingle();
   if(driverTransferError)return response(503,"Driver payout lookup failed");
   if(driverTransfer){
-   if(["success","failed","reversed"].includes(driverTransfer.status))return response(200,"Driver payout event already finalized");
-   const {error:transferUpdateError}=await db.from("paystack_driver_payout_records").update({status:transferStatus,transfer_code:code||null,failure_message:transferStatus==="success"?null:String(event.data?.reason||event.data?.message||"Transfer failed").slice(0,500),updated_at:new Date().toISOString()}).eq("id",driverTransfer.id);
-   if(transferUpdateError)return response(503,"Driver payout event could not be saved");
+   const now=new Date().toISOString();
+   const {data:request,error:requestError}=await db.from("driver_payout_requests").select("id,driver_user_id,status,admin_reference").eq("id",driverTransfer.payout_request_id).maybeSingle();
+   if(requestError||!request)return response(503,"Driver payout request lookup failed");
    if(transferStatus==="success"){
-    const {error:requestUpdateError}=await db.from("driver_payout_requests").update({status:"paid",admin_reference:ref,paid_at:new Date().toISOString(),reviewed_at:new Date().toISOString()}).eq("id",driverTransfer.payout_request_id).eq("status","approved");
+    if(driverTransfer.status==="reversed")return response(200,"Driver payout reversal already finalized");
+    const {error:transferUpdateError}=await db.from("paystack_driver_payout_records").update({status:"success",transfer_code:code||null,failure_message:null,updated_at:now}).eq("id",driverTransfer.id);
+    if(transferUpdateError)return response(503,"Driver payout event could not be saved");
+    if(request.status==="rejected"){
+     const {data:rejectionRelease,error:releaseLookupError}=await db.from("driver_earnings_ledger").select("id").eq("event_key","payout-release:"+request.id).maybeSingle();
+     if(releaseLookupError)return response(503,"Rejected payout reserve lookup failed");
+     if(rejectionRelease){
+      const {error:reserveError}=await db.from("driver_earnings_ledger").insert({driver_user_id:request.driver_user_id,event_key:"paystack-payout-reserve:"+ref,event_type:"payout_reserved",amount_cents:-driverTransfer.amount_cents,payout_request_id:request.id,description:"Re-reserved earnings because Paystack confirmed a transfer after payout rejection"});
+      if(reserveError&&!String(reserveError.message||"").toLowerCase().includes("duplicate"))return response(503,"Driver payout reserve could not be restored");
+     }
+    }
+    const {error:requestUpdateError}=await db.from("driver_payout_requests").update({status:"paid",admin_reference:ref,paid_at:now,reviewed_at:now}).eq("id",request.id).in("status",["approved","paid","rejected"]);
     if(requestUpdateError)return response(503,"Driver payout request could not be completed");
-   }else{
-    const {data:request,error:requestError}=await db.from("driver_payout_requests").select("driver_user_id").eq("id",driverTransfer.payout_request_id).maybeSingle();
-    if(requestError||!request)return response(503,"Driver payout request lookup failed");
-    const {error:releaseError}=await db.from("driver_earnings_ledger").insert({driver_user_id:request.driver_user_id,event_key:"paystack-payout-release:"+ref,event_type:"payout_released",amount_cents:driverTransfer.amount_cents,payout_request_id:driverTransfer.payout_request_id,description:"Released reserved earnings after Paystack transfer "+transferStatus}).select().maybeSingle();
-    if(releaseError&&!String(releaseError.message||"").toLowerCase().includes("duplicate"))return response(503,"Driver payout reserve could not be released");
-    const {error:requestUpdateError}=await db.from("driver_payout_requests").update({status:"approved"}).eq("id",driverTransfer.payout_request_id).eq("status","approved");
-    if(requestUpdateError)return response(503,"Driver payout retry state could not be saved");
+    return response(200,"OK");
    }
+   if(driverTransfer.status==="success"&&transferStatus==="failed")return response(200,"Successful payout record retained; failure event ignored");
+   const {error:transferUpdateError}=await db.from("paystack_driver_payout_records").update({status:transferStatus,transfer_code:code||null,failure_message:String(event.data?.reason||event.data?.message||"Transfer failed").slice(0,500),updated_at:now}).eq("id",driverTransfer.id);
+   if(transferUpdateError)return response(503,"Driver payout event could not be saved");
+   if(transferStatus==="reversed"&&request.status==="paid"&&request.admin_reference===ref){
+    const {error:requestUpdateError}=await db.from("driver_payout_requests").update({status:"approved",admin_reference:null,paid_at:null,reviewed_at:now}).eq("id",request.id).eq("status","paid");
+    if(requestUpdateError)return response(503,"Reversed payout could not be reopened for review");
+   }
+   // Keep the payout amount reserved while a transfer fails or is reversed.
+   // The same reservation is reused for retries and is released only if Admin rejects the request.
    return response(200,"OK");
   }
   const status=event.event==="transfer.success"?"success":"failed";
