@@ -96,6 +96,9 @@ if (app === 'driver' || app === 'company') {
       if (body.action === 'assign' && result?.assigned !== true) {
         throw new Error('The server did not confirm this assignment. Refresh the dispatch list and try again.');
       }
+      if (body.action === 'counter_offer_decision' && result?.updated !== true) {
+        throw new Error('The server did not confirm the counteroffer decision. Refresh and try again.');
+      }
       if (current !== requestNumber) return;
       if (feedback) feedback.textContent = body.action === 'assign'
         ? 'Assignment confirmed. Refreshing the dispatch list…'
@@ -526,7 +529,51 @@ if (app === 'driver' || app === 'company') {
         });
         card.append(form);
       }
-    } else if (order.status === 'pending' && !order.driver_user_id && !order.refunded_at) {
+    } else if (app === 'company' && order.status === 'pending' && !order.driver_user_id &&
+        !order.refunded_at && order.counter_offer && order.counter_offer_status === 'pending') {
+      const review = document.createElement('section');
+      review.className = 'dispatch-counteroffer-review';
+      const heading = document.createElement('h4');
+      heading.textContent = 'Customer counteroffer awaiting your decision';
+      const details = document.createElement('p');
+      details.textContent = 'Original fare: ' + money(order.price) + ' · Customer offer: ' + money(order.counter_offer);
+      const note = document.createElement('p');
+      note.textContent = 'Choose whether to accept the offered fare or keep the original fare. Driver assignment is paused until this decision is saved.';
+      const controls = document.createElement('div');
+      controls.className = 'dispatch-counteroffer-actions';
+      const accept = document.createElement('button');
+      accept.type = 'button';
+      accept.textContent = 'Accept customer offer';
+      const reject = document.createElement('button');
+      reject.type = 'button';
+      reject.textContent = 'Reject offer';
+      const status = document.createElement('p');
+      status.className = 'dispatch-assignment-status';
+      status.setAttribute('role', 'status');
+      status.setAttribute('aria-live', 'polite');
+      accept.addEventListener('click', () => action({
+        waybill: order.waybill, action: 'counter_offer_decision', decision: 'accepted'
+      }, accept, status));
+      reject.addEventListener('click', () => action({
+        waybill: order.waybill, action: 'counter_offer_decision', decision: 'rejected'
+      }, reject, status));
+      controls.append(accept, reject);
+      review.append(heading, details, note, controls, status);
+      card.append(review);
+    } else if (app === 'company' && order.status === 'pending' && !order.driver_user_id &&
+        !order.refunded_at && order.counter_offer && order.counter_offer_status !== 'pending') {
+      const decision = document.createElement('p');
+      decision.className = 'dispatch-counteroffer-result';
+      decision.textContent = order.counter_offer_status === 'accepted'
+        ? 'Customer counteroffer accepted · Confirmed fare ' + money(order.price)
+        : 'Customer counteroffer rejected · Original fare ' + money(order.price);
+      card.append(decision);
+    }
+
+    if (app === 'company' && order.status === 'pending' && !order.driver_user_id &&
+        !order.refunded_at && order.counter_offer_status === 'pending') {
+      // The server requires an Admin decision before assignment; keep controls unavailable.
+    } else if (app === 'company' && order.status === 'pending' && !order.driver_user_id && !order.refunded_at) {
       const form = document.createElement('form');
       const label = document.createElement('label');
       label.textContent = 'Select an approved driver or staging-only test driver';
@@ -534,7 +581,7 @@ if (app === 'driver' || app === 'company') {
       id.required = true;
       const placeholder=document.createElement('option');
       placeholder.value='';
-      const allowStagingTestDrivers=['b83c79d6-bed3-4af3-bced-5357f3e66667','8ee9bb78-36f7-4fcd-939c-94948ec18a15'].includes(String(order.owner_hash||''));
+      const allowStagingTestDrivers=['b83c79d6-bed3-4af3-bced-5357f3e66667','8ee9bb78-36f7-4fcd-939c-94948ec18a15','d13ad963-4181-4418-ad18-716321dcea13'].includes(String(order.owner_hash||''));
       const availableStagingDrivers=allowStagingTestDrivers?stagingTestDrivers:[];
       placeholder.textContent=(approvedDrivers.length||availableStagingDrivers.length)?'Choose a driver':'No eligible drivers available';
       id.append(placeholder);
