@@ -77,7 +77,9 @@
         status.textContent = "Live tracking paused.";
         return;
       }
-      button.textContent = "Pause live tracking";\n      status.dataset.state = "stale";\n      status.textContent = "Connecting to your driver’s live GPS…";
+      button.textContent = "Pause live tracking";
+      status.dataset.state = "stale";
+      status.textContent = "Connecting to your driver’s live GPS…";
       refresh();
       timer = setInterval(refresh, 10000);
     });
