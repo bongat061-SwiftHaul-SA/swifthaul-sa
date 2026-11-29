@@ -36,6 +36,12 @@
   [...originalNav.querySelectorAll('a[data-page]')].filter(a => !primaryKeys.has(a.dataset.page)).forEach(original => {
     morePanel.append(makeLink({key:original.dataset.page,label:original.textContent.trim()},true));
   });
+  if (app === 'driver') {
+    const help = makeLink({key:'help',label:'Help & support',href:'https://wa.me/27615083880'},true);
+    help.target = '_blank';
+    help.rel = 'noopener noreferrer';
+    morePanel.append(help);
+  }
   function updateActive(key = currentKey()) {
     let inMore = false;
     nav.querySelectorAll('[data-courier-key]').forEach(link => {
