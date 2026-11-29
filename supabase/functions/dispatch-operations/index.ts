@@ -63,7 +63,7 @@ Deno.serve(async (req: Request) => {
 
   if (req.method === "GET") {
     let query = admin.from("customer_bookings")
-      .select("waybill,pickup,dropoff,recipient,vehicle,price,customer_total_cents,voucher_discount_cents,voucher_code,payment_method,paid_at,completed_at,scheduled_at,return_address,status,driver_user_id,created_at,failure_reason,arrived_pickup_at,arrived_dropoff_at,assistance_requested,assistance_minutes,assistance_fee_cents,assistance_status,pickup_latitude,pickup_longitude,pickup_plus_code,pickup_geohash,dropoff_latitude,dropoff_longitude,dropoff_plus_code,dropoff_geohash,tracking_code")
+      .select("waybill,owner_hash,pickup,dropoff,recipient,vehicle,price,customer_total_cents,voucher_discount_cents,voucher_code,payment_method,paid_at,completed_at,scheduled_at,return_address,status,driver_user_id,created_at,failure_reason,arrived_pickup_at,arrived_dropoff_at,assistance_requested,assistance_minutes,assistance_fee_cents,assistance_status,pickup_latitude,pickup_longitude,pickup_plus_code,pickup_geohash,dropoff_latitude,dropoff_longitude,dropoff_plus_code,dropoff_geohash,tracking_code")
       .order("created_at", { ascending: false }).limit(100);
     if (isDriver) query = query.eq("driver_user_id", actorId);
     const { data, error } = await query;
@@ -109,7 +109,14 @@ Deno.serve(async (req: Request) => {
         .order("created_at",{ascending:false}).limit(200)
       : {data:[],error:null};
     if(approvedDriverError)return reply(500,{error:"approved_driver_list_failed"});
-    return reply(200, { orders, driverProfile: driver, routeStops:routeStops??[], driverOrderCounts, fleetRouteStops:fleetRouteStops??[], qualityAlerts:qualityAlerts??[], driverScores:driverScores??[], approvedDrivers:approvedDrivers??[], ratingBreakdown });
+    const {data:stagingTestDrivers,error:stagingTestDriverError}=!isDriver
+      ? await admin.from("driver_profiles")
+        .select("user_id,phone,vehicle_type,vehicle_registration,can_go_online,user_profiles!inner(full_name)")
+        .in("user_id",["d13ad963-4181-4418-ad18-716321dcea13","4087474a-25e7-459f-8c1a-ac5cb8f7d505"])
+        .order("created_at",{ascending:false})
+      : {data:[],error:null};
+    if(stagingTestDriverError)return reply(500,{error:"staging_test_driver_list_failed"});
+    return reply(200, { orders, driverProfile: driver, routeStops:routeStops??[], driverOrderCounts, fleetRouteStops:fleetRouteStops??[], qualityAlerts:qualityAlerts??[], driverScores:driverScores??[], approvedDrivers:approvedDrivers??[], stagingTestDrivers:stagingTestDrivers??[], ratingBreakdown });
   }
 
   const raw = await req.text();
@@ -168,12 +175,21 @@ Deno.serve(async (req: Request) => {
     const { data: driver, error } = await admin.from("driver_profiles")
       .select("user_id,verification_status,can_go_online,vehicle_type,allow_stacked_orders").eq("user_id", body.driver_id).maybeSingle();
     if (error) return reply(500, { error: "driver_lookup_failed" });
-    if (!driver || driver.verification_status !== "approved") return reply(409, { error: "driver_not_approved" });
+    if (!driver) return reply(404,{error:"driver_not_found"});
+    const {data:stagingTestEligible,error:stagingTestEligibilityError}=await admin.rpc("staging_driver_test_job_eligible",{
+      p_driver_user_id:driver.user_id,p_customer_owner_hash:String(order.owner_hash||"")
+    });
+    if(stagingTestEligibilityError)return reply(500,{error:"staging_test_driver_eligibility_check_failed"});
+    const isStagingTestAssignment=stagingTestEligible===true;
+    if(!isStagingTestAssignment&&driver.verification_status!=="approved")
+      return reply(409,{error:"driver_not_approved"});
     const { data: driverAccount, error: driverAccountError } = await admin.from("user_profiles").select("account_status").eq("id", driver.user_id).maybeSingle();
     if (driverAccountError) return reply(500, { error: "driver_account_lookup_failed" });
     if (!driverAccount || driverAccount.account_status !== "active") return reply(409, { error: "driver_account_not_active" });
-    const {data:eligible,error:eligibilityError}=await admin.rpc("driver_can_accept_work",{p_driver_user_id:driver.user_id});
-    if(eligibilityError||eligible!==true) return reply(409,{error:"driver_onboarding_documents_or_background_clearance_incomplete"});
+    if(!isStagingTestAssignment){
+      const {data:eligible,error:eligibilityError}=await admin.rpc("driver_can_accept_work",{p_driver_user_id:driver.user_id});
+      if(eligibilityError||eligible!==true) return reply(409,{error:"driver_onboarding_documents_or_background_clearance_incomplete"});
+    }
     const {data:activeCount}=await admin.rpc("driver_active_order_count",{p_driver_id:driver.user_id});
     const vehicleKey=/motor/i.test(driver.vehicle_type||"")?"motorbike":/bakkie|van|panel/i.test(driver.vehicle_type||"")?"bakkie/panel van":/truck|ton/i.test(driver.vehicle_type||"")?"truck":"hatchback/sedan";
     const {data:vehicleClass}=await admin.from("vehicle_classes").select("max_concurrent_orders").eq("vehicle_type",vehicleKey).maybeSingle();
