@@ -5,7 +5,7 @@
   const originalNav = workspace?.querySelector('.section-links');
   if (!workspace || !originalNav || workspace.querySelector('.courier-bottom-nav')) return;
   const primary = app === 'driver'
-    ? [{key:'home',label:'Home',icon:'⌂'},{key:'deliveries',label:'Deliveries',icon:'▣'},{key:'map',label:'Map',href:'map.html',icon:'⌖'},{key:'earnings',label:'Earnings',icon:'R'}]
+    ? [{key:'home',label:'Home',icon:'⌂'},{key:'deliveries',label:'Deliveries',icon:'▣'},{key:'earnings',label:'Earnings',icon:'R'}]
     : [{key:'overview',label:'Overview',icon:'⌂'},{key:'dispatch',label:'Dispatch',icon:'▣'},{key:'map',label:'Map',href:'map.html',icon:'⌖'},{key:'drivers',label:'Drivers',icon:'◎'}];
   const nav = document.createElement('nav');
   nav.className = 'courier-bottom-nav';
