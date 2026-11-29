@@ -95,9 +95,20 @@
   function resumeGame(){if(!running||!gamePaused)return;gamePaused=false;lastTime=0;raf=requestAnimationFrame(tick);}
   function saveNotice(item){const list=readSaved();list.push({...item,savedAt:new Date().toISOString()});writeSaved(list);}
   function dismissNotice(mode){if(!activeNotice)return;const item=activeNotice;activeNotice=null;notice.hidden=true;if(mode==='later'&&!item.saved)saveNotice(item);if(mode==='open'&&item.saved){const list=readSaved();const index=list.findIndex(x=>x.savedAt===item.savedAt);if(index>=0){list.splice(index,1);writeSaved(list);}}if(mode==='minimise'||mode==='later')resumeGame();}
-  function showNotice(item){if(!item||!item.title)return;if(!overlay.hidden&&running){activeNotice={title:String(item.title).slice(0,100),body:String(item.body||'').slice(0,240),url:item.url||'#ordersContainer',kind:item.kind||'update'};noticeTitle.textContent=activeNotice.title;noticeBody.textContent=activeNotice.body;notice.hidden=false;pauseGame();}else{const banner=document.getElementById('customer-alert-banner');const label=banner&&banner.querySelector('[data-customer-alert-text]');if(banner&&label){label.textContent=String(item.title)+(item.body?' · '+String(item.body):'');banner.hidden=false;}}}
+  let bannerNotice=null;
+  function openNotice(item){
+    if(!item)return;
+    if(item.waybill){window.dispatchEvent(new CustomEvent('swifthaul:open-booking',{detail:{waybill:String(item.waybill)}}));return;}
+    const target=String(item.url||'');
+    if(target.startsWith('http'))window.location.assign(target);
+    else if(target.startsWith('#')){const node=document.querySelector(target);if(node)node.scrollIntoView({behavior:'smooth',block:'start'});}
+  }
+  const alertBanner=document.getElementById('customer-alert-banner');
+  const alertLabel=alertBanner?.querySelector('[data-customer-alert-text]');
+  if(alertLabel){alertLabel.style.cursor='pointer';alertLabel.setAttribute('role','button');alertLabel.setAttribute('tabindex','0');alertLabel.addEventListener('click',()=>openNotice(bannerNotice));alertLabel.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();openNotice(bannerNotice);}});}
+  function showNotice(item){if(!item||!item.title)return;if(!overlay.hidden&&running){activeNotice={...item,title:String(item.title).slice(0,100),body:String(item.body||'').slice(0,240),url:item.url||'#ordersContainer',kind:item.kind||'update'};noticeTitle.textContent=activeNotice.title;noticeBody.textContent=activeNotice.body;notice.hidden=false;pauseGame();}else{const banner=document.getElementById('customer-alert-banner');const label=banner&&banner.querySelector('[data-customer-alert-text]');if(banner&&label){bannerNotice={...item};label.textContent=String(item.title)+(item.body?' · '+String(item.body):'');banner.hidden=false;}}}
   window.SwiftHaulDashNotify=showNotice;
-  overlay.querySelector('[data-dash-notice-open]').addEventListener('click',()=>{const target=activeNotice&&activeNotice.url||'#ordersContainer';dismissNotice('open');close();if(target.startsWith('http'))window.location.assign(target);else{window.location.hash=target;const node=document.querySelector(target);if(node)node.scrollIntoView({behavior:'smooth',block:'start'});}});
+  overlay.querySelector('[data-dash-notice-open]').addEventListener('click',()=>{const item=activeNotice;dismissNotice('open');close();openNotice(item);});
   overlay.querySelector('[data-dash-notice-minimise]').addEventListener('click',()=>dismissNotice('minimise'));
   overlay.querySelector('[data-dash-notice-later]').addEventListener('click',()=>dismissNotice('later'));
   overlay.querySelector('[data-dash-notice-x]').addEventListener('click',()=>dismissNotice('later'));
