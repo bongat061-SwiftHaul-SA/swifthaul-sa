@@ -127,14 +127,9 @@ Deno.serve(async (req: Request) => {
   if (!booking || booking.refunded_at || !activeStatuses.includes(booking.status))
     return reply(404, { error: "active_delivery_not_found" });
 
-  let customerOwnerHash = "";
-  if (profile.role === "customer") {
-    const digest = new Uint8Array(await crypto.subtle.digest(
-      "SHA-256", new TextEncoder().encode("identity:" + actorId),
-    ));
-    customerOwnerHash = Array.from(digest, byte => byte.toString(16).padStart(2, "0")).join("");
-  }
-  const isCustomerOwner = profile.role === "customer" && booking.owner_hash === customerOwnerHash;
+  // customer-portal stores owner_hash as the authenticated user's UUID (not a digest).
+  // Match that same ownership key here so customers can view only their own active bookings.
+  const isCustomerOwner = profile.role === "customer" && booking.owner_hash === actorId;
   const isAssignedDriver = profile.role === "driver" && booking.driver_user_id === actorId;
   const isDispatcher = ["admin", "dispatcher"].includes(profile.role);
   if (!isCustomerOwner && !isAssignedDriver && !isDispatcher)
