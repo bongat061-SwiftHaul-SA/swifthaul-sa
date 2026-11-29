@@ -74,6 +74,24 @@
       if(status)status.textContent=error.message||'Could not send the test alert.';
     }finally{busy=false;testButton.disabled=false;}
   }
+  function showForegroundAlert(payload){
+    if(!payload||!payload.title)return;
+    let banner=document.getElementById('swifthaul-push-alert');
+    if(!banner){
+      banner=document.createElement('section');banner.id='swifthaul-push-alert';banner.setAttribute('role','status');
+      banner.style.cssText='position:fixed;top:calc(env(safe-area-inset-top,0px) + 12px);left:12px;right:12px;z-index:1205;max-width:620px;margin:0 auto;padding:14px 16px;border:1px solid #c4cbd3;border-radius:14px;background:#151b23;color:#fff;box-shadow:0 12px 32px rgba(0,0,0,.32);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center';
+      const open=document.createElement('button');open.type='button';open.dataset.pushOpen='true';open.style.cssText='text-align:left;color:inherit;background:transparent;border:0;padding:0;min-width:0';
+      const title=document.createElement('strong');title.dataset.pushTitle='true';title.style.cssText='display:block;font-weight:700';
+      const body=document.createElement('span');body.dataset.pushBody='true';body.style.cssText='display:block;margin-top:4px;font-size:13px;line-height:1.4;color:#d9dde3';
+      open.append(title,body);
+      const close=document.createElement('button');close.type='button';close.textContent='×';close.setAttribute('aria-label','Dismiss notification');close.style.cssText='border:0;background:transparent;color:#fff;font-size:24px;padding:4px 8px';
+      close.addEventListener('click',()=>banner.remove());banner.append(open,close);document.body.append(banner);
+    }
+    banner.querySelector('[data-push-title]').textContent=String(payload.title).slice(0,100);
+    banner.querySelector('[data-push-body]').textContent=String(payload.body||'').slice(0,240);
+    banner.querySelector('[data-push-open]').onclick=()=>{const target=new URL(String(payload.url||'./'),location.href);location.assign(target.toString());};
+  }
+  if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',event=>{if(event.data?.type==='swifthaul:push-notification')showForegroundAlert(event.data.payload||{});});
   document.addEventListener('account-ready',mount);
   document.addEventListener('account-cleared',async()=>{
     if(button){button.hidden=true;}
