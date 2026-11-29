@@ -436,6 +436,16 @@ if (app === 'driver' || app === 'company') {
       order.paid_at ? 'Paid' : 'Payment pending'
     ].filter(Boolean).join(' · ');
     card.append(title, route, summary);
+    const nextStep = document.createElement('section');
+    nextStep.className = 'driver-next-step';
+    nextStep.setAttribute('aria-label', 'Next delivery action');
+    const nextStepLabel = document.createElement('span');
+    nextStepLabel.className = 'driver-next-step-label';
+    nextStepLabel.textContent = 'YOUR NEXT STEP';
+    const nextStepDetail = document.createElement('p');
+    nextStepDetail.className = 'driver-next-step-detail';
+    nextStep.append(nextStepLabel, nextStepDetail);
+    card.append(nextStep);
     const fullMap=document.createElement('a');fullMap.className='open-booking-map';fullMap.textContent='Open full-screen tracking map ↗';
     fullMap.href='map.html';
   fullMap.addEventListener('click',()=>{try{sessionStorage.setItem('swiftHaulMapContext',JSON.stringify({waybill:order.waybill,pickup:order.pickup,dropoff:order.dropoff,status:order.status||'Booking route',pickupLat:order.pickup_latitude,pickupLng:order.pickup_longitude,dropoffLat:order.dropoff_latitude,dropoffLng:order.dropoff_longitude}));}catch{} });card.append(fullMap);
@@ -667,15 +677,22 @@ if (app === 'driver' || app === 'company') {
     }
 
     if (app === 'driver') {
+      const nextCopy = {
+        assigned: 'Review the route, then accept this delivery to begin.',
+        accepted: order.arrived_pickup_at ? (order.paid_at || order.payment_method === 'cash' ? 'Pickup arrival is saved. Confirm pickup when the parcel is ready.' : 'Pickup arrival is saved. Waiting for customer payment before pickup.') : 'Travel to the pickup address. Tap the button here when you arrive.',
+        picked_up: 'The parcel is collected. Start the trip to the delivery address.',
+        in_transit: order.arrived_dropoff_at ? 'Drop-off arrival is saved. Complete the recipient and proof-of-delivery steps below.' : 'Travel to the drop-off address. Tap the button here when you arrive.'
+      };
+      nextStepDetail.textContent = nextCopy[order.status] || 'Follow the delivery details below.';
       if (order.recipient) {
         const recipient = document.createElement('p');
         recipient.textContent = 'Recipient: ' + order.recipient;
         card.append(recipient);
       }
-      if (order.status === 'assigned') makeButton(card, 'Accept delivery', { waybill: order.waybill, action: 'accept' });
+      if (order.status === 'assigned') makeButton(nextStep, 'Accept delivery', { waybill: order.waybill, action: 'accept' });
       if (order.status === 'accepted') {
         if (!order.arrived_pickup_at) {
-          makeButton(card, "I've arrived at pickup", { waybill: order.waybill, action: 'arrive_pickup' });
+          makeButton(nextStep, "I've arrived at pickup", { waybill: order.waybill, action: 'arrive_pickup' });
           const arrivalHint = document.createElement('p');
           arrivalHint.className = 'delivery-payment-wait';
           arrivalHint.textContent = 'Save your arrival at the pickup address first. Pickup confirmation becomes available after that is recorded.';
@@ -685,7 +702,7 @@ if (app === 'driver' || app === 'company') {
           arrived.className = 'delivery-checkpoint-saved';
           arrived.textContent = 'Pickup arrival recorded · ' + new Date(order.arrived_pickup_at).toLocaleString('en-ZA', { timeZone: 'Africa/Johannesburg' });
           card.append(arrived);
-          makeButton(card, 'Confirm pickup', { waybill: order.waybill, action: 'pickup' });
+          makeButton(nextStep, 'Confirm pickup', { waybill: order.waybill, action: 'pickup' });
         } else {
           const arrived = document.createElement('p');
           arrived.className = 'delivery-checkpoint-saved';
@@ -699,10 +716,10 @@ if (app === 'driver' || app === 'company') {
           card.append(waiting);
         }
       }
-      if (order.status === 'picked_up') makeButton(card, 'Start delivery', { waybill: order.waybill, action: 'in_transit' });
+      if (order.status === 'picked_up') makeButton(nextStep, 'Start delivery', { waybill: order.waybill, action: 'in_transit' });
       if (order.status === 'in_transit') {
         if (!order.arrived_dropoff_at) {
-          makeButton(card, "I've arrived at drop-off", { waybill: order.waybill, action: 'arrive_dropoff' });
+          makeButton(nextStep, "I've arrived at drop-off", { waybill: order.waybill, action: 'arrive_dropoff' });
           const arrivalHint = document.createElement('p');
           arrivalHint.className = 'delivery-payment-wait';
           arrivalHint.textContent = 'Record your arrival at the delivery address. You can then confirm delivery with the recipient PIN.';
