@@ -68,20 +68,14 @@ Deno.serve(async(req:Request)=>{
   await db.from("paystack_driver_payout_records").update({status:"failed",failure_message:"Payout ledger balance does not match the reserved request",updated_at:new Date().toISOString()}).eq("id",record.id);
   return reply(409,{error:"payout_ledger_state_conflict"});
  }
- const releaseReserve=async(reason:string)=>{
-  const {error}=await db.from("driver_earnings_ledger").insert({driver_user_id:request.driver_user_id,event_key:"paystack-payout-release:"+reference,event_type:"payout_released",amount_cents:amount,payout_request_id:id,description:"Released payout reservation after "+reason+" for Paystack transfer "+reference});
-  return !error||error.code==="23505";
- };
  const transfer=await ps("/transfer",secret,{method:"POST",body:JSON.stringify({source:"balance",amount,recipient,reference,reason:"SwiftHaul completed delivery driver payout",currency:"ZAR"})});
  if(!transfer.ok){
   await db.from("paystack_driver_payout_records").update({status:"failed",failure_message:transfer.message.slice(0,500),updated_at:new Date().toISOString()}).eq("id",record.id).eq("status","initiating");
-  if(!await releaseReserve("transfer initiation failure"))return reply(503,{error:"paystack_transfer_failed_reserve_release_failed",detail:"Transfer initiation failed and the payout reserve remains held. Contact Company Admin before retrying."});
   return reply(502,{error:"paystack_transfer_failed",detail:transfer.message.slice(0,180)});
  }
  const data=transfer.data||{};const status=String(data.status||"pending").toLowerCase();
  if(status==="failed"){
   await db.from("paystack_driver_payout_records").update({status:"failed",transfer_code:data.transfer_code||null,failure_message:String(data.reason||data.message||"Paystack returned a failed transfer").slice(0,500),updated_at:new Date().toISOString()}).eq("id",record.id);
-  if(!await releaseReserve("Paystack failed transfer"))return reply(503,{error:"payout_reserve_release_failed"});
   return reply(502,{error:"paystack_transfer_failed",detail:String(data.reason||data.message||"Paystack returned a failed transfer").slice(0,180)});
  }
  const savedStatus=status==="success"?"success":"pending";
