@@ -134,19 +134,14 @@
     if (!supabase) return;
     const { data, error } = await supabase.functions.invoke("dispatch-operations", { method: "GET" });
     if (error || !Array.isArray(data?.orders)) return;
-    const cards = [...document.querySelectorAll("#dispatches .operations-list .order")];
-    for (const order of data.orders) {
-      if (!activeStatuses.has(order.status)) {
-        stopLocal(order.waybill);
-        continue;
-      }
-      const card = cards.find(item => item.querySelector("h3")?.textContent === order.waybill);
-      if (card) attach(card, order);
-    }
+    attachRenderedOrders(data.orders);
   }
+
+  document.addEventListener("dispatches-rendered", event => attachRenderedOrders(event.detail?.orders));
 
   document.addEventListener("account-ready", () => {
     enabled = true;
+    if (syncTimer) clearInterval(syncTimer);
     sync();
     syncTimer = setInterval(sync, 15000);
   });
