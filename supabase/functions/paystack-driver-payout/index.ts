@@ -19,6 +19,10 @@ Deno.serve(async(req:Request)=>{
  const id=String(b.request_id||"");if(!/^[0-9a-f-]{36}$/i.test(id))return reply(400,{error:"invalid_payout_request"});
  const {data:request,error:re}=await db.from("driver_payout_requests").select("id,driver_user_id,amount_cents,bank_name,account_holder,account_number_aesgcm,account_type,status").eq("id",id).maybeSingle();
  if(re)return reply(503,{error:"payout_request_lookup_failed"});if(!request)return reply(404,{error:"payout_request_not_found"});if(request.status!=="approved")return reply(409,{error:"payout_must_be_approved_first"});
+ const {data:cashRows,error:cashError}=await db.from("driver_cash_clearing_ledger").select("amount_cents").eq("driver_user_id",request.driver_user_id);
+ if(cashError)return reply(503,{error:"driver_cash_liability_lookup_failed"});
+ const outstandingCash=(cashRows??[]).reduce((sum,row)=>sum+Number(row.amount_cents||0),0);
+ if(outstandingCash>0)return reply(409,{error:"cash_reconciliation_required",outstanding_cash_cents:outstandingCash,detail:"Outstanding customer cash must be reconciled by Company Admin before a Paystack driver transfer can be sent."});
  if(typeof request.account_number_aesgcm!=="string"||!request.account_number_aesgcm.startsWith("v1:"))return reply(409,{error:"encrypted_payout_bank_details_unavailable"});
  const {data:keyText,error:keyError}=await db.rpc("get_driver_pii_aes256_gcm_key");
  if(keyError||typeof keyText!=="string")return reply(503,{error:"payout_encryption_key_unavailable"});
