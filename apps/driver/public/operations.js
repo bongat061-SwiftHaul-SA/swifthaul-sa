@@ -16,6 +16,14 @@ if (app === 'driver' || app === 'company') {
   scorePanel.setAttribute('aria-label', 'Driver performance and ratings');
   const itineraryPanel = document.createElement('section');
   itineraryPanel.className = 'driver-itinerary-panel';
+  const secondaryDetails = document.createElement('details');
+  secondaryDetails.className = 'driver-secondary-details';
+  const secondarySummary = document.createElement('summary');
+  secondarySummary.textContent = 'Performance, route preferences & earnings';
+  const secondaryContent = document.createElement('div');
+  secondaryContent.className = 'driver-secondary-content';
+  secondaryDetails.append(secondarySummary,secondaryContent);
+  secondaryContent.append(scorePanel,itineraryPanel);
   const deliveryPickerPanel = document.createElement('section');
   deliveryPickerPanel.className = 'driver-delivery-picker';
   const deliveryPickerLabel = document.createElement('label');
@@ -25,7 +33,7 @@ if (app === 'driver' || app === 'company') {
   deliveryPickerPanel.append(deliveryPickerLabel,deliveryPicker);
   const list = document.createElement('div');
   list.className = 'operations-list';
-  panel.replaceChildren(heading, refresh, message, scorePanel, offerPanel, itineraryPanel, deliveryPickerPanel, list);
+  panel.replaceChildren(heading, refresh, message, offerPanel, deliveryPickerPanel, list, secondaryDetails);
   let selectedDriverWaybill = '';
   function syncDriverDeliveryPicker() {
     const all = [...list.querySelectorAll(':scope > .order')];
@@ -221,7 +229,7 @@ if (app === 'driver' || app === 'company') {
           earningsPanel = document.createElement('section');
           earningsPanel.id = 'driver-live-earnings-ledger';
           earningsPanel.className = 'driver-earnings-ledger panel';
-          panel.insertBefore(earningsPanel, list);
+          secondaryContent.append(earningsPanel);
         }
         earningsPanel.replaceChildren();
         const earningsTitle = document.createElement('h3'); earningsTitle.textContent = 'Earnings from completed deliveries';
