@@ -41,6 +41,52 @@
   trackingIntro.innerHTML = '<h2>Track your delivery</h2><p>Choose <strong>Track Delivery</strong> to open the mapped route, or <strong>Track driver live</strong> when the driver has enabled location sharing. Live location refreshes while tracking is active.</p>';
   grid.before(trackingIntro);
 
+  const ordersContainer = root.querySelector('#ordersContainer');
+  const orderPicker = document.createElement('section');
+  orderPicker.className = 'customer-order-picker';
+  const pickerLabel = document.createElement('label');
+  pickerLabel.textContent = 'Choose a booking';
+  const picker = document.createElement('select');
+  picker.setAttribute('aria-label','Choose a booking');
+  const pickerHint = document.createElement('p');
+  pickerHint.className = 'subtle';
+  orderPicker.append(pickerLabel,picker,pickerHint);
+  activityColumn.insertBefore(orderPicker,activityColumn.firstChild);
+  const noTrackable = document.createElement('p');
+  noTrackable.className = 'customer-no-trackable';
+  noTrackable.textContent = 'Live tracking becomes available after your driver accepts the delivery.';
+  noTrackable.hidden = true;
+  activityColumn.append(noTrackable);
+  let selectedWaybill = '';
+  function syncOrderPicker() {
+    if (!ordersContainer) return;
+    const all = [...ordersContainer.querySelectorAll(':scope > .order')];
+    const trackingOrders = all.filter(card => ['accepted','picked_up','in_transit'].includes(card.dataset.deliveryStatus));
+    const page = body.dataset.customerPage;
+    const choices = page === 'tracking' ? trackingOrders : all;
+    if (!choices.some(card => card.dataset.waybill === selectedWaybill)) selectedWaybill = choices[0]?.dataset.waybill || '';
+    picker.replaceChildren();
+    choices.forEach((card,index) => {
+      const option = document.createElement('option');
+      option.value = card.dataset.waybill;
+      const status = card.querySelector('.status')?.textContent?.trim() || 'Booking';
+      option.textContent = (index+1)+'. '+card.dataset.waybill+' · '+status;
+      picker.append(option);
+    });
+    picker.value = selectedWaybill;
+    pickerLabel.textContent = page === 'tracking' ? 'Choose delivery to track' : 'Choose a booking';
+    pickerHint.textContent = choices.length > 1 ? 'Select a booking to view it. Only one is shown at a time.' : page === 'tracking' ? 'Only accepted deliveries with live-tracking eligibility appear here.' : 'Your selected booking is shown below.';
+    orderPicker.hidden = !['activity','tracking'].includes(page) || choices.length === 0;
+    noTrackable.hidden = page !== 'tracking' || trackingOrders.length > 0;
+    all.forEach(card => {
+      const selected = choices.includes(card) && card.dataset.waybill === selectedWaybill;
+      card.hidden = !selected;
+      card.classList.toggle('is-tracking-view',page === 'tracking' && selected);
+    });
+  }
+  picker.addEventListener('change', () => { selectedWaybill = picker.value; syncOrderPicker(); });
+  if (ordersContainer) new MutationObserver(syncOrderPicker).observe(ordersContainer,{childList:true});
+
   const pages = {
     home: { title: 'Welcome to SwiftHaul.', description: 'Your deliveries, payments and account — all in one place.', current: 'Home' },
     book: { title: 'Book a delivery.', description: 'Set your pickup and destination, review the route and confirm your delivery.', current: 'Book' },
@@ -102,6 +148,7 @@
     home.hidden = selected !== 'home';
     bookingColumn.hidden = selected !== 'book';
     activityColumn.hidden = !['activity','tracking'].includes(selected);
+    syncOrderPicker();
     trackingIntro.hidden = selected !== 'tracking';
     grid.hidden = !['book','activity','tracking'].includes(selected);
     wallet.hidden = selected !== 'wallet';
