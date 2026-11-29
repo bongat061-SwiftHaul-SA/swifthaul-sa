@@ -64,17 +64,19 @@ import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './supabase-config.js';
       refreshing = true;
       try {
         const result = await readLocation(waybill);
-        if (!result.location) { status.dataset.state = "stale"; status.textContent = result.message || "Waiting for your driver to share a live location."; return; }
         const p = result.location;
-        const point = [Number(p.longitude), Number(p.latitude)];
-        if (!point.every(Number.isFinite)) throw new Error("Invalid location update.");
+        const point = p ? [Number(p.longitude), Number(p.latitude)] : null;
+        if (point && !point.every(Number.isFinite)) throw new Error("Invalid location update.");
         const pickup = [Number(card.dataset.pickupLng), Number(card.dataset.pickupLat)];
         const dropoff = [Number(card.dataset.dropoffLng), Number(card.dataset.dropoffLat)];
         const hasPickup = pickup.every(Number.isFinite) && pickup[0] !== 0 && pickup[1] !== 0;
         const hasDropoff = dropoff.every(Number.isFinite) && dropoff[0] !== 0 && dropoff[1] !== 0;
-        if (window.maplibregl) {
+        if (window.maplibregl && (point || hasPickup || hasDropoff)) {
           if (!map) {
-            map = new maplibregl.Map({ container: mapNode, center: point, zoom: 15, style: {
+            const initialCenter = point || (hasPickup && hasDropoff
+              ? [(pickup[0] + dropoff[0]) / 2, (pickup[1] + dropoff[1]) / 2]
+              : hasPickup ? pickup : dropoff);
+            map = new maplibregl.Map({ container: mapNode, center: initialCenter, zoom: 12, style: {
               version: 8, sources: { carto: { type: "raster", tiles: [
                 "https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png",
                 "https://b.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png"
@@ -83,7 +85,7 @@ import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './supabase-config.js';
             }});
             map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
             map.on("load", () => {
-              if (marker) marker.setLngLat(point);
+              if (marker && point) marker.setLngLat(point);
               const routePoints = [];
               if (hasPickup) routePoints.push(pickup);
               if (hasDropoff) routePoints.push(dropoff);
@@ -96,21 +98,29 @@ import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './supabase-config.js';
               const bounds = new maplibregl.LngLatBounds();
               if (hasPickup) bounds.extend(pickup);
               if (hasDropoff) bounds.extend(dropoff);
-              bounds.extend(point);
+              if (point) bounds.extend(point);
               if (!bounds.isEmpty()) map.fitBounds(bounds, { padding: 48, maxZoom: 14, duration: 0 });
             });
           }
-          if (!marker) {
-            const el = document.createElement("div");
-            el.style.cssText = "width:20px;height:20px;border:4px solid #fff;border-radius:50%;background:#16845b;box-shadow:0 2px 12px #0006";
-            marker = new maplibregl.Marker({ element: el }).setLngLat(point).addTo(map);
-          } else marker.setLngLat(point);
-          if (map.loaded() && !hasPickup && !hasDropoff) map.easeTo({ center: point, duration: 500 });
+          if (point) {
+            if (!marker) {
+              const el = document.createElement("div");
+              el.style.cssText = "width:20px;height:20px;border:4px solid #fff;border-radius:50%;background:#16845b;box-shadow:0 2px 12px #0006";
+              marker = new maplibregl.Marker({ element: el }).setLngLat(point).addTo(map);
+            } else marker.setLngLat(point);
+            if (map.loaded() && !hasPickup && !hasDropoff) map.easeTo({ center: point, duration: 500 });
+          }
           mapNode.hidden = false;
           requestAnimationFrame(() => map?.resize());
         }
         if (!window.maplibregl) {
           mapNode.hidden = true;
+        }
+        if (!p) {
+          status.dataset.state = "stale";
+          status.textContent = result.message || "Booking route shown. Waiting for your driver to share a live location.";
+          if (!window.maplibregl) status.textContent += " · Map display is unavailable on this device right now.";
+          return;
         }
         const ageMs = Date.now() - new Date(p.updated_at).getTime();
         status.dataset.state = ageMs > 60000 ? "stale" : "live";
