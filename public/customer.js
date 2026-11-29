@@ -239,9 +239,9 @@ function addOrder(order, prepend = false) {
         actions.append(cash);
       }
     }else if(order.payment_method==='card'){
-      const pending=document.createElement('p');pending.className='payment-choice-pending';
-      pending.textContent='Paystack checkout has been started. Waiting for Paystack to confirm payment.';
-      actions.append(pending);
+      const pay=document.createElement('button');pay.type='button';pay.textContent='Continue Paystack payment';
+      pay.addEventListener('click',()=>startPaystackPageCheckout(order,pay));
+      actions.append(pay);
     }
   }
   const existingRefund = refundRequestsByWaybill.get(order.waybill);
