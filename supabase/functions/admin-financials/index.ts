@@ -114,18 +114,26 @@ Deno.serve(async (req: Request) => {
   }
 
   try {
-    const [bookings, payments, memberships, refunds, earnings, rewards, payouts, loans] = await Promise.all([
-      allRows(db, "customer_bookings", "waybill,status,price,voucher_discount_cents,completed_at,paid_at,refunded_at"),
+    const [bookings, payments, memberships, refunds, earnings, rewards, payouts, loans, proofs] = await Promise.all([
+      allRows(db, "customer_bookings", "waybill,status,price,voucher_discount_cents,completed_at,paid_at,refunded_at,driver_user_id"),
       allRows(db, "payment_transactions", "amount,status,refunded_at,completed_at,provider"),
       allRows(db, "driver_memberships", "amount_cents,status,provider,provider_payment_id,starts_at,ends_at"),
       allRows(db, "booking_refund_requests", "refund_amount_cents,status,refund_source"),
-      allRows(db, "driver_earnings_ledger", "amount_cents,event_type,event_key"),
+      allRows(db, "driver_earnings_ledger", "amount_cents,event_type,event_key,waybill"),
       allRows(db, "driver_reward_ledger", "amount_cents,event_type"),
       allRows(db, "driver_payout_requests", "amount_cents,status,created_at,paid_at"),
       allRows(db, "driver_micro_loans", "principal_cents,balance_cents,status"),
+      allRows(db, "proof_of_delivery", "waybill,recipient_pin_verified_at"),
     ]);
 
     const completed = bookings.filter(r => r.status === "delivered");
+    const verifiedWaybills = new Set(proofs.filter(r => !!r.recipient_pin_verified_at).map(r => String(r.waybill)));
+    const eligibleSettlements = completed.filter(r => !!r.paid_at && !r.refunded_at && !!r.driver_user_id && verifiedWaybills.has(String(r.waybill)));
+    const eligibleWaybills = new Set(eligibleSettlements.map(r => String(r.waybill)));
+    const creditedWaybills = new Set(earnings.filter(r => r.event_type === "earning" && eligibleWaybills.has(String(r.waybill))).map(r => String(r.waybill)));
+    const awaitingPayment = completed.filter(r => !r.paid_at && !r.refunded_at).length;
+    const awaitingPin = completed.filter(r => !!r.paid_at && !r.refunded_at && !verifiedWaybills.has(String(r.waybill))).length;
+    const awaitingDriverCredit = eligibleSettlements.filter(r => !creditedWaybills.has(String(r.waybill))).length;
     const grossDeliveryCents = cents(sum(completed, "price", () => true) * 100);
     const paidCustomerCents = cents(sum(payments, "amount", r => r.status === "complete") * 100);
     const completedPaymentRefundCents = cents(sum(payments, "amount", r => r.status === "complete" && !!r.refunded_at) * 100);
@@ -153,6 +161,7 @@ Deno.serve(async (req: Request) => {
       generated_at: new Date().toISOString(),
       currency: "ZAR",
       bookings: { total: bookings.length, completed: completed.length },
+      settlement: { completed_deliveries: completed.length, eligible_verified_paid_deliveries: eligibleSettlements.length, awaiting_payment: awaitingPayment, awaiting_recipient_pin: awaitingPin, awaiting_driver_credit: awaitingDriverCredit, driver_credit_posted: creditedWaybills.size },
       customer_payments: { gross_received_cents: paidCustomerCents, refunds_cents: refundCents, net_received_cents: Math.max(0, paidCustomerCents - refundCents) },
       delivery: { completed_gross_charge_cents: grossDeliveryCents, driver_share_75_cents: driverShareCents, swift_haul_share_25_cents: platformShareCents, voucher_discounts_absorbed_cents: voucherDiscountCents, swift_haul_share_after_vouchers_cents: platformAfterVoucherCents, ledger_driver_earnings_cents: deliveryEarningsCents },
       premium: { verified_membership_revenue_cents: membershipRevenueCents, paid_memberships: membershipPaid.length, fuel_rebates_cents: fuelRebateCents, milestone_bonuses_cents: milestoneCents, total_rewards_cents: fuelRebateCents + milestoneCents },
