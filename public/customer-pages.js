@@ -57,7 +57,8 @@
   noTrackable.textContent = 'Live tracking becomes available after your driver accepts the delivery.';
   noTrackable.hidden = true;
   activityColumn.append(noTrackable);
-  let selectedWaybill = '';
+  const requestedWaybill = new URLSearchParams(location.search).get('waybill') || '';
+  let selectedWaybill = requestedWaybill;
   function syncOrderPicker() {
     if (!ordersContainer) return;
     const all = [...ordersContainer.querySelectorAll(':scope > .order')];
@@ -85,6 +86,18 @@
     });
   }
   picker.addEventListener('change', () => { selectedWaybill = picker.value; syncOrderPicker(); });
+  window.addEventListener('swifthaul:open-booking', event => {
+    const waybill = String(event.detail?.waybill || '');
+    if (!waybill) return;
+    selectedWaybill = waybill;
+    render('activity', true);
+    const params = new URLSearchParams(location.search);
+    params.set('waybill', waybill);
+    history.replaceState({page:'activity',waybill},'',location.pathname+'?'+params.toString());
+    syncOrderPicker();
+    const card = [...(ordersContainer?.querySelectorAll(':scope > .order') || [])].find(item => item.dataset.waybill === waybill);
+    if (card) card.scrollIntoView({behavior:'smooth',block:'start'});
+  });
   if (ordersContainer) new MutationObserver(syncOrderPicker).observe(ordersContainer,{childList:true});
 
   const pages = {
@@ -187,6 +200,7 @@
     if (updateUrl) {
       const params = new URLSearchParams(location.search);
       params.set('page', selected);
+      if (selected !== 'activity' && selected !== 'tracking') params.delete('waybill');
       history.pushState({ page:selected }, '', location.pathname + '?' + params.toString());
     }
     window.scrollTo({ top:0, behavior:'instant' });
