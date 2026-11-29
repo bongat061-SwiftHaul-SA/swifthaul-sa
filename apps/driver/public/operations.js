@@ -384,6 +384,7 @@ if (app === 'driver' || app === 'company') {
       }
       for (const order of data.orders || []) render(order);
       document.dispatchEvent(new CustomEvent('dispatches-rendered', { detail: { orders: data.orders || [] } }));
+      document.dispatchEvent(new CustomEvent('dispatches-rendered', { detail: { orders: data.orders || [] } }));
       if (app === 'driver' && historyList() && !historyList().children.length) { const empty=document.createElement('p'); empty.textContent='No completed, failed or cancelled deliveries yet.'; historyList().append(empty); }
       if (app === 'driver' && !list.children.length) { const empty=document.createElement('p'); empty.textContent='No active deliveries are assigned right now.'; list.append(empty); }
       message.textContent = '';
