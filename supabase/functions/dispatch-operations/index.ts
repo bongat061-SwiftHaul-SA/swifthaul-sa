@@ -152,7 +152,7 @@ Deno.serve(async (req: Request) => {
   if (typeof body.waybill !== "string" || body.waybill.length > 100) return reply(400, { error: "invalid_waybill" });
 
   const { data: order, error: orderError } = await admin.from("customer_bookings")
-    .select("waybill,owner_hash,recipient_phone,tracking_code,pickup,dropoff,recipient,status,driver_user_id,pin,pin_attempts,pin_locked_until,completed_at,refunded_at,arrived_pickup_at,arrived_dropoff_at,assistance_requested,assistance_status,pickup_latitude,pickup_longitude,dropoff_latitude,dropoff_longitude,payment_method,paid_at,counter_offer_status")
+    .select("waybill,owner_hash,recipient_phone,tracking_code,pickup,dropoff,recipient,status,driver_user_id,pin,pin_attempts,pin_locked_until,completed_at,failed_at,failure_reason,refunded_at,arrived_pickup_at,arrived_dropoff_at,assistance_requested,assistance_status,pickup_latitude,pickup_longitude,dropoff_latitude,dropoff_longitude,payment_method,paid_at,counter_offer_status")
     .eq("waybill", body.waybill).maybeSingle();
   if (orderError) return reply(500, { error: "delivery_lookup_failed" });
   if (!order) return reply(404, { error: "delivery_not_found" });
@@ -186,6 +186,74 @@ Deno.serve(async (req: Request) => {
     });
     if (eventError) console.error("Status event insert failed", eventError.message);
   };
+
+  if (isDispatcher && body.action === "failed_delivery_reassign") {
+    if (order.status !== "failed") return reply(409, { error: "delivery_is_not_failed" });
+    if (order.refunded_at || (order.payment_method !== "cash" && !order.paid_at))
+      return reply(409, { error: "failed_delivery_not_eligible_for_reassignment" });
+    if (typeof body.driver_id !== "string" || !/^[0-9a-f-]{36}$/i.test(body.driver_id))
+      return reply(400, { error: "choose_a_valid_replacement_driver" });
+    if (body.driver_id === order.driver_user_id)
+      return reply(400, { error: "choose_a_different_driver" });
+    if (typeof body.resolution_note !== "string" || body.resolution_note.trim().length < 3 || body.resolution_note.length > 300)
+      return reply(400, { error: "enter_a_short_dispatch_resolution_note" });
+
+    const { data: driver, error: driverError } = await admin.from("driver_profiles")
+      .select("user_id,verification_status,can_go_online,vehicle_type,allow_stacked_orders")
+      .eq("user_id", body.driver_id).maybeSingle();
+    if (driverError) return reply(500, { error: "replacement_driver_lookup_failed" });
+    if (!driver || driver.verification_status !== "approved" || !driver.can_go_online)
+      return reply(409, { error: "replacement_driver_not_available_or_approved" });
+    const { data: driverAccount, error: accountError } = await admin.from("user_profiles")
+      .select("account_status").eq("id", driver.user_id).maybeSingle();
+    if (accountError) return reply(500, { error: "replacement_driver_account_lookup_failed" });
+    if (!driverAccount || driverAccount.account_status !== "active")
+      return reply(409, { error: "replacement_driver_account_not_active" });
+    const { data: eligible, error: eligibilityError } = await admin.rpc("driver_can_accept_work", {
+      p_driver_user_id: driver.user_id
+    });
+    if (eligibilityError || eligible !== true)
+      return reply(409, { error: "replacement_driver_not_cleared_to_accept_work" });
+    const { data: activeCount, error: countError } = await admin.rpc("driver_active_order_count", {
+      p_driver_id: driver.user_id
+    });
+    if (countError) return reply(500, { error: "replacement_driver_capacity_check_failed" });
+    const vehicleKey = /motor/i.test(driver.vehicle_type || "") ? "motorbike"
+      : /bakkie|van|panel/i.test(driver.vehicle_type || "") ? "bakkie/panel van"
+      : /truck|ton/i.test(driver.vehicle_type || "") ? "truck" : "hatchback/sedan";
+    const { data: vehicleClass, error: vehicleError } = await admin.from("vehicle_classes")
+      .select("max_concurrent_orders").eq("vehicle_type", vehicleKey).maybeSingle();
+    if (vehicleError) return reply(500, { error: "replacement_driver_vehicle_capacity_unavailable" });
+    if (Number(activeCount || 0) >= Number(vehicleClass?.max_concurrent_orders || 1))
+      return reply(409, { error: "replacement_driver_capacity_reached" });
+    if (Number(activeCount || 0) > 0 && !driver.allow_stacked_orders)
+      return reply(409, { error: "replacement_driver_stacking_disabled" });
+
+    const { data: reassigned, error: reassignmentError } = await admin.from("customer_bookings")
+      .update({ driver_user_id: driver.user_id, assigned_driver: driver.user_id, status: "assigned" })
+      .eq("waybill", order.waybill).eq("status", "failed")
+      .eq("driver_user_id", order.driver_user_id).is("refunded_at", null)
+      .select("waybill").maybeSingle();
+    if (reassignmentError) return reply(500, { error: "failed_delivery_reassignment_save_failed" });
+    if (!reassigned) return reply(409, { error: "failed_delivery_changed_refresh_and_retry" });
+
+    const { data: lastStop, error: stopLookupError } = await admin.from("driver_route_stops")
+      .select("sequence_order").eq("driver_id", driver.user_id).neq("status", "completed")
+      .order("sequence_order", { ascending: false }).limit(1).maybeSingle();
+    if (stopLookupError) return reply(500, { error: "replacement_driver_route_lookup_failed" });
+    const sequence = Number(lastStop?.sequence_order || 0) + 1;
+    const { error: routeError } = await admin.from("driver_route_stops").upsert([
+      { driver_id: driver.user_id, order_id: order.waybill, stop_type: "pickup", sequence_order: sequence, address: order.pickup || "", lat: order.pickup_latitude, lng: order.pickup_longitude, status: "pending", completed_at: null },
+      { driver_id: driver.user_id, order_id: order.waybill, stop_type: "dropoff", sequence_order: sequence + 1, address: order.dropoff || "", lat: order.dropoff_latitude, lng: order.dropoff_longitude, status: "pending", completed_at: null }
+    ], { onConflict: "order_id,stop_type" });
+    if (routeError) console.error("Replacement driver route stops could not be refreshed", routeError.message);
+    const { error: eventError } = await admin.from("delivery_status_events").insert({
+      waybill: order.waybill, actor_user_id: actorId, previous_status: "failed",
+      new_status: "assigned", notes: "Dispatch reassigned failed delivery to another approved driver. Resolution: " + body.resolution_note.trim()
+    });
+    if (eventError) console.error("Failed-delivery reassignment event could not be recorded", eventError.message);
+    return reply(200, { reassigned: true, status: "assigned", driver_user_id: driver.user_id });
+  }
 
   if (isDispatcher && body.action === "assign") {
     if (["delivered", "failed", "cancelled"].includes(order.status) || order.refunded_at)
