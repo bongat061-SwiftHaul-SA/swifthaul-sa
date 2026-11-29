@@ -62,11 +62,11 @@ Deno.serve(async(req:Request)=>{
  const raw=await req.text();if(raw.length>4096)return reply(413,{error:"request_too_large"});
  let b:Record<string,unknown>;try{b=JSON.parse(raw)}catch{return reply(400,{error:"invalid_json"})}
  if(typeof b.request_id!=="string"||!["approve","reject","paid"].includes(String(b.action)))return reply(400,{error:"invalid_review_action"});
- if(b.action==="paid"){
+ if(["paid","reject"].includes(String(b.action))){
   const {data:latest,error:transferError}=await db.from("paystack_driver_payout_records").select("status,reference").eq("payout_request_id",b.request_id).order("created_at",{ascending:false}).limit(1);
   if(transferError)return reply(503,{error:"payout_transfer_history_failed"});
   if(latest?.[0]&&["initiating","pending","success"].includes(String(latest[0].status)))
-   return reply(409,{error:"paystack_transfer_must_finish_before_manual_payment",detail:"A Paystack transfer is already in progress or has succeeded. Wait for its signed webhook before recording a manual EFT."});
+   return reply(409,{error:"paystack_transfer_must_finish_before_manual_payment",detail:"A Paystack transfer is already in progress or has succeeded. Do not reject or mark it paid manually; wait for its signed webhook."});
  }
  const {data,error}=await db.rpc("review_driver_payout",{p_admin_id:id,p_request_id:b.request_id,p_action:b.action,p_reference:typeof b.reference==="string"?b.reference:null});
  if(error){if(/Outstanding cash held|cash.*reconciled/i.test(error.message))return reply(409,{error:"cash_reconciliation_required",detail:"Outstanding customer cash must be reconciled by Company Admin before approving or paying this payout."});if(/not found/i.test(error.message))return reply(404,{error:"payout_not_found"});if(/not pending|Approved payout/i.test(error.message))return reply(409,{error:"payout_state_conflict"});return reply(500,{error:"payout_review_failed"})}
