@@ -331,8 +331,59 @@ if (app === 'driver' || app === 'company') {
       legend.className = 'company-tracking-legend';
       legend.innerHTML = '<span><i class="company-pickup-dot"></i> Pickup</span><span><i class="company-dropoff-dot"></i> Drop-off</span>';
       stage.append(mapElement, tools, legend);
-      tracking.append(head, details, note, stage);
+      const liveGps = document.createElement('section');
+      liveGps.className = 'company-live-gps';
+      const liveGpsHeading = document.createElement('strong');
+      liveGpsHeading.textContent = 'Driver location';
+      const liveGpsState = document.createElement('p');
+      liveGpsState.setAttribute('role', 'status');
+      liveGpsState.textContent = order.status === 'assigned'
+        ? 'GPS tracking becomes available after the driver accepts the delivery and starts sharing.'
+        : order.driver_user_id
+          ? 'Checking the latest driver location…'
+          : 'No driver has been assigned yet.';
+      const refreshGps = document.createElement('button');
+      refreshGps.type = 'button';
+      refreshGps.textContent = 'Refresh GPS';
+      refreshGps.disabled = !order.driver_user_id || !['accepted','picked_up','in_transit'].includes(order.status);
+      const refreshLiveGps = async () => {
+        if (!order.driver_user_id || !['accepted','picked_up','in_transit'].includes(order.status)) return;
+        refreshGps.disabled = true;
+        liveGpsState.textContent = 'Checking the latest driver location…';
+        try {
+          const client = window.swiftHaulSupabase;
+          if (!client) throw new Error('Secure account connection is unavailable.');
+          const { data, error } = await client.functions.invoke(
+            'driver-location?waybill=' + encodeURIComponent(order.waybill),
+            { method: 'GET' }
+          );
+          if (error || data?.error) throw new Error(data?.error || error?.message || 'Location lookup failed.');
+          const location = data?.location;
+          if (data?.sharing === true && location &&
+              Number.isFinite(Number(location.latitude)) && Number.isFinite(Number(location.longitude))) {
+            const updated = new Date(location.updated_at);
+            const time = Number.isNaN(updated.getTime()) ? 'time unavailable' :
+              updated.toLocaleString('en-ZA', { dateStyle: 'medium', timeStyle: 'short' });
+            const accuracy = Number.isFinite(Number(location.accuracy_m))
+              ? ' · accuracy ±' + Math.round(Number(location.accuracy_m)) + ' m' : '';
+            liveGpsState.textContent = 'Live GPS · last update ' + time + accuracy;
+            liveGps.dataset.gpsState = 'live';
+          } else {
+            liveGpsState.textContent = 'GPS unavailable · the driver is not currently sharing a recent location.';
+            liveGps.dataset.gpsState = 'unavailable';
+          }
+        } catch (error) {
+          liveGpsState.textContent = 'GPS status unavailable · ' + (error.message || 'Try again shortly.');
+          liveGps.dataset.gpsState = 'unavailable';
+        } finally {
+          refreshGps.disabled = false;
+        }
+      };
+      refreshGps.addEventListener('click', refreshLiveGps);
+      liveGps.append(liveGpsHeading, liveGpsState, refreshGps);
+      tracking.append(head, details, note, liveGps, stage);
       card.append(tracking);
+      if (order.driver_user_id && ['accepted','picked_up','in_transit'].includes(order.status)) refreshLiveGps();
 
       const points = [];
       if (validPoint(pickup)) points.push([pickup.lat, pickup.lng]);
