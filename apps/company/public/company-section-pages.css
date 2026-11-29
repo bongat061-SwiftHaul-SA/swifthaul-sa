@@ -4,3 +4,47 @@ body[data-app="company"] .page [hidden]{display:none!important}
 body[data-app="company"] .page-heading h1{min-height:1.15em}
 body[data-app="company"] .page>section.panel{margin-top:0!important}
 body[data-app="company"] .workspace-grid[hidden],body[data-app="company"] .workspace-grid aside[hidden]{display:none!important}
+
+
+/* Company dispatch delivery-progress strip */
+body[data-app="company"] .admin-delivery-progress{
+  display:grid;gap:10px;margin:14px 0;padding:13px;
+  border:1px solid #3a4655;border-radius:14px;
+  background:linear-gradient(145deg,#151e29,#101720);color:#e8edf3
+}
+body[data-app="company"] .admin-progress-heading{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap
+}
+body[data-app="company"] .admin-progress-heading strong{font-size:12px}
+body[data-app="company"] .admin-progress-heading>span{
+  border:1px solid #566273;border-radius:999px;padding:5px 9px;
+  background:#263342;color:#e1e7ee;font-size:9px;font-weight:800
+}
+body[data-app="company"] .admin-progress-steps{
+  display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;
+  list-style:none;margin:0;padding:0
+}
+body[data-app="company"] .admin-progress-steps li{
+  display:grid;justify-items:center;align-content:start;gap:7px;min-width:0;
+  color:#8996a5;text-align:center;font-size:9px;line-height:1.35
+}
+body[data-app="company"] .admin-progress-marker{
+  display:block;width:12px;height:12px;border:2px solid #657386;border-radius:50%;
+  background:#172332;box-sizing:border-box
+}
+body[data-app="company"] .admin-progress-steps li.is-complete .admin-progress-marker{
+  border-color:#cbd3dc;background:#cbd3dc;box-shadow:inset 0 0 0 2px #263443
+}
+body[data-app="company"] .admin-progress-steps li.is-current .admin-progress-marker{
+  width:14px;height:14px;border:3px solid #f0f3f6;background:#7f8b99;
+  box-shadow:0 0 0 3px #65738644
+}
+body[data-app="company"] .admin-progress-steps li.is-complete,
+body[data-app="company"] .admin-progress-steps li.is-current{color:#e2e8ee;font-weight:750}
+body[data-app="company"] .admin-progress-note{
+  margin:0;padding:9px 10px;border-left:2px solid #c0c9d3;
+  background:#202a36;border-radius:0 8px 8px 0;color:#cbd4de;font-size:10px;line-height:1.55
+}
+@media(max-width:600px){
+  body[data-app="company"] .admin-progress-steps{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:12px}
+}
