@@ -36,9 +36,10 @@ Deno.serve(async (req: Request) => {
   }
 
   if (req.method === "GET") {
-    const { data, error } = await db.from("driver_payouts")
-      .select("id,driver_id,amount_zar,reference,status,paystack_transfer_code,created_at,completed_at,failure_reason")
-      .eq(profile.role === "driver" ? "driver_id" : "id", profile.role === "driver" ? actorId : undefined)
+    let query = db.from("driver_payouts")
+      .select("id,driver_id,amount_zar,reference,status,paystack_transfer_code,created_at,completed_at,failure_reason");
+    if (profile.role === "driver") query = query.eq("driver_id", actorId);
+    const { data, error } = await query
       .order("created_at", { ascending: false })
       .limit(profile.role === "admin" ? 500 : 50);
     if (error) return reply(500, { error: "payout_history_failed" });
