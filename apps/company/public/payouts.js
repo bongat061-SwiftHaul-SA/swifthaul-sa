@@ -6,7 +6,7 @@
   let active = false, busy = false;
   const money = cents => "R" + (Number(cents || 0) / 100).toFixed(2);
   const el = (tag, text) => { const node = document.createElement(tag); node.textContent = text; return node; };
-  const button = (label, fn) => { const node = el("button", label); node.type = "button"; node.addEventListener("click", fn); return node; };
+  const button = (label, fn) => { const node = el("button", label); node.type = "button"; node.addEventListener("click", () => fn(node)); return node; };
   async function call(method, body) {
     const client = window.swiftHaulSupabase;
     if (!client) throw new Error("Secure account connection is unavailable. Reload the page.");
