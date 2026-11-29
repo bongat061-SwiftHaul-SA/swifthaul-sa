@@ -185,6 +185,43 @@ if (app === 'driver' || app === 'company') {
     return button;
   }
 
+  function appendAdminDeliveryProgress(card, order) {
+    const stages = ['Booking received','Driver assigned','Driver accepted','Picked up','On the way','Delivered'];
+    const status = order.status;
+    const stageIndex = ({pending:0,awaiting_assignment:0,assigned:1,accepted:2,picked_up:3,in_transit:4,delivered:5})[status] ?? (order.completed_at ? 5 : 0);
+    const section = document.createElement('section');
+    section.className = 'admin-delivery-progress';
+    section.setAttribute('aria-label','Recorded delivery progress');
+    const heading = document.createElement('div');
+    heading.className = 'admin-progress-heading';
+    const title = document.createElement('strong'); title.textContent = 'Delivery progress';
+    const current = document.createElement('span');
+    current.textContent = status === 'failed' ? 'Delivery issue' : status === 'cancelled' ? 'Cancelled' : statusLabel(status);
+    heading.append(title,current);
+    const list = document.createElement('ol');
+    list.className = 'admin-progress-steps';
+    stages.forEach((label,index)=>{
+      const item=document.createElement('li');
+      item.className=index<stageIndex?'is-complete':index===stageIndex?'is-current':'';
+      if(index===stageIndex)item.setAttribute('aria-current','step');
+      const marker=document.createElement('span');marker.className='admin-progress-marker';marker.setAttribute('aria-hidden','true');
+      const text=document.createElement('span');text.textContent=label;
+      item.append(marker,text);list.append(item);
+    });
+    const note=document.createElement('p');
+    note.className='admin-progress-note';
+    note.textContent=status==='failed'?'Delivery is marked failed. Review the delivery record and any submitted evidence.'
+      :status==='cancelled'?'This booking is cancelled.'
+      :status==='delivered'||order.completed_at?'Delivery is marked complete in the saved booking record.'
+      :status==='in_transit'?'Driver has started the delivery journey.'
+      :status==='picked_up'?'Pickup has been recorded. Delivery has not yet been marked in transit.'
+      :status==='accepted'?'Driver acceptance is saved. The next recorded stage is pickup.'
+      :status==='assigned'?'Driver assigned. Waiting for acceptance.'
+      :'Booking received. Awaiting driver assignment.';
+    section.append(heading,list,note);
+    card.append(section);
+  }
+
   function render(order, driverOrderCounts = {}, allOrders = [], fleetRouteStops = [], approvedDrivers = [], stagingTestDrivers = []) {
     const card = document.createElement('article');
     card.className = 'order';
@@ -202,6 +239,7 @@ if (app === 'driver' || app === 'company') {
       order.paid_at ? 'Paid' : 'Payment pending'
     ].filter(Boolean).join(' · ');
     card.append(title, route, summary);
+    if (app === 'company') appendAdminDeliveryProgress(card, order);
     if(app==='company'&&order.waybill){
       const waybillRow=document.createElement('p');
       waybillRow.className='dispatch-waybill-reference';
