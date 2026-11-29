@@ -1,8 +1,172 @@
-(()=>{const app=document.body.dataset.app;if(!['driver','company'].includes(app))return;const $=id=>document.getElementById(id);const status=$('payout-status'),list=$('payout-history'),refresh=$('payout-refresh'),form=$('payout-request-form');let active=false,busy=false;const money=c=>'R'+(Number(c||0)/100).toFixed(2);async function call(method,body){const client=window.swiftHaulSupabase;if(!client)throw Error('Secure account connection is unavailable. Reload the page.');const {data,error}=await client.functions.invoke('driver-payouts',{method,...(body?{body}:{})});if(error||data?.error)throw Error(data?.error||error.message||'Payout request failed.');return data;}function el(tag,text){const n=document.createElement(tag);n.textContent=text;return n;}function button(label,fn){const b=el('button',label);b.type='button';b.addEventListener('click',fn);return b;}async function load(){if(!active||busy||document.body.dataset.guestPreview==='true')return;status.textContent='Loading secure payout details…';refresh.disabled=true;try{const data=await call('GET');list.replaceChildren();if(app==='driver'){const bal=$('payout-balance');bal.querySelector('strong').textContent=money(data.available_cents);form.hidden=Number(data.available_cents||0)<1000; if(!data.ledger?.length)list.append(el('p','No verified earnings have been credited to your account yet. Your available balance is R0.00.'));for(const item of data.ledger||[]){const row=el('article',money(item.amount_cents)+' · '+String(item.event_type).replaceAll('_',' ')+' · '+(item.description||'Ledger entry'));row.className='order';list.append(row);}for(const p of data.requests||[]){const row=el('article',money(p.amount_cents)+' · '+p.status+' · '+p.bank_name+' · '+p.account_type);row.className='order';list.append(row);}}else{if(!data.requests?.length)list.append(el('p','There are no driver payout requests yet.'));for(const p of data.requests||[]){const card=el('article','');card.className='order';card.append(el('h3',money(p.amount_cents)+' · '+p.status));card.append(el('p','Driver: '+p.driver_user_id));card.append(el('p',p.bank_name+' · '+p.account_holder+' · '+p.account_type));card.append(el('p','Account: '+(p.account_number_masked||'••••')+(p.branch_code?' · Branch '+p.branch_code:'')));card.append(el('p','Requested '+new Date(p.created_at).toLocaleString('en-ZA',{timeZone:'Africa/Johannesburg'})));if(p.status==='pending'){card.append(button('Approve request',()=>review(p.id,'approve')));card.append(button('Reject and release funds',()=>review(p.id,'reject')));}if(p.status==='approved'){
- const transfer=p.paystack_transfer;
- if(transfer&&['initiating','pending'].includes(transfer.status)){card.append(el('p','Paystack transfer '+transfer.status+' · '+transfer.reference));}
- else{
-  card.append(button(transfer?'Retry Paystack test transfer':'Pay via Paystack (test)',async()=>{status.textContent='Submitting test-mode Paystack transfer…';try{const client=window.swiftHaulSupabase;const {data,error}=await client.functions.invoke('paystack-driver-payout',{method:'POST',body:{request_id:p.id}});if(error||data?.error)throw Error(data?.detail||data?.error||error.message||'Paystack transfer failed.');status.textContent='Paystack transfer '+data.status+' · '+data.reference;await load();}catch(e){status.textContent=e.message||'Paystack transfer could not be submitted.';}}));
-  const ref=document.createElement('input');ref.placeholder='Actual manual EFT reference';ref.maxLength=120;ref.setAttribute('aria-label','Actual manual EFT reference');card.append(ref,button('Mark paid manually',()=>{if(!ref.value.trim()){status.textContent='Enter the actual bank reference after the EFT clears.';return;}review(p.id,'paid',ref.value.trim());}));
- }
-}list.append(card);}}status.textContent='';}catch(e){status.textContent=e.message||'Unable to load payouts.';}finally{refresh.disabled=false;}}async function review(id,action,reference){if(busy)return;busy=true;status.textContent='Saving payout review…';try{await call('POST',{request_id:id,action,reference});busy=false;await load();status.textContent='Payout request updated.';}catch(e){status.textContent=e.message||'Unable to update payout.';}finally{busy=false;}}if(form){form.addEventListener('submit',async e=>{e.preventDefault();if(busy)return;const f=new FormData(form);const amount=Math.round(Number(f.get('amount'))*100);if(!Number.isSafeInteger(amount)||amount<1000){status.textContent='The minimum payout request is R10.00.';return;}busy=true;status.textContent='Submitting payout request…';try{await call('POST',{action:'request',amount_cents:amount,bank_name:f.get('bank_name').trim(),account_holder:f.get('account_holder').trim(),account_number:f.get('account_number').trim(),account_type:f.get('account_type'),branch_code:f.get('branch_code').trim()});form.reset();busy=false;await load();status.textContent='Payout request submitted. It is awaiting administrator review.';}catch(e){status.textContent=e.message||'Unable to submit payout request.';}finally{busy=false;}});}refresh?.addEventListener('click',load);document.addEventListener('account-ready',()=>{active=true;load();});document.addEventListener('account-cleared',()=>{active=false;list?.replaceChildren();if(status)status.textContent='';});document.addEventListener('guest-preview',()=>{active=false;list?.replaceChildren();if(status)status.textContent='Sign in to view payout information.';});})();
+(()=> {
+  const app = document.body.dataset.app;
+  if (!["driver", "company"].includes(app)) return;
+  const $ = id => document.getElementById(id);
+  const status = $("payout-status"), list = $("payout-history"), refresh = $("payout-refresh"), form = $("payout-request-form");
+  let active = false, busy = false;
+  const money = cents => "R" + (Number(cents || 0) / 100).toFixed(2);
+  const el = (tag, text) => { const node = document.createElement(tag); node.textContent = text; return node; };
+  const button = (label, fn) => { const node = el("button", label); node.type = "button"; node.addEventListener("click", fn); return node; };
+  async function call(method, body) {
+    const client = window.swiftHaulSupabase;
+    if (!client) throw new Error("Secure account connection is unavailable. Reload the page.");
+    const { data, error } = await client.functions.invoke("driver-payouts", { method, ...(body ? { body } : {}) });
+    if (error || data?.error) throw new Error(data?.detail || data?.error || error?.message || "Payout request failed.");
+    return data;
+  }
+  async function paystackTransfer(request, actionButton) {
+    if (busy) return;
+    busy = true;
+    if (actionButton) actionButton.disabled = true;
+    status.textContent = "Submitting a Paystack test-mode transfer request…";
+    try {
+      const client = window.swiftHaulSupabase;
+      const { data, error } = await client.functions.invoke("paystack-driver-payout", { method: "POST", body: { request_id: request.id } });
+      if (error || data?.error) throw new Error(data?.detail || data?.error || error?.message || "Paystack transfer could not be submitted.");
+      status.textContent = "Paystack test transfer " + String(data.status || "submitted") + " · " + String(data.reference || "reference pending") + ". Refresh for the verified result.";
+    } catch (error) {
+      status.textContent = error.message || "Paystack test transfer could not be submitted.";
+    } finally {
+      busy = false;
+      await load();
+    }
+  }
+  function renderDriver(data) {
+    const balance = $("payout-balance");
+    if (balance?.querySelector("strong")) balance.querySelector("strong").textContent = money(data.available_cents);
+    if (form) form.hidden = Number(data.available_cents || 0) < 1000;
+    if (!data.ledger?.length) list.append(el("p", "No verified earnings have been credited to your account yet. Your available balance is R0.00."));
+    for (const item of data.ledger || []) {
+      const row = el("article", money(item.amount_cents) + " · " + String(item.event_type).replaceAll("_", " ") + " · " + (item.description || "Ledger entry"));
+      row.className = "order";
+      list.append(row);
+    }
+    for (const payout of data.requests || []) {
+      const row = el("article", money(payout.amount_cents) + " · " + payout.status + " · " + payout.bank_name + " · " + payout.account_type);
+      row.className = "order";
+      if (payout.paystack_transfer) {
+        const transfer = payout.paystack_transfer;
+        row.append(el("p", "Paystack transfer: " + transfer.status + (transfer.reference ? " · " + transfer.reference : "")));
+        if (transfer.failure_message) row.append(el("p", "Transfer note: " + transfer.failure_message));
+      }
+      list.append(row);
+    }
+  }
+  function renderCompany(data) {
+    if (!data.requests?.length) {
+      list.append(el("p", "There are no driver payout requests yet."));
+      return;
+    }
+    for (const payout of data.requests) {
+      const card = el("article", "");
+      card.className = "order";
+      card.append(el("h3", money(payout.amount_cents) + " · " + payout.status));
+      card.append(el("p", "Driver: " + payout.driver_user_id));
+      card.append(el("p", payout.bank_name + " · " + payout.account_holder + " · " + payout.account_type));
+      card.append(el("p", "Account: " + (payout.account_number_masked || "••••") + (payout.branch_code ? " · Branch " + payout.branch_code : "")));
+      card.append(el("p", "Requested " + new Date(payout.created_at).toLocaleString("en-ZA", { timeZone: "Africa/Johannesburg" })));
+      const transfer = payout.paystack_transfer;
+      if (transfer) {
+        card.append(el("p", "Paystack transfer: " + transfer.status + (transfer.reference ? " · " + transfer.reference : "")));
+        if (transfer.failure_message) card.append(el("p", "Paystack response: " + transfer.failure_message));
+      }
+      if (payout.status === "pending") {
+        card.append(button("Approve request", () => review(payout.id, "approve")));
+        card.append(button("Reject and release funds", () => review(payout.id, "reject")));
+      } else if (payout.status === "approved") {
+        if (transfer && ["initiating", "pending"].includes(transfer.status)) {
+          card.append(el("p", "Transfer is processing. Do not start a second payment. The request changes to Paid after Paystack confirms the transfer."));
+        } else if (transfer?.status === "success") {
+          card.append(el("p", "Paystack reports success. Waiting for the signed webhook to confirm and close this payout request."));
+        } else {
+          const retry = transfer && ["failed", "reversed"].includes(transfer.status);
+          card.append(button(retry ? "Retry Paystack test transfer" : "Initiate Paystack test transfer", actionButton => paystackTransfer(payout, actionButton)));
+          const reference = document.createElement("input");
+          reference.placeholder = "Actual manual EFT reference";
+          reference.maxLength = 120;
+          reference.setAttribute("aria-label", "Actual manual EFT reference");
+          card.append(reference, button("Mark paid manually", () => {
+            if (!reference.value.trim()) {
+              status.textContent = "Enter the actual bank reference only after the EFT has cleared.";
+              reference.focus();
+              return;
+            }
+            review(payout.id, "paid", reference.value.trim());
+          }));
+        }
+      } else if (payout.status === "paid") {
+        card.append(el("p", "Payment completed" + (payout.admin_reference ? " · Reference " + payout.admin_reference : "") + (payout.paid_at ? " · " + new Date(payout.paid_at).toLocaleString("en-ZA", { timeZone: "Africa/Johannesburg" }) : "")));
+      } else if (payout.status === "rejected") {
+        card.append(el("p", "Request rejected. The reserved earnings have been returned to the driver's available balance."));
+      }
+      list.append(card);
+    }
+  }
+  async function load() {
+    if (!active || busy || document.body.dataset.guestPreview === "true") return;
+    status.textContent = "Loading secure payout details…";
+    if (refresh) refresh.disabled = true;
+    try {
+      const data = await call("GET");
+      list.replaceChildren();
+      if (app === "driver") renderDriver(data);
+      else renderCompany(data);
+      status.textContent = "";
+    } catch (error) {
+      status.textContent = error.message || "Unable to load payouts.";
+    } finally {
+      if (refresh) refresh.disabled = false;
+    }
+  }
+  async function review(id, action, reference) {
+    if (busy) return;
+    busy = true;
+    status.textContent = "Saving payout review…";
+    try {
+      await call("POST", { request_id: id, action, reference });
+      status.textContent = "Payout request updated.";
+    } catch (error) {
+      status.textContent = error.message || "Unable to update payout.";
+    } finally {
+      busy = false;
+      await load();
+    }
+  }
+  if (form) {
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      if (busy) return;
+      const fields = new FormData(form);
+      const amount = Math.round(Number(fields.get("amount")) * 100);
+      if (!Number.isSafeInteger(amount) || amount < 1000) {
+        status.textContent = "The minimum payout request is R10.00.";
+        return;
+      }
+      busy = true;
+      status.textContent = "Submitting payout request…";
+      try {
+        await call("POST", {
+          action: "request",
+          amount_cents: amount,
+          bank_name: String(fields.get("bank_name") || "").trim(),
+          account_holder: String(fields.get("account_holder") || "").trim(),
+          account_number: String(fields.get("account_number") || "").trim(),
+          account_type: fields.get("account_type"),
+          branch_code: String(fields.get("branch_code") || "").trim()
+        });
+        form.reset();
+        status.textContent = "Payout request submitted. It is awaiting Company Admin review.";
+      } catch (error) {
+        status.textContent = error.message || "Unable to submit payout request.";
+      } finally {
+        busy = false;
+        await load();
+      }
+    });
+  }
+  refresh?.addEventListener("click", load);
+  document.addEventListener("account-ready", () => { active = true; load(); });
+  const clear = () => { active = false; list?.replaceChildren(); if (status) status.textContent = ""; };
+  document.addEventListener("account-cleared", clear);
+  document.addEventListener("guest-preview", () => { clear(); if (status) status.textContent = "Sign in to view payout information."; });
+})();
