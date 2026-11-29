@@ -41,6 +41,10 @@
         const p = result.location;
         const point = [Number(p.longitude), Number(p.latitude)];
         if (!point.every(Number.isFinite)) throw new Error("Invalid location update.");
+        const pickup = [Number(card.dataset.pickupLng), Number(card.dataset.pickupLat)];
+        const dropoff = [Number(card.dataset.dropoffLng), Number(card.dataset.dropoffLat)];
+        const hasPickup = pickup.every(Number.isFinite) && pickup[0] !== 0 && pickup[1] !== 0;
+        const hasDropoff = dropoff.every(Number.isFinite) && dropoff[0] !== 0 && dropoff[1] !== 0;
         if (window.maplibregl) {
           if (!map) {
             map = new maplibregl.Map({ container: mapNode, center: point, zoom: 15, style: {
@@ -51,14 +55,30 @@
               layers: [{ id: "carto-voyager", type: "raster", source: "carto" }]
             }});
             map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
-            map.on("load", () => { if (marker) marker.setLngLat(point); });
+            map.on("load", () => {
+              if (marker) marker.setLngLat(point);
+              const routePoints = [];
+              if (hasPickup) routePoints.push(pickup);
+              if (hasDropoff) routePoints.push(dropoff);
+              if (routePoints.length === 2) {
+                map.addSource("booking-route-overview", { type: "geojson", data: { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: routePoints } } });
+                map.addLayer({ id: "booking-route-overview-line", type: "line", source: "booking-route-overview", paint: { "line-color": "#aeb8c3", "line-width": 4, "line-dasharray": [2, 2], "line-opacity": 0.9 } });
+              }
+              if (hasPickup) new maplibregl.Marker({ color: "#176b52" }).setLngLat(pickup).setPopup(new maplibregl.Popup().setText("Pickup")).addTo(map);
+              if (hasDropoff) new maplibregl.Marker({ color: "#9eb6d4" }).setLngLat(dropoff).setPopup(new maplibregl.Popup().setText("Drop-off")).addTo(map);
+              const bounds = new maplibregl.LngLatBounds();
+              if (hasPickup) bounds.extend(pickup);
+              if (hasDropoff) bounds.extend(dropoff);
+              bounds.extend(point);
+              if (!bounds.isEmpty()) map.fitBounds(bounds, { padding: 48, maxZoom: 14, duration: 0 });
+            });
           }
           if (!marker) {
             const el = document.createElement("div");
             el.style.cssText = "width:20px;height:20px;border:4px solid #fff;border-radius:50%;background:#16845b;box-shadow:0 2px 12px #0006";
             marker = new maplibregl.Marker({ element: el }).setLngLat(point).addTo(map);
           } else marker.setLngLat(point);
-          if (map.loaded()) map.easeTo({ center: point, duration: 500 });
+          if (map.loaded() && !hasPickup && !hasDropoff) map.easeTo({ center: point, duration: 500 });
           mapNode.hidden = false;
           requestAnimationFrame(() => map?.resize());
         }
