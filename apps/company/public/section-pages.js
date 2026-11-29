@@ -17,20 +17,72 @@
   const reports = document.createElement('section');
   reports.id = 'monthly-reports';
   reports.className = 'panel';
-  reports.innerHTML = '<h2>Monthly performance reports</h2><p class="subtle">Download a finance snapshot for your records. The current secure finance service returns cumulative totals, so exports clearly identify their reporting scope rather than presenting lifetime totals as month-only figures.</p><label for="report-month">Report month</label><input id="report-month" type="month"><button type="button" id="download-monthly-report">Download CSV snapshot</button><p id="report-status" role="status" aria-live="polite">Sign in as an administrator and refresh the Financial dashboard before exporting.</p>';
+  reports.innerHTML = '<h2>Delivery performance reports</h2><p class="subtle">Choose a South African date range (up to 366 days). Completed figures include only paid deliveries with verified recipient PIN and no recorded refund.</p><div class="report-date-range"><label for="report-from">From<input id="report-from" type="date" required></label><label for="report-to">To<input id="report-to" type="date" required></label><button type="button" id="run-delivery-report">Run report</button><button type="button" id="download-delivery-report" disabled>Download CSV</button></div><p id="report-status" role="status" aria-live="polite">Sign in as an administrator and run a date-filtered report.</p><div id="delivery-report-results" class="delivery-report-results"></div>';
   finance?.insertAdjacentElement('afterend', reports);
   const reportStatus = reports.querySelector('#report-status');
-  const reportMonth = reports.querySelector('#report-month');
-  const downloadReport = reports.querySelector('#download-monthly-report');
-  downloadReport.addEventListener('click', () => {
-    const month = reportMonth.value;
-    if (!month) { reportStatus.textContent = 'Choose a report month first.'; return; }
-    const cards = [...(finance?.querySelectorAll('#financial-content .stat') || [])];
-    if (!cards.length) { reportStatus.textContent = 'Refresh the administrator Financial dashboard first. No financial figures are available to export.'; return; }
-    const rows = [['SwiftHaul SA monthly performance report'],['Selected month',month],['Generated at',new Date().toISOString()],['Data scope','Cumulative snapshot from current admin-financials service; figures are not month-filtered.'],['Metric','Value','Scope']];
-    cards.forEach(card => { const label=card.querySelector('span')?.textContent || 'Metric'; const value=card.querySelector('strong')?.textContent || ''; const note=card.querySelector('p')?.textContent || ''; rows.push([label,value,note]); });
-    const csv=rows.map(row=>row.map(value=>'"'+String(value).replaceAll('"','""')+'"').join(',')).join('\r\n');
-    const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='swifthaul-monthly-performance-'+month+'-snapshot.csv';a.click();URL.revokeObjectURL(url);reportStatus.textContent='CSV snapshot downloaded. Note: figures are cumulative, not month-filtered.';
+  const reportFrom = reports.querySelector('#report-from');
+  const reportTo = reports.querySelector('#report-to');
+  const reportResults = reports.querySelector('#delivery-report-results');
+  const downloadReport = reports.querySelector('#download-delivery-report');
+  const localDate = date => [date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
+  const today = new Date();
+  reportFrom.value = localDate(new Date(today.getFullYear(), today.getMonth(), 1));
+  reportTo.value = localDate(today);
+  let latestReport = null;
+  const zar = cents => 'R' + (Number(cents || 0) / 100).toLocaleString('en-ZA',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const renderReportMetric = (label,value) => {
+    const card=document.createElement('article');card.className='stat';
+    const name=document.createElement('span');name.textContent=label;
+    const number=document.createElement('strong');number.textContent=value;
+    card.append(name,number);reportResults.append(card);
+  };
+  reports.querySelector('#run-delivery-report').addEventListener('click', async event => {
+    const button=event.currentTarget;
+    const from=reportFrom.value,to=reportTo.value;
+    if(!from||!to||from>to){reportStatus.textContent='Choose a valid start and end date.';return;}
+    button.disabled=true;downloadReport.disabled=true;latestReport=null;reportResults.replaceChildren();
+    reportStatus.textContent='Loading date-filtered delivery report…';
+    try{
+      const client=window.swiftHaulSupabase;
+      if(!client)throw new Error('Secure administrator connection is unavailable. Sign in again.');
+      const {data,error}=await client.functions.invoke('admin-financials?from='+encodeURIComponent(from)+'&to='+encodeURIComponent(to),{method:'GET'});
+      if(error||data?.error)throw new Error(data?.error||error?.message||'Delivery report unavailable.');
+      latestReport=data;downloadReport.disabled=false;
+      renderReportMetric('Bookings created',String(data.bookings_created||0));
+      renderReportMetric('Verified completed deliveries',String(data.completed_deliveries||0));
+      renderReportMetric('Failed deliveries',String(data.failed_deliveries||0));
+      renderReportMetric('Delivered but not yet eligible',String(data.completed_without_verified_paid_settlement||0));
+      renderReportMetric('Eligible delivery gross',zar(data.delivery_gross_cents));
+      renderReportMetric('Driver share target · 75%',zar(data.driver_share_target_75_cents));
+      renderReportMetric('Actual driver earnings ledger',zar(data.driver_earnings_ledger_cents));
+      renderReportMetric('Platform share target · 25%',zar(data.platform_share_target_25_cents));
+      renderReportMetric('Voucher discounts',zar(data.voucher_discounts_cents));
+      const statusCounts=document.createElement('p');statusCounts.className='subtle';
+      statusCounts.textContent='Current booking statuses for bookings created in this period: '+Object.entries(data.bookings_by_current_status||{}).map(([k,v])=>k+': '+v).join(' · ');
+      reportResults.append(statusCounts);
+      const failures=document.createElement('p');failures.className='subtle';
+      failures.textContent='Failed delivery reasons: '+(Object.entries(data.failure_reasons||{}).map(([k,v])=>k+': '+v).join(' · ')||'None recorded');
+      reportResults.append(failures);
+      const note=document.createElement('p');note.className='subtle';note.textContent=data.note||'';
+      reportResults.append(note);
+      reportStatus.textContent='Report ready for '+from+' to '+to+' (Africa/Johannesburg).';
+    }catch(error){reportStatus.textContent=error.message||'Unable to load delivery report.';}
+    finally{button.disabled=false;}
+  });
+  downloadReport.addEventListener('click',()=>{
+    if(!latestReport)return;
+    const data=latestReport;
+    const rows=[
+      ['SwiftHaul SA delivery performance report'],['From',data.report.from],['To',data.report.to],['Timezone',data.report.timezone],['Generated at',data.report.generated_at],
+      ['Metric','Value'],['Bookings created',data.bookings_created],['Verified completed deliveries',data.completed_deliveries],
+      ['Failed deliveries',data.failed_deliveries],['Delivered without verified paid settlement',data.completed_without_verified_paid_settlement],
+      ['Eligible delivery gross (ZAR)',Number(data.delivery_gross_cents||0)/100],['Driver share target 75% (ZAR)',Number(data.driver_share_target_75_cents||0)/100],
+      ['Actual driver earnings ledger (ZAR)',Number(data.driver_earnings_ledger_cents||0)/100],['Platform share target 25% (ZAR)',Number(data.platform_share_target_25_cents||0)/100],
+      ['Voucher discounts (ZAR)',Number(data.voucher_discounts_cents||0)/100],['Current booking statuses',JSON.stringify(data.bookings_by_current_status||{})],
+      ['Failure reasons',JSON.stringify(data.failure_reasons||{})],['Accounting note',data.note||'']
+    ];
+    const csv=rows.map(row=>row.map(value=>'"'+String(value??'').replaceAll('"','""')+'"').join(',')).join('\\r\\n');
+    const blob=new Blob(['\\ufeff'+csv],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='swifthaul-delivery-performance-'+data.report.from+'-to-'+data.report.to+'.csv';a.click();URL.revokeObjectURL(url);
   });
   const pages = {
     overview: { title:'Operations overview.', description:'A company-wide snapshot of delivery activity and fleet availability.', show:['stats'] },
@@ -43,7 +95,7 @@
     offers: { title:'Delivery offer dispatch.', description:'Manage premium-first offers for eligible unassigned deliveries.', show:['offers'] },
     finance: { title:'Financial dashboard.', description:'Review reconciled platform, driver, payment and payout figures.', show:['finance'] },
     paystack: { title:'Paystack balance & funding.', description:'Fund SwiftHaul’s Paystack balance and reconcile available funds for payouts and refunds.', show:['paystack'] },
-    reports: { title:'Monthly reports.', description:'Export a dated CSV snapshot of the current administrator financial summary.', show:['reports'] },
+    reports: { title:'Delivery performance reports.', description:'Review date-filtered completed deliveries, failed deliveries and the driver/platform split.', show:['reports'] },
     insurance: { title:'Driver insurance management.', description:'Verify Premium eligibility and manage insurer-issued driver policies.', show:['insurance'] },
     'insurance-claims': { title:'Insurance claims review.', description:'Review dispatch-bound GPS evidence, route compliance and insurer decisions.', show:['insurance-claims'] },
     deletions: { title:'Account deletion requests.', description:'Review customer and driver account closure requests while protecting active deliveries and financial records.', show:['deletions'] },
