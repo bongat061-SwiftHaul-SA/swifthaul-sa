@@ -58,8 +58,34 @@ Deno.serve(async(req:Request)=>{
  const amount=Number(request.amount_cents);if(!Number.isSafeInteger(amount)||amount<1000)return reply(400,{error:"invalid_payout_amount"});
  const {data:record,error:recordError}=await db.from("paystack_driver_payout_records").insert({payout_request_id:id,attempt_number:attempt,driver_user_id:request.driver_user_id,reference,recipient_code:recipient,amount_cents:amount,currency:"ZAR",status:"initiating",initiated_by:user.user.id}).select("*").single();
  if(recordError)return reply(409,{error:"payout_attempt_already_created"});
+ const {data:requestLedger,error:ledgerError}=await db.from("driver_earnings_ledger").select("amount_cents").eq("driver_user_id",request.driver_user_id).eq("payout_request_id",id);
+ if(ledgerError){await db.from("paystack_driver_payout_records").update({status:"failed",failure_message:"Payout reserve lookup failed",updated_at:new Date().toISOString()}).eq("id",record.id);return reply(503,{error:"payout_reserve_lookup_failed"});}
+ const requestLedgerNet=(requestLedger??[]).reduce((sum,row)=>sum+Number(row.amount_cents||0),0);
+ if(requestLedgerNet===0){
+  const {error:reserveError}=await db.from("driver_earnings_ledger").insert({driver_user_id:request.driver_user_id,event_key:"paystack-payout-reserve:"+reference,event_type:"payout_reserved",amount_cents:-amount,payout_request_id:id,description:"Reserved earnings for Paystack transfer attempt "+attempt});
+  if(reserveError){await db.from("paystack_driver_payout_records").update({status:"failed",failure_message:"Payout reserve could not be saved",updated_at:new Date().toISOString()}).eq("id",record.id);return reply(503,{error:"payout_reserve_failed"});}
+ }else if(requestLedgerNet!==-amount){
+  await db.from("paystack_driver_payout_records").update({status:"failed",failure_message:"Payout ledger balance does not match the reserved request",updated_at:new Date().toISOString()}).eq("id",record.id);
+  return reply(409,{error:"payout_ledger_state_conflict"});
+ }
+ const releaseReserve=async(reason:string)=>{
+  const {error}=await db.from("driver_earnings_ledger").insert({driver_user_id:request.driver_user_id,event_key:"paystack-payout-release:"+reference,event_type:"payout_released",amount_cents:amount,payout_request_id:id,description:"Released payout reservation after "+reason+" for Paystack transfer "+reference});
+  return !error||error.code==="23505";
+ };
  const transfer=await ps("/transfer",secret,{method:"POST",body:JSON.stringify({source:"balance",amount,recipient,reference,reason:"SwiftHaul completed delivery driver payout",currency:"ZAR"})});
- if(!transfer.ok){await db.from("paystack_driver_payout_records").update({status:"failed",failure_message:transfer.message.slice(0,500),updated_at:new Date().toISOString()}).eq("id",record.id).eq("status","initiating");return reply(502,{error:"paystack_transfer_failed",detail:transfer.message.slice(0,180)});}
- const data=transfer.data||{};const status=String(data.status||"pending").toLowerCase();await db.from("paystack_driver_payout_records").update({status:status==="success"?"success":"pending",transfer_code:data.transfer_code||null,updated_at:new Date().toISOString()}).eq("id",record.id);
- return reply(200,{status,reference,transfer_code:data.transfer_code||null,amount_cents:amount});
+ if(!transfer.ok){
+  await db.from("paystack_driver_payout_records").update({status:"failed",failure_message:transfer.message.slice(0,500),updated_at:new Date().toISOString()}).eq("id",record.id).eq("status","initiating");
+  if(!await releaseReserve("transfer initiation failure"))return reply(503,{error:"paystack_transfer_failed_reserve_release_failed",detail:"Transfer initiation failed and the payout reserve remains held. Contact Company Admin before retrying."});
+  return reply(502,{error:"paystack_transfer_failed",detail:transfer.message.slice(0,180)});
+ }
+ const data=transfer.data||{};const status=String(data.status||"pending").toLowerCase();
+ if(status==="failed"){
+  await db.from("paystack_driver_payout_records").update({status:"failed",transfer_code:data.transfer_code||null,failure_message:String(data.reason||data.message||"Paystack returned a failed transfer").slice(0,500),updated_at:new Date().toISOString()}).eq("id",record.id);
+  if(!await releaseReserve("Paystack failed transfer"))return reply(503,{error:"payout_reserve_release_failed"});
+  return reply(502,{error:"paystack_transfer_failed",detail:String(data.reason||data.message||"Paystack returned a failed transfer").slice(0,180)});
+ }
+ const savedStatus=status==="success"?"success":"pending";
+ const {error:saveTransferError}=await db.from("paystack_driver_payout_records").update({status:savedStatus,transfer_code:data.transfer_code||null,updated_at:new Date().toISOString()}).eq("id",record.id);
+ if(saveTransferError)return reply(503,{error:"paystack_transfer_started_but_status_save_failed",reference});
+ return reply(200,{status:savedStatus,reference,transfer_code:data.transfer_code||null,amount_cents:amount});
 });
