@@ -367,7 +367,7 @@ Deno.serve(async (req: Request) => {
     if(sender?.phone&&order.recipient_phone)await sendNotification({event_type:"order_dispatched",recipients:[{recipient_type:"sender",recipient_phone:sender.phone},{recipient_type:"recipient",recipient_phone:order.recipient_phone}],payload_json:payload});
     else console.error("Dispatch notification skipped: sender or recipient phone missing",order.waybill);
     await sendPush(driver.user_id,"New delivery assigned","A new delivery is waiting for your acceptance.","./index.html?page=deliveries&waybill="+encodeURIComponent(String(order.waybill)),String(order.waybill)+"-assigned");
-    await sendPush(String(order.owner_hash||""),"Delivery assigned","Your delivery has been assigned. Your driver will accept shortly.","./customer.html?page=tracking&waybill="+encodeURIComponent(String(order.waybill)),String(order.waybill)+"-assigned");
+    await sendPush(String(order.owner_hash||""),"Delivery assigned","Your delivery has been assigned. Your driver will accept shortly.","./customer.html?page=activity&waybill="+encodeURIComponent(String(order.waybill)),String(order.waybill)+"-assigned");
     return reply(200, { assigned: true });
   }
 
