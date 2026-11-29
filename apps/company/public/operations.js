@@ -84,19 +84,34 @@ if (app === 'driver' || app === 'company') {
     }
   }
 
-  async function action(body, button) {
+  async function action(body, button, feedback = null) {
     const current = requestNumber;
+    const originalLabel = button.textContent;
     button.disabled = true;
+    button.textContent = body.action === 'assign' ? 'Assigning…' : 'Saving…';
     message.textContent = body.action === 'assign' ? 'Assigning driver…' : 'Updating delivery…';
+    if (feedback) feedback.textContent = 'Sending the assignment request securely…';
     try {
-      await invoke('POST', body);
+      const result = await invoke('POST', body);
+      if (body.action === 'assign' && result?.assigned !== true) {
+        throw new Error('The server did not confirm this assignment. Refresh the dispatch list and try again.');
+      }
       if (current !== requestNumber) return;
+      if (feedback) feedback.textContent = body.action === 'assign'
+        ? 'Assignment confirmed. Refreshing the dispatch list…'
+        : 'Update saved. Refreshing the dispatch list…';
       await load();
-      message.textContent = 'Delivery updated.';
+      message.textContent = body.action === 'assign' ? 'Driver assignment confirmed.' : 'Delivery updated.';
+      if (feedback) feedback.textContent = body.action === 'assign'
+        ? 'Driver assigned successfully. The booking should now show as Assigned.'
+        : 'Update saved successfully.';
     } catch (error) {
-      if (current === requestNumber) message.textContent = error.message || 'Unable to update delivery.';
+      const detail = error.message || 'Unable to update delivery.';
+      if (current === requestNumber) message.textContent = detail;
+      if (feedback) feedback.textContent = detail;
     } finally {
       button.disabled = false;
+      button.textContent = originalLabel;
     }
   }
 
@@ -542,10 +557,21 @@ if (app === 'driver' || app === 'company') {
       submit.type = 'submit';
       submit.textContent = 'Assign selected driver';
       submit.disabled=approvedDrivers.length===0&&availableStagingDrivers.length===0;
-      form.append(label, submit);
+      const assignmentStatus = document.createElement('p');
+      assignmentStatus.className = 'dispatch-assignment-status';
+      assignmentStatus.setAttribute('role', 'status');
+      assignmentStatus.setAttribute('aria-live', 'polite');
+      form.append(label, submit, assignmentStatus);
       form.addEventListener('submit', event => {
         event.preventDefault();
-        action({ waybill: order.waybill, action: 'assign', driver_id: id.value.trim() }, submit);
+        const selectedDriverId = id.value.trim();
+        if (!selectedDriverId) {
+          assignmentStatus.textContent = 'Choose a driver before assigning this booking.';
+          id.focus();
+          return;
+        }
+        assignmentStatus.textContent = '';
+        action({ waybill: order.waybill, action: 'assign', driver_id: selectedDriverId }, submit, assignmentStatus);
       });
       card.append(form);
     }
