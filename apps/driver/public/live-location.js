@@ -84,10 +84,19 @@
       };
 
       const fail = error => {
-        status.textContent = error.code === 1
-          ? "Location permission was denied."
-          : "GPS signal unavailable. Check device location settings.";
+        const message = error.code === 1
+          ? "Location permission denied. Allow location access for this site in your browser settings."
+          : error.code === 2
+            ? "Your device could not determine a position. Turn on device location and check your GPS signal."
+            : error.code === 3
+              ? "GPS request timed out. Move to an area with a clearer sky view and try again."
+              : "GPS could not return a position. Check browser and device location settings.";
+        status.textContent = message + (error.message ? " (" + error.message + ")" : "");
         stopLocal(order.waybill, true);
+        // The first GPS request can fail before a watch entry exists. Always
+        // restore the controls so the driver can retry without reloading.
+        start.disabled = false;
+        stop.disabled = true;
       };
 
       const requestFreshFix = entry => {
