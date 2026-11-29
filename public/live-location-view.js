@@ -2,7 +2,7 @@
   const app = document.body.dataset.app;
   if (!["customer", "company"].includes(app)) return;
   const styles = document.createElement("style");
-  styles.textContent = ".live-driver-view{margin-top:12px;padding:12px;border:1px solid #dce7df;border-radius:14px;background:#f8fbf8}.live-driver-view button{border:0;border-radius:10px;padding:10px 14px;background:#173d31;color:#fff;font-weight:800}.live-driver-view .live-driver-map{height:230px;margin-top:10px;border-radius:12px;overflow:hidden;background:#e7eee8}.live-driver-view .live-driver-status{font-size:12px;color:#60746a}.live-driver-view[hidden]{display:none}";
+  styles.textContent = ".live-driver-view{margin-top:16px;padding:15px;border:1px solid #344253;border-radius:16px;background:linear-gradient(145deg,#17212d,#101720);color:#edf2f6;box-shadow:0 10px 24px #07101a18}.live-driver-view button{min-height:42px;border:1px solid #dce2e8;border-radius:11px;padding:10px 15px;background:#e7ecf1;color:#111923;font-weight:850;font-size:11px}.live-driver-view button:focus-visible{outline:3px solid #aeb9c5;outline-offset:3px}.live-driver-view .live-driver-map{height:250px;margin-top:12px;border:1px solid #344253;border-radius:13px;overflow:hidden;background:#0e151e}.live-driver-view .live-driver-status{margin:10px 0 0;font-size:11px;line-height:1.6;color:#b8c3ce}.live-driver-view .live-driver-status[data-state=live]:before{content:'LIVE · ';color:#dce4eb;font-weight:900;letter-spacing:.08em}.live-driver-view .live-driver-status[data-state=stale]{color:#e7c994}.live-driver-view .live-driver-status[data-state=error]{color:#f0aeb4}.live-driver-view[hidden]{display:none}@media(max-width:520px){.live-driver-view .live-driver-map{height:220px}.live-driver-view button{width:100%}}@media(prefers-reduced-motion:reduce){.live-driver-view *{transition:none!important}}";
   document.head.append(styles);
   let active = false;
   const viewers = new Map();
@@ -37,7 +37,7 @@
     const refresh = async () => {
       try {
         const result = await readLocation(waybill);
-        if (!result.location) { status.textContent = result.message || "Driver is not sharing a live location."; return; }
+        if (!result.location) { status.dataset.state = "stale"; status.textContent = result.message || "Waiting for your driver to share a live location."; return; }
         const p = result.location;
         const point = [Number(p.longitude), Number(p.latitude)];
         if (!point.every(Number.isFinite)) throw new Error("Invalid location update.");
@@ -62,9 +62,9 @@
           mapNode.hidden = false;
           requestAnimationFrame(() => map?.resize());
         }
-        status.textContent = "Live location updated " + new Date(p.updated_at).toLocaleTimeString("en-ZA") +
+        const ageMs = Date.now() - new Date(p.updated_at).getTime();\n        status.dataset.state = ageMs > 60000 ? "stale" : "live";\n        status.textContent = "Location updated " + new Date(p.updated_at).toLocaleTimeString("en-ZA") + (ageMs > 60000 ? " · update may be delayed" : "") +
           (p.accuracy_m == null ? "" : " · GPS accuracy ±" + Math.round(p.accuracy_m) + " m");
-      } catch (error) { status.textContent = error.message; }
+      } catch (error) { status.dataset.state = "error"; status.textContent = error.message; }
     };
     button.addEventListener("click", () => {
       if (timer) {
@@ -75,7 +75,7 @@
         status.textContent = "Live tracking paused.";
         return;
       }
-      button.textContent = "Pause live tracking";
+      button.textContent = "Pause live tracking";\n      status.dataset.state = "stale";\n      status.textContent = "Connecting to your driver’s live GPS…";
       refresh();
       timer = setInterval(refresh, 10000);
     });
