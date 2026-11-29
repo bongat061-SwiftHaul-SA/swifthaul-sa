@@ -36,10 +36,13 @@ if (app === 'driver' || app === 'company') {
   panel.replaceChildren(heading, refresh, message, offerPanel, deliveryPickerPanel, list, secondaryDetails);
   const requestedDriverWaybill = new URLSearchParams(location.search).get('waybill') || '';
   let selectedDriverWaybill = requestedDriverWaybill;
+  let pendingDriverWaybill = requestedDriverWaybill;
   function syncDriverDeliveryPicker() {
     const all = [...list.querySelectorAll(':scope > .order')];
     const activeCards = all.filter(card => ['assigned','accepted','picked_up','in_transit'].includes(card.dataset.deliveryStatus));
-    if (!activeCards.some(card => card.dataset.waybill === selectedDriverWaybill)) selectedDriverWaybill = activeCards[0]?.dataset.waybill || '';
+    const requestedCard = pendingDriverWaybill && activeCards.find(card => card.dataset.waybill === pendingDriverWaybill);
+    if (requestedCard) { selectedDriverWaybill = pendingDriverWaybill; pendingDriverWaybill = ''; }
+    else if (!pendingDriverWaybill && !activeCards.some(card => card.dataset.waybill === selectedDriverWaybill)) selectedDriverWaybill = activeCards[0]?.dataset.waybill || '';
     deliveryPicker.replaceChildren();
     activeCards.forEach((card,index) => {
       const option = document.createElement('option');
@@ -51,7 +54,7 @@ if (app === 'driver' || app === 'company') {
     deliveryPickerPanel.hidden = activeCards.length < 2;
     all.forEach(card => { card.hidden = !activeCards.includes(card) || card.dataset.waybill !== selectedDriverWaybill; });
   }
-  deliveryPicker.addEventListener('change',() => { selectedDriverWaybill=deliveryPicker.value; syncDriverDeliveryPicker(); });
+  deliveryPicker.addEventListener('change',() => { pendingDriverWaybill=''; selectedDriverWaybill=deliveryPicker.value; syncDriverDeliveryPicker(); });
 
   let active = false;
   let requestNumber = 0;
