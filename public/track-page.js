@@ -12,6 +12,30 @@ else{
   document.getElementById("track-dropoff").textContent=order.dropoff||"Drop-off location";
   document.getElementById("track-chat").addEventListener("click",()=>window.openSwiftHaulChat({orderId:order.waybill,trackingCode:code,role:"recipient"}));
   content.hidden=false;status.textContent="Your delivery details are available.";
+  const timeline=document.createElement("section");timeline.className="track-card";timeline.id="track-progress";
+  const timelineTitle=document.createElement("h2");timelineTitle.textContent="Delivery progress";
+  const timelineIntro=document.createElement("p");timelineIntro.className="track-note";timelineIntro.textContent="Updates are recorded as your parcel moves through the delivery journey.";
+  const timelineList=document.createElement("ol");timelineList.className="track-progress-list";
+  const stages=[["pending","Booking received"],["assigned","Driver assigned"],["accepted","Driver accepted"],["picked_up","Parcel picked up"],["in_transit","On the way"],["delivered","Delivered"]];
+  const terminal=["failed","cancelled"].includes(String(order.status||""));
+  const events=Array.isArray(data.events)?data.events:[];
+  const currentIndex=stages.findIndex(stage=>stage[0]===order.status);
+  for(let i=0;i<stages.length;i++){
+   const [key,label]=stages[i];const item=document.createElement("li");item.className="track-progress-step";
+   if(i<currentIndex||order.status==="delivered")item.classList.add("is-complete");
+   if(key===order.status)item.classList.add("is-current");
+   const event=events.find(e=>e.new_status===key);
+   const name=document.createElement("strong");name.textContent=label;
+   const detail=document.createElement("span");detail.textContent=event?.created_at?new Date(event.created_at).toLocaleString("en-ZA",{timeZone:"Africa/Johannesburg"}):key==="pending"?new Date().toLocaleDateString("en-ZA"):"Awaiting update";
+   item.append(name,detail);timelineList.append(item);
+  }
+  if(terminal){
+   const item=document.createElement("li");item.className="track-progress-step is-terminal";
+   const name=document.createElement("strong");name.textContent=order.status==="failed"?"Delivery issue reported":"Booking cancelled";
+   const detail=document.createElement("span");const event=[...events].reverse().find(e=>e.new_status===order.status);detail.textContent=event?.created_at?new Date(event.created_at).toLocaleString("en-ZA",{timeZone:"Africa/Johannesburg"}):"Please contact SwiftHaul support for assistance.";
+   item.append(name,detail);timelineList.append(item);
+  }
+  timeline.append(timelineTitle,timelineIntro,timelineList);content.append(timeline);
   if(order.paid_at){
    const taxCard=document.createElement("section");taxCard.className="track-card";taxCard.id="track-tax-documents";
    const taxTitle=document.createElement("h2");taxTitle.textContent="Tax invoice / payment receipt";
