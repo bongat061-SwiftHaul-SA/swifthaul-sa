@@ -69,43 +69,39 @@ function addOrder(order, prepend = false) {
   card.dataset.deliveryStatus = order.status || ''; card.dataset.waybill=order.waybill; card.dataset.trackingCode=order.tracking_code||''; card.dataset.pickupLatitude=order.pickup_latitude??''; card.dataset.pickupLongitude=order.pickup_longitude??''; card.dataset.dropoffLatitude=order.dropoff_latitude??''; card.dataset.dropoffLongitude=order.dropoff_longitude??'';
   const head = document.createElement('div'); head.className = 'order-head';
   const waybill = document.createElement('span'); waybill.className = 'waybill'; waybill.textContent = order.waybill;
-  const status = document.createElement('span'); status.className = 'status'; status.textContent = order.refunded_at?'REFUNDED':order.completed_at?'COMPLETED':order.assigned_driver?'ASSIGNED':'UNASSIGNED';
+  const rawStatus = String(order.status || '').toLowerCase();
+  const status = document.createElement('span'); status.className = 'status';
+  status.textContent = order.refunded_at ? 'REFUNDED' : order.completed_at || /completed|delivered/.test(rawStatus) ? 'COMPLETED' : /accepted|picked_up|in_transit|delivering/.test(rawStatus) ? 'DRIVER ACCEPTED' : order.assigned_driver ? 'AWAITING DRIVER' : 'PENDING ASSIGNMENT';
   head.append(waybill, status);
   const route = document.createElement('p'); route.className = 'route'; route.textContent = `${order.pickup} → ${order.dropoff}`;
-  for (const [kind,label] of [['pickup','Pickup'],['dropoff','Drop-off']]) {
-    const lat=order[kind+'_latitude'],lng=order[kind+'_longitude'];
-    if (lat==null || lng==null) continue;
-    const location=document.createElement('p');
-    location.textContent=label+' coordinates: '+Number(lat).toFixed(6)+', '+Number(lng).toFixed(6);
-    card.append(location);
-    if(lat!=null&&lng!=null){const mapLink=document.createElement('a');mapLink.href='https://www.google.com/maps?q='+encodeURIComponent(lat+','+lng);mapLink.target='_blank';mapLink.rel='noopener noreferrer';mapLink.textContent='Open '+label.toLowerCase()+' pin in Maps ↗';card.append(mapLink);}
-  }
   const meta = document.createElement('div'); meta.className = 'order-meta';
-  const pin = document.createElement('span'); pin.textContent = `Recipient PIN: ${order.pin} · Share only after delivery`;
-  const fee = document.createElement('span'); fee.textContent = `${order.load?.truckClass || order.vehicle.toUpperCase()} · ${money(order.price)}`;
-  meta.append(pin, fee);
+  const fee = document.createElement('span'); fee.className = 'order-price'; fee.textContent = `${order.load?.truckClass || order.vehicle.toUpperCase()} · ${money(order.price)}`;
+  meta.append(fee);
   if (order.distance_meters != null) {const distance=document.createElement('span');distance.textContent=`${km(order.distance_meters)} km`;meta.append(distance);}
-  if(order.assistance_requested){const handling=document.createElement('p');handling.textContent='Optional handling assistance requested · '+(Number(order.assistance_minutes)||0)+' minutes · '+money((Number(order.assistance_fee_cents)||0)/100)+' · '+String(order.assistance_status||'pending dispatch confirmation').replaceAll('_',' ');card.append(handling);}
-  const paymentInfo=document.createElement('p');paymentInfo.textContent=order.paid_at?'Payment confirmed · '+order.payment_source:order.payment_method==='cash'?'Payment: Cash selected · awaiting collection confirmation':order.payment_method==='bank'?'Payment: Bank payment selected · awaiting verification':'Payment: Paystack checkout required · unpaid';card.append(paymentInfo);
-  if(order.counter_offer){const offer=document.createElement('p');offer.textContent=`Counteroffer: ${money(order.counter_offer)} · ${order.counter_offer_status}. ${order.counter_offer_status==='pending'?'Original fare '+money(order.price)+' remains until company approval.':order.counter_offer_status==='accepted'?'Accepted fare '+money(order.price)+'. Original fare '+money(order.original_price)+'.':'Original fare '+money(order.price)+'.'}`;card.append(offer);}
-  if(order.load) {const weight=document.createElement('p');weight.textContent=order.load.freeMinutes!=null?`${order.load.truckClass || order.vehicle.toUpperCase()} · Estimated payload ${mass(order.load.chargeable)} kg · ${order.load.freeMinutes} minutes loading/offloading included`:`${order.load.truckClass || order.vehicle.toUpperCase()} · Original tariff booking · Estimated payload ${mass(order.load.chargeable)} kg`;card.append(weight);}
-  if(order.scheduled_at) {const time=document.createElement('p');time.textContent='Requested pickup: '+localTime(order.scheduled_at)+' · Awaiting dispatch confirmation';card.append(time);}
-  if(order.return_address) {const ret=document.createElement('p');ret.textContent='Return requested: '+order.return_address+(order.return_at?' · '+localTime(order.return_at):'')+' · Separate quote pending';card.append(ret);}
+  const pin = document.createElement('span'); pin.className = 'order-pin'; pin.textContent = `Recipient PIN: ${order.pin} · Share only after delivery`;meta.append(pin);
+  const extra = document.createElement('div'); extra.className = 'order-extra';
+  if(order.assistance_requested){const handling=document.createElement('p');handling.textContent='Loading assistance requested · '+(Number(order.assistance_minutes)||0)+' minutes · '+money((Number(order.assistance_fee_cents)||0)/100)+' · '+String(order.assistance_status||'pending dispatch confirmation').replaceAll('_',' ');extra.append(handling);}
+  const paymentInfo=document.createElement('p');paymentInfo.className='order-payment';paymentInfo.textContent=order.paid_at?'Payment confirmed · '+order.payment_source:order.payment_method==='cash'?'Cash selected · awaiting collection confirmation':order.payment_method==='bank'?'Bank payment selected · awaiting verification':'Paystack payment required · unpaid';extra.append(paymentInfo);
+  if(order.counter_offer){const offer=document.createElement('p');offer.textContent=`Counteroffer: ${money(order.counter_offer)} · ${order.counter_offer_status}. ${order.counter_offer_status==='pending'?'Original fare '+money(order.price)+' remains until company approval.':order.counter_offer_status==='accepted'?'Accepted fare '+money(order.price)+'. Original fare '+money(order.original_price)+'.':'Original fare '+money(order.price)+'.'}`;extra.append(offer);}
+  if(order.load) {const weight=document.createElement('p');weight.textContent=order.load.freeMinutes!=null?`${order.load.truckClass || order.vehicle.toUpperCase()} · Estimated payload ${mass(order.load.chargeable)} kg · ${order.load.freeMinutes} minutes loading/offloading included`:`${order.load.truckClass || order.vehicle.toUpperCase()} · Original tariff booking · Estimated payload ${mass(order.load.chargeable)} kg`;extra.append(weight);}
+  if(order.scheduled_at) {const time=document.createElement('p');time.textContent='Requested pickup: '+localTime(order.scheduled_at)+' · Awaiting dispatch confirmation';extra.append(time);}
+  if(order.return_address) {const ret=document.createElement('p');ret.textContent='Return requested: '+order.return_address+(order.return_at?' · '+localTime(order.return_at):'')+' · Separate quote pending';extra.append(ret);}
   const actions = document.createElement('div'); actions.className = 'order-actions';
-  const pdf = document.createElement('button'); pdf.type = 'button'; pdf.textContent = 'Download PDF Invoice'; pdf.addEventListener('click', () => downloadPDF(order));
-  const wa = document.createElement('a'); wa.href = whatsapp(order); wa.target = '_blank'; wa.rel = 'noopener noreferrer'; wa.textContent = 'Send WhatsApp';
-  const track = document.createElement('button'); track.type = 'button'; track.className = 'track-delivery'; track.textContent = 'Track Delivery'; track.addEventListener('click', () => {
+  const pdf = document.createElement('button'); pdf.type = 'button'; pdf.textContent = 'Download invoice'; pdf.addEventListener('click', () => downloadPDF(order));
+  const wa = document.createElement('a'); wa.href = whatsapp(order); wa.target = '_blank'; wa.rel = 'noopener noreferrer'; wa.textContent = 'WhatsApp support';
+  const track = document.createElement('button'); track.type = 'button'; track.className = 'track-delivery'; track.textContent = 'Track delivery'; track.addEventListener('click', () => {
     if (document.body.dataset.guestPreview !== 'true') document.dispatchEvent(new CustomEvent('delivery-route', {detail:{waybill:order.waybill,pickup:order.pickup,dropoff:order.dropoff}}));
   });
   if(order.payment_method==='card'&&!order.paid_at&&!order.refunded_at&&!['cancelled','completed'].includes(order.status)){
-    const pay=document.createElement('button');pay.type='button';pay.textContent='Pay with Paystack';pay.addEventListener('click',()=>startPaystackPageCheckout(order,pay));
+    const pay=document.createElement('button');pay.type='button';pay.className='order-pay';pay.textContent='Pay with Paystack';pay.addEventListener('click',()=>startPaystackPageCheckout(order,pay));
     actions.append(pay);
   }
   const existingRefund = refundRequestsByWaybill.get(order.waybill);
   if (existingRefund) {
     const refundStatus=document.createElement('p');
+    refundStatus.className='order-request-status';
     refundStatus.textContent='Cancellation/refund request: '+existingRefund.status.replaceAll('_',' ');
-    card.append(refundStatus);
+    extra.append(refundStatus);
   } else if (!order.refunded_at && ['pending','assigned','accepted','failed','cancelled'].includes(order.status)) {
     const requestType=['pending','assigned','accepted'].includes(order.status)?'cancellation':'refund';
     const requestButton=document.createElement('button');requestButton.type='button';
@@ -127,10 +123,10 @@ function addOrder(order, prepend = false) {
       });
     });actions.append(requestButton);
   }
-  actions.append(track, pdf, wa); card.append(head, route, meta, actions);
+  actions.append(track, pdf, wa);
+  card.append(head, route, meta, extra, actions);
   if (prepend) container.prepend(card); else container.append(card);
 }
-
 async function startPaystackPageCheckout(order, button) {
   button.disabled = true; report('Preparing your secure Paystack checkout…');
   try {
