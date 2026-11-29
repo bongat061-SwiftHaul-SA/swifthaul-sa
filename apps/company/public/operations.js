@@ -763,6 +763,9 @@ if (app === 'driver' || app === 'company') {
         id.append(option);
       }
       label.append(id);
+      const hint = document.createElement('p');
+      hint.className = 'dispatch-assignment-hint';
+      hint.textContent = 'The driver receives an acceptance request first. The customer is asked to pay only after the driver accepts.';
       const submit = document.createElement('button');
       submit.type = 'submit';
       submit.textContent = 'Assign selected driver';
@@ -771,7 +774,7 @@ if (app === 'driver' || app === 'company') {
       assignmentStatus.className = 'dispatch-assignment-status';
       assignmentStatus.setAttribute('role', 'status');
       assignmentStatus.setAttribute('aria-live', 'polite');
-      form.append(label, submit, assignmentStatus);
+      form.append(label, hint, submit, assignmentStatus);
       form.addEventListener('submit', event => {
         event.preventDefault();
         const selectedDriverId = id.value.trim();
