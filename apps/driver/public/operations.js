@@ -268,6 +268,7 @@ if (app === 'driver' || app === 'company') {
         const empty = document.createElement('p');
         empty.textContent = 'No deliveries are currently assigned to this account.';
         list.append(empty);
+      }
 
       for (const order of data.orders || []) render(order);
       syncDriverDeliveryPicker();
