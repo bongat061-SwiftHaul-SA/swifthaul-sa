@@ -213,6 +213,7 @@ function addOrder(order, prepend = false) {
   for (const existing of container.querySelectorAll('.order')) {if (existing.dataset.waybill===order.waybill) existing.remove();}
   const card = document.createElement('article'); card.className = 'order';
   card.dataset.deliveryStatus = order.status || ''; card.dataset.waybill=order.waybill; card.dataset.trackingCode=order.tracking_code||'';
+  card.dataset.pickupLat=order.pickup_latitude ?? ''; card.dataset.pickupLng=order.pickup_longitude ?? ''; card.dataset.dropoffLat=order.dropoff_latitude ?? ''; card.dataset.dropoffLng=order.dropoff_longitude ?? '';
   const head = document.createElement('div'); head.className = 'order-head';
   const waybill = document.createElement('span'); waybill.className = 'waybill'; waybill.textContent = order.waybill;
   const status = document.createElement('span'); status.className = 'status';
