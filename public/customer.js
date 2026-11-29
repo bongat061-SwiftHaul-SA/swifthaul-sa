@@ -223,6 +223,31 @@ function addOrder(order, prepend = false) {
     : order.status === 'delivered' ? 'DELIVERED' : order.status === 'cancelled' ? 'CANCELLED'
     : order.status === 'failed' ? 'DELIVERY FAILED' : 'AWAITING DRIVER ASSIGNMENT';
   head.append(waybill, status);
+  if(order.driver_details&&["accepted","picked_up","in_transit","delivered"].includes(String(order.status))){
+    const driver=order.driver_details,driverCard=document.createElement("section");
+    driverCard.className="customer-assigned-driver";
+    const avatar=document.createElement("div");avatar.className="customer-assigned-driver-avatar";
+    const initials=String(driver.name||"Driver").trim().split(/\\s+/).slice(0,2).map(part=>part[0]||"").join("").toUpperCase()||"D";
+    if(driver.photo_url){
+      const photo=document.createElement("img");photo.src=driver.photo_url;photo.alt=String(driver.name||"Driver")+" profile photo";
+      photo.loading="lazy";photo.referrerPolicy="no-referrer";
+      photo.addEventListener("error",()=>{photo.remove();avatar.textContent=initials;},{once:true});
+      avatar.append(photo);
+    }else avatar.textContent=initials;
+    const info=document.createElement("div");info.className="customer-assigned-driver-info";
+    const caption=document.createElement("span");caption.textContent="Your driver";
+    const name=document.createElement("strong");name.textContent=String(driver.name||"Your SwiftHaul driver");
+    const vehicle=document.createElement("span");vehicle.className="customer-assigned-driver-vehicle";
+    const vehicleName=[driver.vehicle_make,driver.vehicle_model].filter(Boolean).join(" ");
+    vehicle.textContent=[vehicleName,driver.vehicle_type].filter(Boolean).join(" · ")||"Vehicle details pending";
+    info.append(caption,name,vehicle);driverCard.append(avatar,info);
+    if(driver.vehicle_registration){
+      const plate=document.createElement("span");plate.className="customer-driver-plate";
+      plate.textContent=String(driver.vehicle_registration).toUpperCase();
+      plate.setAttribute("aria-label","Vehicle registration");driverCard.append(plate);
+    }
+    card.append(driverCard);
+  }
   const route = document.createElement('p'); route.className = 'route'; route.textContent = `${order.pickup} → ${order.dropoff}`;
   for (const [kind,label] of [['pickup','Pickup'],['dropoff','Drop-off']]) {
     const lat=order[kind+'_latitude'],lng=order[kind+'_longitude'];
