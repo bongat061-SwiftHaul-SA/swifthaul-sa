@@ -26,7 +26,7 @@ Deno.serve(async(req:Request)=>{
  };
  if(req.method==="GET"){
   const {data:drivers,error}=await admin.from("driver_profiles")
-   .select("user_id,phone,license_number,license_expiry,vehicle_type,vehicle_registration,verification_status,availability_status,created_at,onboarding_status,can_go_online,identity_type,licence_code,prdp_holder,prdp_category,prdp_expiry,vehicle_make,vehicle_model,vehicle_year,vehicle_gvm_kg,bank_name,bank_account_holder,universal_branch_code,sa_id_number_aesgcm,passport_number_aesgcm,account_number_aesgcm,criminal_background_clearance,criminal_background_reviewed_at,user_profiles!inner(full_name)")
+   .select("user_id,phone,license_number,license_expiry,vehicle_type,vehicle_registration,verification_status,availability_status,created_at,onboarding_status,can_go_online,identity_type,licence_code,prdp_holder,prdp_category,prdp_expiry,vehicle_make,vehicle_model,vehicle_year,vehicle_gvm_kg,bank_name,bank_account_holder,universal_branch_code,sa_id_number_aesgcm,passport_number_aesgcm,account_number_aesgcm,criminal_background_clearance,criminal_background_reviewed_at,staging_test_access,staging_test_access_started_at,staging_test_documents_due_at,staging_test_access_expires_at,user_profiles!inner(full_name)")
    .order("created_at",{ascending:false}).limit(200);
   if(error)return reply(500,{error:"driver_list_failed"});
   const ids=(drivers??[]).map((d:any)=>d.user_id);
@@ -69,7 +69,7 @@ Deno.serve(async(req:Request)=>{
    if(logError)return reply(500,{error:"document_access_audit_failed"});
    pendingWithLinks.push({...upload,signed_url:signed.signedUrl});
   }
-  return reply(200,{drivers:(drivers??[]).map((d:any)=>{const {sa_id_number_aesgcm,passport_number_aesgcm,account_number_aesgcm,...safe}=d;return {...safe,documents:grouped[d.user_id]??[],application:appMap.get(d.user_id)??null};}),pending_uploads:pendingWithLinks});
+  return reply(200,{drivers:await Promise.all((drivers??[]).map(async(d:any)=>{const {sa_id_number_aesgcm,passport_number_aesgcm,account_number_aesgcm,...safe}=d;const {data:isTestDriver}=await admin.rpc("is_swifthaul_staging_test_driver",{p_driver_user_id:d.user_id});return {...safe,staging_test_driver:isTestDriver===true,documents:grouped[d.user_id]??[],application:appMap.get(d.user_id)??null};})),pending_uploads:pendingWithLinks});
  }
  const raw=await req.text();if(raw.length>8192)return reply(413,{error:"request_too_large"});
  let body:Record<string,unknown>;try{body=JSON.parse(raw);}catch{return reply(400,{error:"invalid_json"});}
@@ -136,6 +136,27 @@ Deno.serve(async(req:Request)=>{
   await admin.from("driver_verification_audit").insert({driver_user_id:driverId,actor_user_id:actorId,event_type:body.cleared?"background_clearance_confirmed":"background_clearance_revoked",details:{}});
   const {data:eligible}=await admin.rpc("driver_can_accept_work",{p_driver_user_id:driverId});
   return reply(200,{criminal_background_clearance:data.criminal_background_clearance,can_go_online:eligible===true});
+ }
+ if(body.action==="enable_staging_test_dispatch"){
+  const {data:isTestDriver,error:testDriverError}=await admin.rpc("is_swifthaul_staging_test_driver",{p_driver_user_id:driverId});
+  if(testDriverError)return reply(500,{error:"staging_test_driver_guard_failed"});
+  if(isTestDriver!==true)return reply(403,{error:"staging_test_driver_only"});
+  const started=new Date();
+  const due=new Date(started.getTime()+48*60*60*1000);
+  const expires=new Date(started.getTime()+60*60*60*1000);
+  const {data:updated,error:updateError}=await admin.from("driver_profiles").update({
+   staging_test_access:true,staging_test_access_started_at:started.toISOString(),
+   staging_test_documents_due_at:due.toISOString(),staging_test_access_expires_at:expires.toISOString(),
+   onboarding_status:"pending_review",verification_status:"pending",is_online:false,
+   availability_status:"offline",can_go_online:false,online_updated_at:started.toISOString()
+  }).eq("user_id",driverId).select("user_id,staging_test_access,staging_test_access_started_at,staging_test_documents_due_at,staging_test_access_expires_at,verification_status,onboarding_status,can_go_online").maybeSingle();
+  if(updateError||!updated)return reply(500,{error:"staging_test_access_enable_failed"});
+  const {error:auditError}=await admin.from("driver_verification_audit").insert({
+   driver_user_id:driverId,actor_user_id:actorId,event_type:"staging_test_dispatch_enabled",
+   details:{test_only:true,documents_due_at:due.toISOString(),access_expires_at:expires.toISOString(),verification_status_remains:"pending"}
+  });
+  if(auditError)return reply(500,{error:"staging_test_access_audit_failed"});
+  return reply(200,{staging_test_dispatch_enabled:true,test_only:true,driver_remains_pending:true,can_go_online:false,...updated});
  }
  if(body.action==="activate"){
   const {data:isTestDriver,error:testDriverError}=await admin.rpc("is_swifthaul_staging_test_driver",{p_driver_user_id:driverId});
