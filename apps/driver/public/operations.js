@@ -674,9 +674,23 @@ if (app === 'driver' || app === 'company') {
       }
       if (order.status === 'assigned') makeButton(card, 'Accept delivery', { waybill: order.waybill, action: 'accept' });
       if (order.status === 'accepted') {
-        if (order.paid_at || order.payment_method === 'cash') {
+        if (!order.arrived_pickup_at) {
+          makeButton(card, "I've arrived at pickup", { waybill: order.waybill, action: 'arrive_pickup' });
+          const arrivalHint = document.createElement('p');
+          arrivalHint.className = 'delivery-payment-wait';
+          arrivalHint.textContent = 'Save your arrival at the pickup address first. Pickup confirmation becomes available after that is recorded.';
+          card.append(arrivalHint);
+        } else if (order.paid_at || order.payment_method === 'cash') {
+          const arrived = document.createElement('p');
+          arrived.className = 'delivery-checkpoint-saved';
+          arrived.textContent = 'Pickup arrival recorded · ' + new Date(order.arrived_pickup_at).toLocaleString('en-ZA', { timeZone: 'Africa/Johannesburg' });
+          card.append(arrived);
           makeButton(card, 'Confirm pickup', { waybill: order.waybill, action: 'pickup' });
         } else {
+          const arrived = document.createElement('p');
+          arrived.className = 'delivery-checkpoint-saved';
+          arrived.textContent = 'Pickup arrival recorded. Waiting for customer payment before pickup confirmation.';
+          card.append(arrived);
           const waiting = document.createElement('p');
           waiting.className = 'delivery-payment-wait';
           waiting.textContent = order.payment_method === 'card'
@@ -687,6 +701,18 @@ if (app === 'driver' || app === 'company') {
       }
       if (order.status === 'picked_up') makeButton(card, 'Start delivery', { waybill: order.waybill, action: 'in_transit' });
       if (order.status === 'in_transit') {
+        if (!order.arrived_dropoff_at) {
+          makeButton(card, "I've arrived at drop-off", { waybill: order.waybill, action: 'arrive_dropoff' });
+          const arrivalHint = document.createElement('p');
+          arrivalHint.className = 'delivery-payment-wait';
+          arrivalHint.textContent = 'Record your arrival at the delivery address. You can then confirm delivery with the recipient PIN.';
+          card.append(arrivalHint);
+        } else {
+          const arrived = document.createElement('p');
+          arrived.className = 'delivery-checkpoint-saved';
+          arrived.textContent = 'Drop-off arrival recorded · ' + new Date(order.arrived_dropoff_at).toLocaleString('en-ZA', { timeZone: 'Africa/Johannesburg' });
+          card.append(arrived);
+        }
         if (order.proof) {
           const proofNote = document.createElement('p');
           proofNote.textContent = 'Proof photo uploaded' + (order.proof.recipient_name ? ' · Recipient: ' + order.proof.recipient_name : '') + '.';
