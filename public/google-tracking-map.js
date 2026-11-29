@@ -31,6 +31,18 @@
       else onError(new Error('Google road routing is temporarily unavailable; showing the direct pickup-to-drop-off connection.'));
     });
     maps.event.addListener(map,'tilesloaded',()=>{element.dataset.googleMapReady='true';});
-    return {map,fitRoute:()=>map.fitBounds(bounds,52),destroy:()=>{maps.event.clearInstanceListeners(map);map.unbindAll();}};
+    let driverMarker=null,driverPoint=null;
+    return {
+      map,
+      fitRoute:()=>{const fitBounds=new maps.LatLngBounds();fitBounds.extend(a);fitBounds.extend(b);if(driverPoint)fitBounds.extend(driverPoint);map.fitBounds(fitBounds,52);},
+      setDriverPosition:position=>{
+        const next=point(position);
+        if(!Number.isFinite(next.lat)||!Number.isFinite(next.lng))return;
+        driverPoint=next;
+        if(!driverMarker)driverMarker=new maps.Marker({map,position:next,title:'Driver live location',zIndex:1000,icon:{path:maps.SymbolPath.CIRCLE,scale:9,fillColor:'#176b52',fillOpacity:1,strokeColor:'#fff',strokeWeight:3}});
+        else driverMarker.setPosition(next);
+      },
+      destroy:()=>{maps.event.clearInstanceListeners(map);if(driverMarker)driverMarker.setMap(null);map.unbindAll();}
+    };
   }};
 })();
