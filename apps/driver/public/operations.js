@@ -667,13 +667,13 @@ if (app === 'driver' || app === 'company') {
       };
       activeTrackingCleanups.add(cleanupTracking);
     }
-    for (const [kind,label] of [['pickup','Pickup'],['dropoff','Drop-off']]) {
-      const lat = order[kind + '_latitude'], lng = order[kind + '_longitude'];
-      if (!Number.isFinite(Number(lat)) || !Number.isFinite(Number(lng))) continue;
-      const location = document.createElement('p');
-      location.textContent = label + ' coordinates: ' + Number(lat).toFixed(6) + ', ' + Number(lng).toFixed(6);
-      card.append(location);
-      if (lat != null && lng != null && Number.isFinite(Number(lat)) && Number.isFinite(Number(lng))) {
+    if (app !== 'driver') {
+      for (const [kind,label] of [['pickup','Pickup'],['dropoff','Drop-off']]) {
+        const lat = order[kind + '_latitude'], lng = order[kind + '_longitude'];
+        if (lat == null || lng == null || !Number.isFinite(Number(lat)) || !Number.isFinite(Number(lng))) continue;
+        const location = document.createElement('p');
+        location.textContent = label + ' coordinates: ' + Number(lat).toFixed(6) + ', ' + Number(lng).toFixed(6);
+        card.append(location);
         const mapLink = document.createElement('a');
         mapLink.href = 'https://www.google.com/maps?q=' + encodeURIComponent(lat + ',' + lng);
         mapLink.target = '_blank'; mapLink.rel = 'noopener noreferrer'; mapLink.textContent = 'Open ' + label.toLowerCase() + ' pin in Maps';
@@ -744,7 +744,7 @@ if (app === 'driver' || app === 'company') {
           const arrivalHint = document.createElement('p');
           arrivalHint.className = 'delivery-payment-wait';
           arrivalHint.textContent = 'Record your arrival at the delivery address. You can then confirm delivery with the recipient PIN.';
-          card.append(arrivalHint);
+          nextStep.append(arrivalHint);
         } else {
           const arrived = document.createElement('p');
           arrived.className = 'delivery-checkpoint-saved';
