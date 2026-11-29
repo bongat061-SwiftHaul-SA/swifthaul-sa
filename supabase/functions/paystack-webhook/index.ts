@@ -121,6 +121,7 @@ Deno.serve(async(req:Request)=>{
    const now=new Date().toISOString();
    const {data:request,error:requestError}=await db.from("driver_payout_requests").select("id,driver_user_id,status,admin_reference").eq("id",driverTransfer.payout_request_id).maybeSingle();
    if(requestError||!request)return response(503,"Driver payout request lookup failed");
+   if(driverTransfer.status==="reversed"&&transferStatus!=="reversed")return response(200,"Driver payout reversal already finalized");
    if(transferStatus==="success"){
     if(driverTransfer.status==="reversed")return response(200,"Driver payout reversal already finalized");
     const {error:transferUpdateError}=await db.from("paystack_driver_payout_records").update({status:"success",transfer_code:code||null,failure_message:null,updated_at:now}).eq("id",driverTransfer.id);
