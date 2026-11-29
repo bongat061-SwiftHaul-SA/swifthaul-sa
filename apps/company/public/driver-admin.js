@@ -92,10 +92,10 @@ if(panel){
     try{
       // The server-side activation action owns the full compliance checklist.
       // "approve" is a UI label; the API contract is "activate".
-      const apiAction=action==='approve'?'activate':action;
+      const apiAction=action==='approve'?(driver.staging_test_driver?'enable_staging_test_dispatch':'activate'):action;
       const result=await call('POST',{user_id:driver.user_id,action:apiAction});
       await load();
-      status.textContent=action==='approve'?'Driver approved and activated.':'Driver status updated.';
+      status.textContent=action==='approve'?(driver.staging_test_driver?'Staging test dispatch enabled. Driver remains pending verification and cannot go online.':'Driver approved and activated.'):'Driver status updated.';
     }
     catch(error){status.textContent=error.message;}
     finally{button.disabled=false;}
@@ -211,12 +211,12 @@ if(panel){
     const checklist=document.createElement('ul');checklist.className='driver-approval-checklist';
     const backgroundItem=document.createElement('li');backgroundItem.textContent=(approval.backgroundCleared?'✓ ':'○ ')+'Criminal background clearance';checklist.append(backgroundItem);
     for(const item of approval.missing){const li=document.createElement('li');li.textContent='○ '+item;checklist.append(li);}
-    if(!approval.missing.length&&approval.backgroundCleared){const ready=document.createElement('li');ready.textContent='✓ All visible approval requirements are satisfied. The server will run its final eligibility checks.';checklist.append(ready);}
+    if(driver.staging_test_driver){const testOnly=document.createElement('li');testOnly.textContent='TEST ONLY · This account stays pending and offline. It can receive assignments only from allowlisted staging customers during its temporary test window.';checklist.append(testOnly);}else if(!approval.missing.length&&approval.backgroundCleared){const ready=document.createElement('li');ready.textContent='✓ All visible approval requirements are satisfied. The server will run its final eligibility checks.';checklist.append(ready);}
     reviewPanel.append(checklist);
     const button=(label,action)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.addEventListener('click',()=>review(driver,action,b));reviewPanel.append(b);return b;};
     if(driver.verification_status!=='approved'){
-      const approveButton=button('Approve driver','approve');
-      approveButton.disabled=!approval.backgroundCleared||approval.missing.length>0;
+      const approveButton=button(driver.staging_test_driver?'Enable staging test dispatch':'Approve driver','approve');
+      approveButton.disabled=!driver.staging_test_driver&&(!approval.backgroundCleared||approval.missing.length>0);
       if(approveButton.disabled)approveButton.title='Complete the approval checklist before activation.';
     }
     if(driver.verification_status!=='rejected')button('Reject application','reject');
