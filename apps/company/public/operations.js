@@ -189,10 +189,10 @@ if (app === 'driver' || app === 'company') {
         const actions = document.createElement('div');
         actions.className = 'order-actions';
         makeButton(actions, 'Accept counteroffer', {
-          waybill: order.waybill, action: 'counteroffer_decision', decision: 'accepted'
+          waybill: order.waybill, action: 'counter_offer_decision', decision: 'accepted'
         });
         makeButton(actions, 'Reject counteroffer', {
-          waybill: order.waybill, action: 'counteroffer_decision', decision: 'declined'
+          waybill: order.waybill, action: 'counter_offer_decision', decision: 'rejected'
         });
         offer.append(actions);
       }
