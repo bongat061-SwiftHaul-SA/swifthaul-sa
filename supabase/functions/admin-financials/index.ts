@@ -70,11 +70,10 @@ Deno.serve(async (req: Request) => {
       return reply(400, { error: "report_range_exceeds_366_days" });
     try {
       const fromIso = start.toISOString(), toIso = end.toISOString();
-      const [created, delivered, failed, ledger] = await Promise.all([
+      const [created, delivered, failed] = await Promise.all([
         rowsInDateRange(db, "customer_bookings", "waybill,status,price,paid_at,refunded_at,created_at", "created_at", fromIso, toIso),
         rowsInDateRange(db, "customer_bookings", "waybill,status,price,paid_at,refunded_at,completed_at,voucher_discount_cents", "completed_at", fromIso, toIso),
         rowsInDateRange(db, "customer_bookings", "waybill,status,failed_at,failure_reason", "failed_at", fromIso, toIso),
-        rowsInDateRange(db, "driver_earnings_ledger", "waybill,event_type,event_key,amount_cents,created_at", "created_at", fromIso, toIso),
       ]);
       const waybills = delivered.map(r => String(r.waybill));
       const { data: proofs, error: proofError } = waybills.length
@@ -84,11 +83,15 @@ Deno.serve(async (req: Request) => {
       const verified = new Set((proofs ?? []).filter((p: Record<string, unknown>) => !!p.recipient_pin_verified_at).map((p: Record<string, unknown>) => String(p.waybill)));
       const eligible = delivered.filter(r => r.status === "delivered" && !!r.paid_at && !r.refunded_at && verified.has(String(r.waybill)));
       const eligibleKeys = new Set(eligible.map(r => String(r.waybill)));
-      const actualDriverLedgerCents = ledger.filter(r => eligibleKeys.has(String(r.waybill)) && r.event_type === "earning")
+      const { data: ledger, error: ledgerError } = eligibleKeys.size
+        ? await db.from("driver_earnings_ledger").select("waybill,event_type,amount_cents").in("waybill", [...eligibleKeys])
+        : { data: [], error: null };
+      if (ledgerError) throw new Error("driver_earnings_ledger:" + ledgerError.message);
+      const actualDriverLedgerCents = (ledger ?? []).filter(r => r.event_type === "earning")
         .reduce((n, r) => n + Number(r.amount_cents || 0), 0);
       const grossCents = eligible.reduce((n, r) => n + Math.round(Number(r.price || 0) * 100), 0);
       const voucherCents = eligible.reduce((n, r) => n + Number(r.voucher_discount_cents || 0), 0);
-      const failedRows = failed.filter(r => r.status === "failed");
+      const failedRows = failed;
       return reply(200, {
         report: { from: fromDate, to: toDate, timezone: "Africa/Johannesburg", generated_at: new Date().toISOString() },
         bookings_created: created.length,
