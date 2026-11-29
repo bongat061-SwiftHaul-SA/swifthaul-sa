@@ -323,7 +323,7 @@ function addOrder(order, prepend = false) {
   if (existingRefund) {
     const refundStatus=document.createElement('p');
     refundStatus.textContent='Cancellation/refund request: '+existingRefund.status.replaceAll('_',' ');
-    card.append(refundStatus);
+    infoDetails.append(refundStatus);
   } else if (!order.refunded_at && ['pending','assigned','accepted','failed','cancelled'].includes(order.status)) {
     const requestType=['pending','assigned','accepted'].includes(order.status)?'cancellation':'refund';
     const requestButton=document.createElement('button');requestButton.type='button';
@@ -343,7 +343,7 @@ function addOrder(order, prepend = false) {
           await loadOrders();report('Your request has been submitted.');
         }catch(error){report(error instanceof Error?error.message:'Unable to submit request.',true);send.disabled=false;}
       });
-    });actions.append(requestButton);
+    });infoDetails.append(requestButton);
   }
   actions.append(track);
   const moreActions=document.createElement('details');moreActions.className='customer-order-details customer-order-actions-details';
