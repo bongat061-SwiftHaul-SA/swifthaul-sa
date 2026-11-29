@@ -444,7 +444,16 @@ if (app === 'driver' || app === 'company') {
     route.append(pickupRow, dropoffRow);
     const summary = document.createElement('p');
     summary.textContent = [String(order.vehicle || '').toUpperCase(), 'Driver fare ' + money(order.price), order.payment_method === 'cash' && !order.paid_at ? 'Cash to collect ' + money(order.customer_total_cents == null ? order.price : Number(order.customer_total_cents) / 100) : ''].filter(Boolean).join(' · ');
-    card.append(title, route, summary);
+    if (app === 'driver') {
+      const details = document.createElement('details');
+      details.className = 'driver-delivery-details';
+      const detailsLabel = document.createElement('summary');
+      detailsLabel.textContent = 'Delivery details';
+      details.append(detailsLabel, summary);
+      card.append(title, route, details);
+    } else {
+      card.append(title, route, summary);
+    }
     const nextStep = document.createElement('section');
     nextStep.className = 'driver-next-step';
     nextStep.setAttribute('aria-label', 'Next delivery action');
@@ -557,7 +566,7 @@ if (app === 'driver' || app === 'company') {
       trackingUpdated.className = 'tracking-updated';
       trackingUpdated.textContent = 'Allow location access to show your live position.';
       tripSheet.append(etaRow, routeProgress, trackingActions, trackingNote, trackingUpdated);
-      tracking.append(trackingHead, tripSheet, mapStage);
+      tracking.append(trackingHead, mapStage, tripSheet);
       card.append(tracking);
 
       let map = null, driverMarker = null, accuracyRing = null, routeLine = null, watchId = null, mapsApi = null;
