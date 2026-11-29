@@ -427,14 +427,7 @@ if (app === 'driver' || app === 'company') {
     const route = document.createElement('p');
     route.textContent = order.pickup + ' → ' + order.dropoff;
     const summary = document.createElement('p');
-    summary.textContent = [
-      String(order.vehicle || '').toUpperCase(),
-      'Driver fare: '+money(order.price),
-      Number(order.voucher_discount_cents||0)>0?'Customer total: '+money(Number(order.customer_total_cents)/100):'',
-      order.payment_method==='cash'&&!order.paid_at?'Cash to collect: '+money(order.customer_total_cents==null?order.price:Number(order.customer_total_cents)/100):'',
-      statusLabel(order.status),
-      order.paid_at ? 'Paid' : 'Payment pending'
-    ].filter(Boolean).join(' · ');
+    summary.textContent = [String(order.vehicle || '').toUpperCase(), 'Driver fare ' + money(order.price), order.payment_method === 'cash' && !order.paid_at ? 'Cash to collect ' + money(order.customer_total_cents == null ? order.price : Number(order.customer_total_cents) / 100) : ''].filter(Boolean).join(' · ');
     card.append(title, route, summary);
     const nextStep = document.createElement('section');
     nextStep.className = 'driver-next-step';
@@ -696,12 +689,12 @@ if (app === 'driver' || app === 'company') {
           const arrivalHint = document.createElement('p');
           arrivalHint.className = 'delivery-payment-wait';
           arrivalHint.textContent = 'Save your arrival at the pickup address first. Pickup confirmation becomes available after that is recorded.';
-          card.append(arrivalHint);
+          nextStep.append(arrivalHint);
         } else if (order.paid_at || order.payment_method === 'cash') {
           const arrived = document.createElement('p');
           arrived.className = 'delivery-checkpoint-saved';
           arrived.textContent = 'Pickup arrival recorded · ' + new Date(order.arrived_pickup_at).toLocaleString('en-ZA', { timeZone: 'Africa/Johannesburg' });
-          card.append(arrived);
+          nextStep.append(arrived);
           makeButton(nextStep, 'Confirm pickup', { waybill: order.waybill, action: 'pickup' });
         } else {
           const arrived = document.createElement('p');
@@ -713,7 +706,7 @@ if (app === 'driver' || app === 'company') {
           waiting.textContent = order.payment_method === 'card'
             ? 'Waiting for Paystack payment confirmation before pickup.'
             : 'Waiting for the customer to choose Paystack or cash before pickup.';
-          card.append(waiting);
+          nextStep.append(waiting);
         }
       }
       if (order.status === 'picked_up') makeButton(nextStep, 'Start delivery', { waybill: order.waybill, action: 'in_transit' });
