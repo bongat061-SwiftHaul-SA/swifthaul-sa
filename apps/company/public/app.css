@@ -252,3 +252,23 @@ body[data-app="company"] #dispatches .operations-list .order>h3{font-size:14px;f
 body[data-app="company"] #dispatches .operations-list .order>p{font-size:12px;line-height:1.65;color:#64727d;overflow-wrap:anywhere}
 body[data-app="company"] #dispatches .operations-list .order>p:nth-of-type(2){display:inline-flex;flex-wrap:wrap;gap:7px;margin:9px 0;padding:7px 10px;border-radius:8px;background:#f2f5f7;color:#344654;font-size:10px;font-weight:800}
 @media(max-width:650px){body[data-app="company"] #dispatches .dispatch-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}body[data-app="company"] #dispatches .dispatch-toolbar{grid-template-columns:1fr}body[data-app="company"] #dispatches .dispatch-overview{padding:14px}body[data-app="company"] #dispatches .dispatch-overview-heading{align-items:flex-start;flex-direction:column;gap:4px}}
+
+
+/* Admin live GPS status within each delivery tracking panel */
+body[data-app="company"] #dispatches .company-live-gps{
+  display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;
+  margin:14px 0;padding:13px 15px;border:1px solid #d8dde2;border-radius:14px;
+  background:#f6f7f8;color:#303943
+}
+body[data-app="company"] #dispatches .company-live-gps strong{font-size:13px;letter-spacing:.02em}
+body[data-app="company"] #dispatches .company-live-gps p{flex:1 1 220px;margin:0;font-size:12px;line-height:1.5;color:#59636e}
+body[data-app="company"] #dispatches .company-live-gps[data-gps-state="live"]{border-color:#b8c9bd;background:#f4f8f5}
+body[data-app="company"] #dispatches .company-live-gps button{
+  padding:8px 12px;border:1px solid #c8ced4;border-radius:9px;background:#fff;
+  color:#26313b;font-size:12px;font-weight:700
+}
+body[data-app="company"] #dispatches .company-live-gps button:disabled{opacity:.55;cursor:wait}
+@media(max-width:640px){
+  body[data-app="company"] #dispatches .company-live-gps{align-items:flex-start}
+  body[data-app="company"] #dispatches .company-live-gps p{flex-basis:100%}
+}
