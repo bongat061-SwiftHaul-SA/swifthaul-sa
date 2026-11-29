@@ -423,9 +423,25 @@ if (app === 'driver' || app === 'company') {
     card.dataset.waybill = order.waybill;
     card.dataset.trackingCode = order.tracking_code || '';
     const title = document.createElement('h3');
+    title.className = 'driver-parcel-waybill';
     title.textContent = order.waybill;
-    const route = document.createElement('p');
-    route.textContent = order.pickup + ' → ' + order.dropoff;
+    const route = document.createElement('div');
+    route.className = 'driver-parcel-route';
+    const pickupRow = document.createElement('div');
+    pickupRow.className = 'driver-parcel-stop';
+    const pickupDot = document.createElement('span');
+    pickupDot.className = 'driver-parcel-dot pickup';
+    const pickupText = document.createElement('span');
+    pickupText.textContent = order.pickup || 'Pickup address unavailable';
+    pickupRow.append(pickupDot, pickupText);
+    const dropoffRow = document.createElement('div');
+    dropoffRow.className = 'driver-parcel-stop';
+    const dropoffDot = document.createElement('span');
+    dropoffDot.className = 'driver-parcel-dot dropoff';
+    const dropoffText = document.createElement('span');
+    dropoffText.textContent = order.dropoff || 'Drop-off address unavailable';
+    dropoffRow.append(dropoffDot, dropoffText);
+    route.append(pickupRow, dropoffRow);
     const summary = document.createElement('p');
     summary.textContent = [String(order.vehicle || '').toUpperCase(), 'Driver fare ' + money(order.price), order.payment_method === 'cash' && !order.paid_at ? 'Cash to collect ' + money(order.customer_total_cents == null ? order.price : Number(order.customer_total_cents) / 100) : ''].filter(Boolean).join(' · ');
     card.append(title, route, summary);
@@ -437,7 +453,19 @@ if (app === 'driver' || app === 'company') {
     nextStepLabel.textContent = 'YOUR NEXT STEP';
     const nextStepDetail = document.createElement('p');
     nextStepDetail.className = 'driver-next-step-detail';
-    nextStep.append(nextStepLabel, nextStepDetail);
+    const progress = document.createElement('ol');
+    progress.className = 'driver-parcel-progress';
+    progress.setAttribute('aria-label', 'Delivery progress');
+    const progressNames = ['Accept', 'Pickup', 'On the way', 'Delivered'];
+    const progressIndex = ({ assigned: 0, accepted: 1, picked_up: 2, in_transit: 2, delivered: 3 })[order.status] ?? 0;
+    progressNames.forEach((name, index) => {
+      const item = document.createElement('li');
+      item.textContent = name;
+      if (index < progressIndex || order.status === 'delivered') item.className = 'is-complete';
+      else if (index === progressIndex) item.className = 'is-current';
+      progress.append(item);
+    });
+    nextStep.append(nextStepLabel, progress, nextStepDetail);
     card.append(nextStep);
     const fullMap=document.createElement('a');fullMap.className='open-booking-map';fullMap.textContent='Open full-screen tracking map ↗';
     fullMap.href='map.html';
@@ -700,7 +728,7 @@ if (app === 'driver' || app === 'company') {
           const arrived = document.createElement('p');
           arrived.className = 'delivery-checkpoint-saved';
           arrived.textContent = 'Pickup arrival recorded. Waiting for customer payment before pickup confirmation.';
-          card.append(arrived);
+          nextStep.append(arrived);
           const waiting = document.createElement('p');
           waiting.className = 'delivery-payment-wait';
           waiting.textContent = order.payment_method === 'card'
@@ -721,7 +749,7 @@ if (app === 'driver' || app === 'company') {
           const arrived = document.createElement('p');
           arrived.className = 'delivery-checkpoint-saved';
           arrived.textContent = 'Drop-off arrival recorded · ' + new Date(order.arrived_dropoff_at).toLocaleString('en-ZA', { timeZone: 'Africa/Johannesburg' });
-          card.append(arrived);
+          nextStep.append(arrived);
         }
         if (order.proof) {
           const proofNote = document.createElement('p');
