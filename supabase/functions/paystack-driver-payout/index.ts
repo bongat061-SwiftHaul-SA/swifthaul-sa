@@ -78,8 +78,10 @@ Deno.serve(async(req:Request)=>{
   await db.from("paystack_driver_payout_records").update({status:"failed",transfer_code:data.transfer_code||null,failure_message:String(data.reason||data.message||"Paystack returned a failed transfer").slice(0,500),updated_at:new Date().toISOString()}).eq("id",record.id);
   return reply(502,{error:"paystack_transfer_failed",detail:String(data.reason||data.message||"Paystack returned a failed transfer").slice(0,180)});
  }
- const savedStatus=status==="success"?"success":"pending";
- const {error:saveTransferError}=await db.from("paystack_driver_payout_records").update({status:savedStatus,transfer_code:data.transfer_code||null,updated_at:new Date().toISOString()}).eq("id",record.id);
+ // The API response only acknowledges initiation. A signed webhook is the authority for final success.
+ const {error:saveTransferError}=await db.from("paystack_driver_payout_records").update({status:"pending",transfer_code:data.transfer_code||null,updated_at:new Date().toISOString()}).eq("id",record.id).eq("status","initiating");
  if(saveTransferError)return reply(503,{error:"paystack_transfer_started_but_status_save_failed",reference});
- return reply(200,{status:savedStatus,reference,transfer_code:data.transfer_code||null,amount_cents:amount});
+ const {data:finalRecord,error:finalRecordError}=await db.from("paystack_driver_payout_records").select("status").eq("id",record.id).maybeSingle();
+ if(finalRecordError||!finalRecord)return reply(503,{error:"paystack_transfer_status_lookup_failed",reference});
+ return reply(200,{status:finalRecord.status,provider_status:status,reference,transfer_code:data.transfer_code||null,amount_cents:amount});
 });
