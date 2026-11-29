@@ -166,3 +166,50 @@
     font-size: 9px;
   }
 }
+
+/* More panels: keep the complete menu inside the handset viewport.
+   Reset the old centered translate when left and right edges are both set. */
+@media (max-width: 760px) {
+  body[data-app="customer"] #workspace .customer-more-panel,
+  body[data-app="driver"] #workspace .courier-more-panel {
+    position: fixed !important;
+    left: max(10px, env(safe-area-inset-left)) !important;
+    right: max(10px, env(safe-area-inset-right)) !important;
+    bottom: calc(76px + env(safe-area-inset-bottom)) !important;
+    top: auto !important;
+    width: auto !important;
+    max-width: none !important;
+    max-height: calc(100dvh - 112px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) !important;
+    height: auto !important;
+    transform: none !important;
+    box-sizing: border-box !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    z-index: 1101 !important;
+    padding: 12px !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  body[data-app="customer"] #workspace .customer-more-panel[hidden],
+  body[data-app="driver"] #workspace .courier-more-panel[hidden] {
+    display: none !important;
+  }
+  body[data-app="customer"] #workspace .customer-more-link,
+  body[data-app="driver"] #workspace .courier-more-link {
+    min-width: 0;
+    min-height: 48px;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    word-break: normal;
+    box-sizing: border-box;
+  }
+}
+@media (max-width: 380px) {
+  body[data-app="customer"] #workspace .customer-more-panel,
+  body[data-app="driver"] #workspace .courier-more-panel {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 7px;
+  }
+}
