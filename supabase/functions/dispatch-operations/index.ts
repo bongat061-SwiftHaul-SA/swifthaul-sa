@@ -168,8 +168,8 @@ Deno.serve(async (req: Request) => {
       return reply(409, { error: "delivery_not_open_for_assignment" });
     if (order.counter_offer_status === "pending")
       return reply(409, { error: "counter_offer_decision_required_before_assignment" });
-    if (order.payment_method !== "cash" && !order.paid_at)
-      return reply(409, { error: "payment_confirmation_required_before_assignment" });
+    // Payment bypass is limited to the two allowlisted staging customers and
+    // the two designated staging test drivers, as proven by the eligibility RPC.
     if (typeof body.driver_id !== "string" || !/^[0-9a-f-]{36}$/i.test(body.driver_id))
       return reply(400, { error: "enter_valid_driver_account_id" });
     const { data: driver, error } = await admin.from("driver_profiles")
@@ -181,6 +181,8 @@ Deno.serve(async (req: Request) => {
     });
     if(stagingTestEligibilityError)return reply(500,{error:"staging_test_driver_eligibility_check_failed"});
     const isStagingTestAssignment=stagingTestEligible===true;
+    if (order.payment_method !== "cash" && !order.paid_at && !isStagingTestAssignment)
+      return reply(409, { error: "payment_confirmation_required_before_assignment" });
     if(!isStagingTestAssignment&&driver.verification_status!=="approved")
       return reply(409,{error:"driver_not_approved"});
     const { data: driverAccount, error: driverAccountError } = await admin.from("user_profiles").select("account_status").eq("id", driver.user_id).maybeSingle();
