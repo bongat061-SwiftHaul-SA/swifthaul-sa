@@ -23,8 +23,15 @@ Deno.serve(async(req:Request)=>{
     db.from("driver_payout_requests").select("id,amount_cents,status,bank_name,account_holder,account_type,branch_code,created_at,reviewed_at,paid_at").eq("driver_user_id",id).order("created_at",{ascending:false}).limit(30)
    ]);
    if(le||re)return reply(500,{error:"payout_history_failed"});
+   const requestIds=(requests??[]).map(x=>x.id);
+   const {data:transfers,error:transferError}=requestIds.length
+    ? await db.from("paystack_driver_payout_records").select("payout_request_id,reference,status,transfer_code,failure_message,created_at").in("payout_request_id",requestIds).order("created_at",{ascending:false})
+    : {data:[],error:null};
+   if(transferError)return reply(500,{error:"payout_transfer_history_failed"});
+   const latest=new Map<string,any>();
+   for(const transfer of transfers??[])if(!latest.has(transfer.payout_request_id))latest.set(transfer.payout_request_id,transfer);
    const balance=(ledger??[]).reduce((n,x)=>n+Number(x.amount_cents),0);
-   return reply(200,{available_cents:balance,ledger:ledger??[],requests:requests??[]});
+   return reply(200,{available_cents:balance,ledger:ledger??[],requests:(requests??[]).map(x=>({...x,paystack_transfer:latest.get(x.id)||null}))});
   }
   const raw=await req.text();if(raw.length>4096)return reply(413,{error:"request_too_large"});
   let b:Record<string,unknown>;try{b=JSON.parse(raw)}catch{return reply(400,{error:"invalid_json"})}
@@ -40,7 +47,7 @@ Deno.serve(async(req:Request)=>{
   const encrypted=await crypto.subtle.encrypt({name:"AES-GCM",iv,tagLength:128},key,new TextEncoder().encode(accountNumber));
   const ciphertext="v1:"+toB64(iv)+":"+toB64(new Uint8Array(encrypted));
   const {data,error}=await db.rpc("request_driver_payout",{p_driver_id:id,p_amount_cents:b.amount_cents,p_bank_name:b.bank_name,p_account_holder:b.account_holder,p_account_number_aesgcm:ciphertext,p_account_number_last4:accountNumber.slice(-4),p_account_type:b.account_type,p_branch_code:b.branch_code||null});
-  if(error){const m=error.message||"";if(/Insufficient|Invalid payout/i.test(m))return reply(400,{error:"invalid_amount_or_bank_details"});if(/open payout/i.test(m))return reply(409,{error:"open_payout_already_exists"});if(/Approved active driver/i.test(m))return reply(403,{error:"driver_not_approved"});return reply(500,{error:"payout_request_failed"})}
+  if(error){const m=error.message||"";if(/Outstanding cash held|cash.*reconciled/i.test(m))return reply(409,{error:"cash_reconciliation_required",detail:"Outstanding customer cash must be reconciled by Company Admin before a payout can be requested."});if(/Insufficient|Invalid payout/i.test(m))return reply(400,{error:"invalid_amount_or_bank_details"});if(/open payout/i.test(m))return reply(409,{error:"open_payout_already_exists"});if(/Approved active driver/i.test(m))return reply(403,{error:"driver_not_approved"});return reply(500,{error:"payout_request_failed"})}
   return reply(201,data);
  }
  if(req.method==="GET"){
@@ -55,7 +62,13 @@ Deno.serve(async(req:Request)=>{
  const raw=await req.text();if(raw.length>4096)return reply(413,{error:"request_too_large"});
  let b:Record<string,unknown>;try{b=JSON.parse(raw)}catch{return reply(400,{error:"invalid_json"})}
  if(typeof b.request_id!=="string"||!["approve","reject","paid"].includes(String(b.action)))return reply(400,{error:"invalid_review_action"});
+ if(b.action==="paid"){
+  const {data:latest,error:transferError}=await db.from("paystack_driver_payout_records").select("status,reference").eq("payout_request_id",b.request_id).order("created_at",{ascending:false}).limit(1);
+  if(transferError)return reply(503,{error:"payout_transfer_history_failed"});
+  if(latest?.[0]&&["initiating","pending","success"].includes(String(latest[0].status)))
+   return reply(409,{error:"paystack_transfer_must_finish_before_manual_payment",detail:"A Paystack transfer is already in progress or has succeeded. Wait for its signed webhook before recording a manual EFT."});
+ }
  const {data,error}=await db.rpc("review_driver_payout",{p_admin_id:id,p_request_id:b.request_id,p_action:b.action,p_reference:typeof b.reference==="string"?b.reference:null});
- if(error){if(/not found/i.test(error.message))return reply(404,{error:"payout_not_found"});if(/not pending|Approved payout/i.test(error.message))return reply(409,{error:"payout_state_conflict"});return reply(500,{error:"payout_review_failed"})}
+ if(error){if(/Outstanding cash held|cash.*reconciled/i.test(error.message))return reply(409,{error:"cash_reconciliation_required",detail:"Outstanding customer cash must be reconciled by Company Admin before approving or paying this payout."});if(/not found/i.test(error.message))return reply(404,{error:"payout_not_found"});if(/not pending|Approved payout/i.test(error.message))return reply(409,{error:"payout_state_conflict"});return reply(500,{error:"payout_review_failed"})}
  return reply(200,data??{updated:true});
 });
