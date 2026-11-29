@@ -28,7 +28,7 @@ Deno.serve(async(req:Request)=>{
   if(req.method!=="POST")return reply(405,{error:"method_not_allowed"});
   const url=Deno.env.get("SUPABASE_URL"),anon=Deno.env.get("SUPABASE_ANON_KEY"),service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if(!url||!anon||!service)return reply(500,{error:"server_configuration_error"});
-  const token=(req.headers.get("Authorization")||"").match(/^Bearer\\s+(.+)$/i)?.[1];
+  const token=(req.headers.get("Authorization")||"").match(/^Bearer\s+(.+)$/i)?.[1];
   if(!token)return reply(401,{error:"missing_bearer_token"});
   let body:Record<string,any>;try{body=await req.json();}catch{return reply(400,{error:"invalid_json"});}
   const admin=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
@@ -39,7 +39,9 @@ Deno.serve(async(req:Request)=>{
     if(!/^[0-9a-f-]{36}$/i.test(userId))return reply(400,{error:"invalid_user_id"});
     const title=String(body.title||"SwiftHaul SA").slice(0,100);
     const message=String(body.body||"").slice(0,300);
-    const target=typeof body.url==="string"&&body.url.startsWith("/")?body.url:"./";
+    const requestedTarget=String(body.url||"./");
+    const safePath=requestedTarget.split(/[?#]/)[0];
+    const target=(requestedTarget.startsWith("./")|| (requestedTarget.startsWith("/")&&!requestedTarget.startsWith("//")))&&!safePath.split("/").includes("..")?requestedTarget:"./";
     if(!message)return reply(400,{error:"notification_body_required"});
     const {data:config,error:configError}=await admin.rpc("get_swifthaul_vapid_config");
     if(configError||!config?.public_key||!config?.private_key)return reply(503,{error:"web_push_not_configured"});
