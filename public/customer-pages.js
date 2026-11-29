@@ -129,6 +129,13 @@
     link.innerHTML = '<span aria-hidden="true">'+icon+'</span><span>'+label+'</span>';
     morePanel.append(link);
   });
+  const helpLink = document.createElement('a');
+  helpLink.className = 'customer-more-link';
+  helpLink.href = 'https://wa.me/27615083880';
+  helpLink.target = '_blank';
+  helpLink.rel = 'noopener noreferrer';
+  helpLink.innerHTML = '<span aria-hidden="true">↗</span><span>Help &amp; support</span>';
+  morePanel.append(helpLink);
   root.append(morePanel);
   moreButton.addEventListener('click', () => {
     const open = morePanel.hidden; morePanel.hidden = !open;
