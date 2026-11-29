@@ -10,9 +10,63 @@ if (app === 'driver' || app === 'company') {
   refresh.textContent = 'Refresh deliveries';
   const qualityPanel = document.createElement('section');
   qualityPanel.className = 'admin-quality-panel';
+  const overview = document.createElement('section');
+  overview.className = 'dispatch-overview';
+  const filters = document.createElement('div');
+  filters.className = 'dispatch-toolbar';
+  const search = document.createElement('input');
+  search.type = 'search';
+  search.placeholder = 'Search waybill, pickup, drop-off or driver…';
+  search.setAttribute('aria-label', 'Search deliveries');
+  const statusFilter = document.createElement('select');
+  statusFilter.setAttribute('aria-label', 'Filter deliveries by status');
+  statusFilter.innerHTML = '<option value="all">All deliveries</option><option value="pending">Awaiting assignment</option><option value="assigned">Assigned</option><option value="accepted">Accepted</option><option value="picked_up">Picked up</option><option value="in_transit">In transit</option><option value="delivered">Delivered</option><option value="failed">Failed delivery</option><option value="cancelled">Cancelled</option>';
+  filters.append(search, statusFilter);
   const list = document.createElement('div');
   list.className = 'operations-list';
-  panel.replaceChildren(heading, refresh, message, qualityPanel, list);
+  panel.replaceChildren(heading, refresh, message, overview, filters, qualityPanel, list);
+
+  function filterDispatchCards() {
+    const query = search.value.trim().toLowerCase();
+    for (const card of list.children) {
+      const statusMatch = statusFilter.value === 'all' || card.dataset.deliveryStatus === statusFilter.value;
+      const queryMatch = !query || (card.dataset.searchText || '').includes(query);
+      card.hidden = !(statusMatch && queryMatch);
+    }
+  }
+  search.addEventListener('input', filterDispatchCards);
+  statusFilter.addEventListener('change', filterDispatchCards);
+
+  function drawDispatchOverview(orders = []) {
+    const counts = {
+      pending: orders.filter(o => ['pending','awaiting_assignment'].includes(o.status) && !o.driver_user_id).length,
+      assigned: orders.filter(o => o.status === 'assigned').length,
+      active: orders.filter(o => ['accepted','picked_up','in_transit'].includes(o.status)).length,
+      delivered: orders.filter(o => o.status === 'delivered').length
+    };
+    overview.replaceChildren();
+    const head = document.createElement('div');
+    head.className = 'dispatch-overview-heading';
+    const label = document.createElement('strong'); label.textContent = 'Live dispatch overview';
+    const hint = document.createElement('span'); hint.textContent = 'Refresh to sync latest booking activity';
+    head.append(label,hint);
+    const tiles = document.createElement('div'); tiles.className = 'dispatch-stat-grid';
+    for (const [labelText,value,key] of [['Needs assignment',counts.pending,'pending'],['Assigned',counts.assigned,'assigned'],['In progress',counts.active,'active'],['Delivered',counts.delivered,'delivered']]) {
+      const tile = document.createElement('button'); tile.type = 'button'; tile.className = 'dispatch-stat-tile';
+      const name = document.createElement('span'); name.textContent = labelText;
+      const count = document.createElement('strong'); count.textContent = value;
+      const hint = document.createElement('small'); hint.textContent = 'View deliveries';
+      tile.append(name,count,hint);
+      tile.addEventListener('click', () => {
+        statusFilter.value = key === 'active' ? 'all' : key;
+        filterDispatchCards();
+        if (key === 'active') for (const card of list.children) card.hidden = !(['accepted','picked_up','in_transit'].includes(card.dataset.deliveryStatus) && (!search.value.trim() || (card.dataset.searchText||'').includes(search.value.trim().toLowerCase())));
+        list.scrollIntoView({behavior:'smooth',block:'start'});
+      });
+      tiles.append(tile);
+    }
+    overview.append(head,tiles);
+  }
 
   let active = false;
   let requestNumber = 0;
@@ -57,6 +111,9 @@ if (app === 'driver' || app === 'company') {
       qFilter.addEventListener('change',drawQuality);qualityPanel.append(qHead,qFilter,qList);drawQuality();
       list.replaceChildren();
       if(app==='company'){
+        drawDispatchOverview(data.orders || []);
+        search.value = '';
+        statusFilter.value = 'all';
         const waybillInput=document.getElementById('offer-waybill');
         if(waybillInput){
           let choices=document.getElementById('offer-waybill-options');
@@ -131,6 +188,7 @@ if (app === 'driver' || app === 'company') {
     const card = document.createElement('article');
     card.className = 'order';
   card.dataset.deliveryStatus = order.status || '';
+    card.dataset.searchText = [order.waybill,order.pickup,order.dropoff,order.vehicle,order.status,order.driver_user_id].filter(Boolean).join(' ').toLowerCase();
     const title = document.createElement('h3');
     title.textContent = order.waybill;
     const route = document.createElement('p');
