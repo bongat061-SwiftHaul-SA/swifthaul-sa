@@ -411,3 +411,17 @@ body[data-app="driver"] #workspace .tracking-note{font-size:10px}
 
 /* Driver active trip: keep non-urgent information tucked away. */
 .driver-delivery-details{margin:8px 0 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:0 14px}.driver-delivery-details>summary{cursor:pointer;list-style:none;padding:13px 0;font-size:12px;font-weight:800;color:var(--brand)}.driver-delivery-details>summary::-webkit-details-marker{display:none}.driver-delivery-details>summary:after{content:'＋';float:right;color:var(--muted)}.driver-delivery-details[open]>summary:after{content:'−'}.driver-delivery-details p{margin:0 0 13px;font-size:12px;line-height:1.6;color:var(--muted)}.driver-tracking{display:flex;flex-direction:column}.driver-tracking .tracking-map-stage{order:1}.driver-tracking .tracking-trip-sheet{order:2}
+
+
+/* Compact one-at-a-time Driver dispatch and optional route map */
+body[data-app="driver"] #dispatches .driver-delivery-picker{display:grid;gap:8px;margin:0 0 14px;padding:13px 15px;border:1px solid #344253;border-radius:15px;background:#151e29}
+body[data-app="driver"] #dispatches .driver-delivery-picker[hidden]{display:none!important}
+body[data-app="driver"] #dispatches .driver-delivery-picker label{font-size:11px;font-weight:800;color:#e5ebf1}
+body[data-app="driver"] #dispatches .driver-delivery-picker select{width:100%;min-height:44px;padding:10px 12px;border:1px solid #526174;border-radius:11px;background:#202b39;color:#f3f6fa}
+body[data-app="driver"] #dispatches .operations-list>.order[hidden]{display:none!important}
+body[data-app="driver"] #dispatches .tracking-map-stage[hidden]{display:none!important}
+body[data-app="driver"] #dispatches .tracking-head{flex-wrap:wrap}
+body[data-app="driver"] #dispatches .tracking-head .tracking-map-tool{margin-left:auto;min-height:36px;padding:8px 12px}
+body[data-app="driver"] #dispatches .driver-tracking{margin:12px 0 8px}
+body[data-app="driver"] #dispatches .tracking-map-stage{height:clamp(220px,32vh,320px)}
+body[data-app="driver"] #dispatches .driver-next-step{margin-top:12px}
