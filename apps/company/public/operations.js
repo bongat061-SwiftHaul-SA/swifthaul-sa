@@ -30,7 +30,13 @@ if (app === 'driver' || app === 'company') {
       method,
       ...(body ? { body } : {})
     });
-    if (error) throw new Error(data?.error || error.message || 'Dispatch request failed.');
+    if (error) {
+      let detail = data?.error;
+      if (!detail && error.context && typeof error.context.json === 'function') {
+        try { detail = (await error.context.json())?.error; } catch {}
+      }
+      throw new Error(detail || error.message || 'Dispatch request failed.');
+    }
     if (data?.error) throw new Error(data.error);
     return data;
   }
@@ -81,6 +87,7 @@ if (app === 'driver' || app === 'company') {
   async function action(body, button) {
     const current = requestNumber;
     button.disabled = true;
+    message.textContent = body.action === 'assign' ? 'Assigning driver…' : 'Updating delivery…';
     try {
       await invoke('POST', body);
       if (current !== requestNumber) return;
@@ -417,7 +424,7 @@ if (app === 'driver' || app === 'company') {
         });
         card.append(form);
       }
-    } else if (!['delivered', 'failed', 'cancelled'].includes(order.status)) {
+    } else if (order.status === 'pending' && !order.driver_user_id && !order.refunded_at) {
       const form = document.createElement('form');
       const label = document.createElement('label');
       label.textContent = 'Select an approved driver or staging-only test driver';
