@@ -41,6 +41,80 @@
   trackingIntro.innerHTML = '<h2>Track your delivery</h2><p>Choose <strong>Track Delivery</strong> to open the mapped route, or <strong>Track driver live</strong> when the driver has enabled location sharing. Live location refreshes while tracking is active.</p>';
   grid.before(trackingIntro);
 
+
+  // Customer booking list: compact search and status filters, isolated from booking logic.
+  const bookingSection = root.querySelector('#bookings');
+  const ordersContainer = root.querySelector('#ordersContainer');
+  if (bookingSection && ordersContainer && !bookingSection.querySelector('.booking-list-tools')) {
+    const tools = document.createElement('section');
+    tools.className = 'booking-list-tools';
+    tools.setAttribute('aria-label', 'Find and filter your bookings');
+    const search = document.createElement('input');
+    search.type = 'search';
+    search.className = 'booking-search';
+    search.placeholder = 'Search by booking number, address or vehicle';
+    search.setAttribute('aria-label', 'Search bookings');
+    const filters = document.createElement('div');
+    filters.className = 'booking-filters';
+    filters.setAttribute('role', 'group');
+    filters.setAttribute('aria-label', 'Filter bookings by status');
+    const count = document.createElement('p');
+    count.className = 'booking-count';
+    count.setAttribute('aria-live', 'polite');
+    const noMatch = document.createElement('p');
+    noMatch.className = 'booking-filter-empty';
+    noMatch.textContent = 'No bookings match this search or filter.';
+    noMatch.hidden = true;
+    let activeFilter = 'all';
+    const labels = [['all','All'],['pending','Pending'],['active','Active'],['completed','Completed'],['cancelled','Cancelled']];
+    const buttons = new Map();
+    labels.forEach(([key,label]) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'booking-filter';
+      button.textContent = label;
+      button.dataset.filter = key;
+      button.setAttribute('aria-pressed', String(key === activeFilter));
+      button.addEventListener('click', () => {
+        activeFilter = key;
+        buttons.forEach((item,itemKey) => item.setAttribute('aria-pressed', String(itemKey === activeFilter)));
+        applyBookingFilters();
+      });
+      buttons.set(key,button);
+      filters.append(button);
+    });
+    tools.append(search,filters,count);
+    bookingSection.querySelector('#legacy-import')?.after(tools);
+    ordersContainer.after(noMatch);
+    function category(card) {
+      const raw = String(card.dataset.deliveryStatus || '').toLowerCase().replaceAll(' ','_');
+      const label = String(card.querySelector('.status')?.textContent || '').toLowerCase();
+      if (/refund|cancel|failed/.test(raw) || /refund/.test(label)) return 'cancelled';
+      if (/complete|delivered/.test(raw) || /completed/.test(label)) return 'completed';
+      if (/accept|pickup|picked|progress|transit|deliver|en_route/.test(raw)) return 'active';
+      if (/assign|pending|new|unassigned|awaiting/.test(raw) || /assigned|unassigned/.test(label)) return 'pending';
+      return 'pending';
+    }
+    function applyBookingFilters() {
+      const cards = [...ordersContainer.querySelectorAll('.order')];
+      const query = search.value.trim().toLowerCase();
+      let visible = 0;
+      cards.forEach(card => {
+        const matchesStatus = activeFilter === 'all' || category(card) === activeFilter;
+        const matchesQuery = !query || (card.textContent || '').toLowerCase().includes(query) || String(card.dataset.waybill || '').toLowerCase().includes(query);
+        const show = matchesStatus && matchesQuery;
+        card.hidden = !show;
+        if (show) visible++;
+      });
+      count.textContent = cards.length ? 'Showing ' + visible + ' of ' + cards.length + ' bookings' : 'Your bookings';
+      noMatch.hidden = !cards.length || visible > 0;
+    }
+    search.addEventListener('input',applyBookingFilters);
+    const observer = new MutationObserver(applyBookingFilters);
+    observer.observe(ordersContainer,{childList:true,subtree:true});
+    applyBookingFilters();
+  }
+
   const pages = {
     home: { title: 'Welcome to SwiftHaul.', description: 'Your deliveries, payments and account — all in one place.', current: 'Home' },
     book: { title: 'Book a delivery.', description: 'Set your pickup and destination, review the route and confirm your delivery.', current: 'Book' },
