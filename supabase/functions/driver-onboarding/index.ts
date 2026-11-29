@@ -84,7 +84,7 @@ Deno.serve(async(req:Request)=>{
  const requiredFiles:string[]=[];
 if(!["sa_citizen","foreign_national"].includes(identityType))return reply(400,{error:"valid_identity_type_required"});
  if(text(form.get("background_consent"),5)!=="on")return reply(400,{error:"background_verification_consent_required"});
- const driverTermsVersion="2026-11-29-driver-terms-v2";
+ const driverTermsVersion="2026-11-29-driver-terms-v3";
  if(text(form.get("terms_accepted"),5)!=="on")return reply(400,{error:"driver_terms_acceptance_required"});
  const driverTermsAcceptedAt=new Date().toISOString();
  if(email.toLowerCase()!==(u.user.email||"").toLowerCase())return reply(400,{error:"application_email_must_match_signed_in_account"});
