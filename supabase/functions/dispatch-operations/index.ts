@@ -98,6 +98,20 @@ Deno.serve(async (req: Request) => {
     const { data: driver } = isDriver
       ? await admin.from("driver_profiles").select("verification_status,availability_status,allow_stacked_orders,vehicle_type,average_rating,total_ratings,on_time_percentage,completion_percentage,performance_score,performance_tier").eq("user_id", actorId).maybeSingle()
       : { data: null };
+    const { data: earningsLedger, error: earningsLedgerError } = isDriver
+      ? await admin.from("driver_earnings_ledger")
+        .select("event_type,amount_cents,waybill,description,created_at")
+        .eq("driver_user_id", actorId)
+        .order("created_at", { ascending: false }).limit(100)
+      : { data: [], error: null };
+    if (earningsLedgerError) return reply(500, { error: "driver_earnings_unavailable" });
+    const earningsSummary = (earningsLedger ?? []).reduce((summary: { earned: number; adjustments: number; total: number }, entry: Record<string, unknown>) => {
+      const amount = Number(entry.amount_cents || 0);
+      summary.total += amount;
+      if (entry.event_type === "earning") summary.earned += amount;
+      else summary.adjustments += amount;
+      return summary;
+    }, { earned: 0, adjustments: 0, total: 0 });
     const activeWaybills=(orders as Array<Record<string,unknown>>).filter(order=>["assigned","accepted","picked_up","in_transit"].includes(String(order.status))).map(order=>String(order.waybill));
     const {data:routeStops}=isDriver&&activeWaybills.length
       ? await admin.from("driver_route_stops").select("id,order_id,stop_type,sequence_order,address,lat,lng,status,completed_at").eq("driver_id",actorId).in("order_id",activeWaybills).order("sequence_order")
@@ -128,7 +142,7 @@ Deno.serve(async (req: Request) => {
         .order("created_at",{ascending:false})
       : {data:[],error:null};
     if(stagingTestDriverError)return reply(500,{error:"staging_test_driver_list_failed"});
-    return reply(200, { orders, driverProfile: driver, routeStops:routeStops??[], driverOrderCounts, fleetRouteStops:fleetRouteStops??[], qualityAlerts:qualityAlerts??[], driverScores:driverScores??[], approvedDrivers:approvedDrivers??[], stagingTestDrivers:stagingTestDrivers??[], ratingBreakdown });
+    return reply(200, { orders, driverProfile: driver, earningsLedger: earningsLedger ?? [], earningsSummary, routeStops:routeStops??[], driverOrderCounts, fleetRouteStops:fleetRouteStops??[], qualityAlerts:qualityAlerts??[], driverScores:driverScores??[], approvedDrivers:approvedDrivers??[], stagingTestDrivers:stagingTestDrivers??[], ratingBreakdown });
   }
 
   const raw = await req.text();
