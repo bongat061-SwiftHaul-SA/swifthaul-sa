@@ -33,8 +33,10 @@
     mapNode.hidden = true;
     box.append(button, status, mapNode);
     card.append(box);
-    let map = null, marker = null, timer = null;
+    let map = null, marker = null, timer = null, trackingEnabled = false, refreshing = false;
     const refresh = async () => {
+      if (refreshing || !trackingEnabled || document.hidden) return;
+      refreshing = true;
       try {
         const result = await readLocation(waybill);
         if (!result.location) { status.dataset.state = "stale"; status.textContent = result.message || "Waiting for your driver to share a live location."; return; }
@@ -91,23 +93,41 @@
           (p.accuracy_m == null ? "" : " · GPS accuracy ±" + Math.round(p.accuracy_m) + " m") + (hasPickup && hasDropoff ? " · Dashed line is a location overview, not turn-by-turn road directions." : "") +
           (!window.maplibregl ? " · Live GPS is updating, but the map display is unavailable on this device right now." : "");
       } catch (error) { status.dataset.state = "error"; status.textContent = error.message; }
+      finally { refreshing = false; }
     };
+    const stopPolling = () => { if (timer) clearInterval(timer); timer = null; };
+    const startPolling = () => {
+      if (!trackingEnabled || document.hidden || timer) return;
+      refresh();
+      timer = setInterval(refresh, 10000);
+    };
+    const onVisibilityChange = () => {
+      if (document.hidden) stopPolling();
+      else startPolling();
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
     button.addEventListener("click", () => {
-      if (timer) {
-        clearInterval(timer); timer = null;
+      if (trackingEnabled) {
+        trackingEnabled = false;
+        stopPolling();
         if (map) { map.remove(); map = null; marker = null; }
         mapNode.hidden = true;
         button.textContent = "Track driver live";
         status.textContent = "Live tracking paused.";
         return;
       }
+      trackingEnabled = true;
       button.textContent = "Pause live tracking";
       status.dataset.state = "stale";
       status.textContent = "Connecting to your driver’s live GPS…";
-      refresh();
-      timer = setInterval(refresh, 10000);
+      startPolling();
     });
-    viewers.set(waybill, () => { if (timer) clearInterval(timer); if (map) map.remove(); });
+    viewers.set(waybill, () => {
+      trackingEnabled = false;
+      stopPolling();
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      if (map) map.remove();
+    });
   }
   function scan() {
     if (!active || document.body.dataset.guestPreview === "true") return;
