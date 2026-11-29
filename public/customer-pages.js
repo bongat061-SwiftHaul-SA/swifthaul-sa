@@ -90,7 +90,7 @@
   const pages = {
     home: { title: 'Welcome to SwiftHaul.', description: 'Your deliveries, payments and account — all in one place.', current: 'Home' },
     book: { title: 'Book a delivery.', description: 'Set your pickup and destination, review the route and confirm your delivery.', current: 'Book' },
-    activity: { title: 'Your deliveries.', description: 'Review bookings, delivery progress, invoices and payment actions.', current: 'Deliveries' },
+    activity: { title: 'Your bookings.', description: 'Choose one booking to view its details, payment and delivery progress.', current: 'Orders' },
     tracking: { title: 'Track a delivery.', description: 'Follow the planned route and check live driver location when it is shared.', current: 'Tracking' },
     wallet: { title: 'Your wallet.', description: 'Check refund balances, rewards, withdrawals and pay-later activity.', current: 'Wallet' },
     account: { title: 'Your account.', description: 'Manage your profile, picture, sign-in details, PIN and preferences.', current: 'Account' }
