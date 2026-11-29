@@ -223,6 +223,7 @@ function addOrder(order, prepend = false) {
     : order.status === 'delivered' ? 'DELIVERED' : order.status === 'cancelled' ? 'CANCELLED'
     : order.status === 'failed' ? 'DELIVERY FAILED' : 'AWAITING DRIVER ASSIGNMENT';
   head.append(waybill, status);
+  card.append(head);
   if(order.driver_details&&["accepted","picked_up","in_transit","delivered"].includes(String(order.status))){
     const driver=order.driver_details,driverCard=document.createElement("section");
     driverCard.className="customer-assigned-driver";
@@ -248,22 +249,29 @@ function addOrder(order, prepend = false) {
     }
     card.append(driverCard);
   }
+  card.append(createCustomerDeliveryProgress(order));
+  const routeDetails=document.createElement('details');routeDetails.className='customer-order-details';
+  const routeHeading=document.createElement('summary');routeHeading.textContent='Pickup & drop-off';
+  routeDetails.append(routeHeading);
   const route = document.createElement('p'); route.className = 'route'; route.textContent = `${order.pickup} → ${order.dropoff}`;
+  routeDetails.append(route);
   for (const [kind,label] of [['pickup','Pickup'],['dropoff','Drop-off']]) {
     const lat=order[kind+'_latitude'],lng=order[kind+'_longitude'];
     if (lat==null || lng==null) continue;
     const location=document.createElement('p');
     location.textContent=label+' coordinates: '+Number(lat).toFixed(6)+', '+Number(lng).toFixed(6);
-    card.append(location);
-    if(lat!=null&&lng!=null){const mapLink=document.createElement('a');mapLink.href='https://www.google.com/maps?q='+encodeURIComponent(lat+','+lng);mapLink.target='_blank';mapLink.rel='noopener noreferrer';mapLink.textContent='Open '+label.toLowerCase()+' pin in Maps ↗';card.append(mapLink);}
+    routeDetails.append(location);
+    if(lat!=null&&lng!=null){const mapLink=document.createElement('a');mapLink.href='https://www.google.com/maps?q='+encodeURIComponent(lat+','+lng);mapLink.target='_blank';mapLink.rel='noopener noreferrer';mapLink.textContent='Open '+label.toLowerCase()+' pin in Maps ↗';routeDetails.append(mapLink);}
   }
+  const infoDetails=document.createElement('details');infoDetails.className='customer-order-details';
+  const infoHeading=document.createElement('summary');infoHeading.textContent='Fare & parcel details';infoDetails.append(infoHeading);
   const meta = document.createElement('div'); meta.className = 'order-meta';
   const pin = document.createElement('span'); pin.textContent = `Recipient PIN: ${order.pin} · Share only after delivery`;
   const fee = document.createElement('span'); fee.textContent = `${order.load?.truckClass || order.vehicle.toUpperCase()} · ${money(order.price)}`;
-  meta.append(pin, fee);
+  meta.append(pin, fee);infoDetails.append(meta);
   if(Number(order.voucher_discount_cents||0)>0){const discount=document.createElement('span');discount.textContent='Dash Rewards voucher '+String(order.voucher_code||'')+' · −'+money(Number(order.voucher_discount_cents)/100);meta.append(discount);const payable=document.createElement('strong');payable.textContent='Customer total: '+money(Number(order.customer_total_cents)/100);meta.append(payable);}
   if (order.distance_meters != null) {const distance=document.createElement('span');distance.textContent=`${km(order.distance_meters)} km`;meta.append(distance);}
-  if(order.assistance_requested){const handling=document.createElement('p');handling.textContent='Optional handling assistance requested · '+(Number(order.assistance_minutes)||0)+' minutes · '+money((Number(order.assistance_fee_cents)||0)/100)+' · '+String(order.assistance_status||'pending dispatch confirmation').replaceAll('_',' ');card.append(handling);}
+  if(order.assistance_requested){const handling=document.createElement('p');handling.textContent='Optional handling assistance requested · '+(Number(order.assistance_minutes)||0)+' minutes · '+money((Number(order.assistance_fee_cents)||0)/100)+' · '+String(order.assistance_status||'pending dispatch confirmation').replaceAll('_',' ');infoDetails.append(handling);}
   const paymentInfo=document.createElement('p');
   paymentInfo.textContent=order.paid_at?'Payment confirmed · '+order.payment_source
     :order.payment_source==='pay_later'?'Pay later · repayment due in 7 days'
@@ -272,12 +280,14 @@ function addOrder(order, prepend = false) {
     :order.payment_method==='cash'?'Cash selected · payment remains due and unconfirmed.'
     :order.payment_method==='card'?'Paystack selected · waiting for payment confirmation.'
     :'Your driver accepted · choose Paystack or cash to continue.';
-  card.append(paymentInfo, createCustomerDeliveryProgress(order));
-  if(order.counter_offer){const offer=document.createElement('p');offer.textContent=`Counteroffer: ${money(order.counter_offer)} · ${order.counter_offer_status}. ${order.counter_offer_status==='pending'?'Original fare '+money(order.price)+' remains until company approval.':order.counter_offer_status==='accepted'?'Accepted fare '+money(order.price)+'. Original fare '+money(order.original_price)+'.':'Original fare '+money(order.price)+'.'}`;card.append(offer);}
-  if(order.load?.customer_description){const items=document.createElement('p');items.textContent='Customer item description: '+order.load.customer_description;card.append(items);}
-  if(order.load) {const weight=document.createElement('p');weight.textContent=order.load.freeMinutes!=null?`${order.load.truckClass || order.vehicle.toUpperCase()} · Estimated payload ${mass(order.load.chargeable)} kg · ${order.load.freeMinutes} minutes loading/offloading included`:`${order.load.truckClass || order.vehicle.toUpperCase()} · Original tariff booking · Estimated payload ${mass(order.load.chargeable)} kg`;card.append(weight);}
-  if(order.scheduled_at) {const time=document.createElement('p');time.textContent='Requested pickup: '+localTime(order.scheduled_at)+' · Awaiting dispatch confirmation';card.append(time);}
-  if(order.return_address) {const ret=document.createElement('p');ret.textContent='Return requested: '+order.return_address+(order.return_at?' · '+localTime(order.return_at):'')+' · Separate quote pending';card.append(ret);}
+  const paymentDetails=document.createElement('details');paymentDetails.className='customer-order-details';
+  const paymentHeading=document.createElement('summary');paymentHeading.textContent='Payment information';
+  paymentDetails.append(paymentHeading,paymentInfo);
+  if(order.counter_offer){const offer=document.createElement('p');offer.textContent=`Counteroffer: ${money(order.counter_offer)} · ${order.counter_offer_status}. ${order.counter_offer_status==='pending'?'Original fare '+money(order.price)+' remains until company approval.':order.counter_offer_status==='accepted'?'Accepted fare '+money(order.price)+'. Original fare '+money(order.original_price)+'.':'Original fare '+money(order.price)+'.'}`;infoDetails.append(offer);}
+  if(order.load?.customer_description){const items=document.createElement('p');items.textContent='Customer item description: '+order.load.customer_description;infoDetails.append(items);}
+  if(order.load) {const weight=document.createElement('p');weight.textContent=order.load.freeMinutes!=null?`${order.load.truckClass || order.vehicle.toUpperCase()} · Estimated payload ${mass(order.load.chargeable)} kg · ${order.load.freeMinutes} minutes loading/offloading included`:`${order.load.truckClass || order.vehicle.toUpperCase()} · Original tariff booking · Estimated payload ${mass(order.load.chargeable)} kg`;infoDetails.append(weight);}
+  if(order.scheduled_at) {const time=document.createElement('p');time.textContent='Requested pickup: '+localTime(order.scheduled_at)+' · Awaiting dispatch confirmation';infoDetails.append(time);}
+  if(order.return_address) {const ret=document.createElement('p');ret.textContent='Return requested: '+order.return_address+(order.return_at?' · '+localTime(order.return_at):'')+' · Separate quote pending';infoDetails.append(ret);}
   const actions = document.createElement('div'); actions.className = 'order-actions';
   const pdf = document.createElement('button'); pdf.type = 'button'; pdf.textContent = 'Download PDF Invoice'; pdf.addEventListener('click', () => downloadPDF(order));
   const wa = document.createElement('a'); wa.href = whatsapp(order); wa.target = '_blank'; wa.rel = 'noopener noreferrer'; wa.textContent = 'Send WhatsApp';
@@ -335,7 +345,13 @@ function addOrder(order, prepend = false) {
       });
     });actions.append(requestButton);
   }
-  actions.append(track, pdf, wa); card.append(head, route, meta, actions);
+  actions.append(track);
+  const moreActions=document.createElement('details');moreActions.className='customer-order-details customer-order-actions-details';
+  const moreActionsHeading=document.createElement('summary');moreActionsHeading.textContent='More actions';
+  const secondaryActions=document.createElement('div');secondaryActions.className='order-actions-secondary';
+  secondaryActions.append(pdf,wa);moreActions.append(moreActionsHeading,secondaryActions);
+  actions.append(moreActions);
+  card.append(paymentDetails,routeDetails,infoDetails,actions);
   if (prepend) container.prepend(card); else container.append(card);
 }
 
