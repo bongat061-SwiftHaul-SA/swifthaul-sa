@@ -392,7 +392,7 @@ if (app === 'driver' || app === 'company') {
       mapToggle.addEventListener('click',() => {
         mapStage.hidden = !mapStage.hidden;
         mapToggle.textContent = mapStage.hidden ? 'Show route map' : 'Hide route map';
-        if (!mapStage.hidden && map) requestAnimationFrame(() => map.resize());
+        if (!mapStage.hidden && map && mapsApi) requestAnimationFrame(() => { mapsApi.event.trigger(map,'resize'); fitRoute(); });
       });
       const trackingMap = document.createElement('div');
       trackingMap.className = 'driver-tracking-map';
