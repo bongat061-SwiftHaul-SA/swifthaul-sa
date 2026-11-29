@@ -63,7 +63,7 @@ Deno.serve(async (req: Request) => {
 
   if (req.method === "GET") {
     let query = admin.from("customer_bookings")
-      .select("waybill,owner_hash,pickup,dropoff,recipient,vehicle,price,customer_total_cents,voucher_discount_cents,voucher_code,payment_method,paid_at,completed_at,scheduled_at,return_address,status,driver_user_id,created_at,failure_reason,arrived_pickup_at,arrived_dropoff_at,assistance_requested,assistance_minutes,assistance_fee_cents,assistance_status,pickup_latitude,pickup_longitude,pickup_plus_code,pickup_geohash,dropoff_latitude,dropoff_longitude,dropoff_plus_code,dropoff_geohash,tracking_code")
+      .select("waybill,owner_hash,pickup,dropoff,recipient,vehicle,price,customer_total_cents,voucher_discount_cents,voucher_code,counter_offer,counter_offer_status,original_price,payment_method,paid_at,completed_at,scheduled_at,return_address,status,driver_user_id,created_at,failure_reason,arrived_pickup_at,arrived_dropoff_at,assistance_requested,assistance_minutes,assistance_fee_cents,assistance_status,pickup_latitude,pickup_longitude,pickup_plus_code,pickup_geohash,dropoff_latitude,dropoff_longitude,dropoff_plus_code,dropoff_geohash,tracking_code")
       .order("created_at", { ascending: false }).limit(100);
     if (isDriver) query = query.eq("driver_user_id", actorId);
     const { data, error } = await query;
@@ -152,10 +152,57 @@ Deno.serve(async (req: Request) => {
   if (typeof body.waybill !== "string" || body.waybill.length > 100) return reply(400, { error: "invalid_waybill" });
 
   const { data: order, error: orderError } = await admin.from("customer_bookings")
-    .select("waybill,owner_hash,recipient_phone,tracking_code,pickup,dropoff,recipient,status,driver_user_id,pin,pin_attempts,pin_locked_until,completed_at,failed_at,failure_reason,refunded_at,arrived_pickup_at,arrived_dropoff_at,assistance_requested,assistance_status,pickup_latitude,pickup_longitude,dropoff_latitude,dropoff_longitude,payment_method,paid_at,counter_offer_status")
+    .select("waybill,owner_hash,recipient_phone,tracking_code,pickup,dropoff,recipient,status,driver_user_id,pin,pin_attempts,pin_locked_until,completed_at,failed_at,failure_reason,refunded_at,arrived_pickup_at,arrived_dropoff_at,assistance_requested,assistance_status,pickup_latitude,pickup_longitude,dropoff_latitude,dropoff_longitude,payment_method,paid_at,counter_offer,counter_offer_status,original_price,price,customer_total_cents,voucher_discount_cents")
     .eq("waybill", body.waybill).maybeSingle();
   if (orderError) return reply(500, { error: "delivery_lookup_failed" });
   if (!order) return reply(404, { error: "delivery_not_found" });
+
+  if (isDispatcher && body.action === "counter_offer_decision") {
+    if (order.status !== "pending" || order.driver_user_id || order.refunded_at)
+      return reply(409, { error: "counter_offer_booking_not_open" });
+    if (order.counter_offer_status !== "pending" || !order.counter_offer || Number(order.counter_offer) <= 0)
+      return reply(409, { error: "no_pending_customer_counter_offer" });
+    if (body.decision !== "accepted" && body.decision !== "rejected")
+      return reply(400, { error: "choose_accept_or_reject_counter_offer" });
+
+    const accepted = body.decision === "accepted";
+    const offeredFare = Number(order.counter_offer);
+    const discountCents = Number(order.voucher_discount_cents || 0);
+    const update: Record<string, unknown> = { counter_offer_status: body.decision };
+    if (accepted) {
+      update.original_price = Number(order.original_price ?? order.price);
+      update.price = offeredFare;
+      update.customer_total_cents = Math.max(0, Math.round(offeredFare * 100 - discountCents));
+    }
+    const { data: savedOffer, error: offerError } = await admin.from("customer_bookings")
+      .update(update)
+      .eq("waybill", order.waybill)
+      .eq("status", "pending")
+      .is("driver_user_id", null)
+      .is("refunded_at", null)
+      .eq("counter_offer_status", "pending")
+      .select("waybill,counter_offer_status,price,customer_total_cents")
+      .maybeSingle();
+    if (offerError) {
+      console.error("Customer counteroffer decision failed", offerError.message);
+      return reply(500, { error: "counter_offer_decision_save_failed" });
+    }
+    if (!savedOffer) return reply(409, { error: "counter_offer_decision_changed_refresh" });
+    const { error: auditError } = await admin.from("delivery_status_events").insert({
+      waybill: order.waybill,
+      actor_user_id: actorId,
+      previous_status: "pending",
+      new_status: "pending",
+      notes: accepted ? "Dispatch accepted the customer's counteroffer" : "Dispatch rejected the customer's counteroffer",
+    });
+    if (auditError) console.error("Counteroffer audit event insert failed", auditError.message);
+    return reply(200, {
+      updated: true,
+      counter_offer_status: savedOffer.counter_offer_status,
+      price: savedOffer.price,
+      customer_total_cents: savedOffer.customer_total_cents,
+    });
+  }
 
   if (isDispatcher && body.action === "assistance_decision") {
     if (!order.assistance_requested || order.assistance_status !== "requested_pending_dispatch_confirmation")
@@ -270,7 +317,8 @@ Deno.serve(async (req: Request) => {
     });
     if(stagingTestEligibilityError)return reply(500,{error:"staging_test_driver_eligibility_check_failed"});
     const isStagingTestAssignment=stagingTestEligible===true;
-    if(isStagingTestAssignment&&(!driver.staging_test_access||!driver.staging_test_documents_due_at||new Date(driver.staging_test_documents_due_at).getTime()<=Date.now()||!driver.staging_test_access_expires_at||new Date(driver.staging_test_access_expires_at).getTime()<=Date.now()))return reply(409,{error:"staging_test_access_expired_or_not_enabled"});
+    // The staging helper is the sole authority for the two explicitly allowlisted
+    // test drivers and test customer accounts. No profile/document data is changed.
     // Payment is intentionally collected after the assigned driver accepts.
     // Assignment is therefore allowed before payment; pickup remains payment-gated.
     if(!isStagingTestAssignment&&driver.verification_status!=="approved")
@@ -348,11 +396,7 @@ Deno.serve(async (req: Request) => {
         p_driver_user_id:actorId,p_customer_owner_hash:String(order.owner_hash||"")
       });
       if(stagingError)return reply(500,{error:"staging_test_driver_eligibility_check_failed"});
-      if(stagingEligible===true){
-        const {data:testAccess,error:testAccessError}=await admin.from("driver_profiles").select("staging_test_access,staging_test_documents_due_at,staging_test_access_expires_at").eq("user_id",actorId).maybeSingle();
-        if(testAccessError)return reply(500,{error:"staging_test_access_lookup_failed"});
-        if(!testAccess?.staging_test_access||!testAccess.staging_test_documents_due_at||new Date(testAccess.staging_test_documents_due_at).getTime()<=Date.now()||!testAccess.staging_test_access_expires_at||new Date(testAccess.staging_test_access_expires_at).getTime()<=Date.now())return reply(403,{error:"staging_test_access_expired_or_not_enabled"});
-      }else{
+      if(stagingEligible!==true){
         const {data:eligible,error:eligibilityError}=await admin.rpc("driver_can_accept_work",{p_driver_user_id:actorId});
         if(eligibilityError||eligible!==true)return reply(403,{error:"driver_not_cleared_to_accept_trips"});
       }
