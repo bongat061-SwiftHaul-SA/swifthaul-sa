@@ -259,7 +259,11 @@ Deno.serve(async (req: Request) => {
         p_driver_user_id:actorId,p_customer_owner_hash:String(order.owner_hash||"")
       });
       if(stagingError)return reply(500,{error:"staging_test_driver_eligibility_check_failed"});
-      if(stagingEligible!==true){
+      if(stagingEligible===true){
+        const {data:testAccess,error:testAccessError}=await admin.from("driver_profiles").select("staging_test_access,staging_test_documents_due_at,staging_test_access_expires_at").eq("user_id",actorId).maybeSingle();
+        if(testAccessError)return reply(500,{error:"staging_test_access_lookup_failed"});
+        if(!testAccess?.staging_test_access||!testAccess.staging_test_documents_due_at||new Date(testAccess.staging_test_documents_due_at).getTime()<=Date.now()||!testAccess.staging_test_access_expires_at||new Date(testAccess.staging_test_access_expires_at).getTime()<=Date.now())return reply(403,{error:"staging_test_access_expired_or_not_enabled"});
+      }else{
         const {data:eligible,error:eligibilityError}=await admin.rpc("driver_can_accept_work",{p_driver_user_id:actorId});
         if(eligibilityError||eligible!==true)return reply(403,{error:"driver_not_cleared_to_accept_trips"});
       }
