@@ -175,6 +175,7 @@
       if (active) link.setAttribute('aria-current','page'); else link.removeAttribute('aria-current');
     });
     body.dataset.customerPage = selected;
+    syncOrderPicker();
     document.title = 'SwiftHaul SA · Customer · ' + page.current;
     if (updateUrl) {
       const params = new URLSearchParams(location.search);
