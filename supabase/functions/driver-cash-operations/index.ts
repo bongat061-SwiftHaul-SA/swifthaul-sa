@@ -55,7 +55,7 @@ Deno.serve(async (req: Request) => {
         driver_cash_held: balanceResult.data ?? [],
       });
     }
-    const [ledger, deposits, receipts] = await Promise.all([
+    const [ledger, deposits, receipts, balance] = await Promise.all([
       userClient.from("driver_cash_clearing_ledger")
         .select("id,event_key,event_type,amount_cents,waybill,description,created_at")
         .eq("driver_user_id", user.id).order("created_at", { ascending: false }).limit(100),
@@ -65,10 +65,16 @@ Deno.serve(async (req: Request) => {
       userClient.from("driver_cash_receipts")
         .select("id,waybill,amount_cents,receipt_reference,driver_confirmed_at")
         .eq("driver_user_id", user.id).order("created_at", { ascending: false }).limit(100),
+      userClient.rpc("get_driver_cash_held_balance"),
     ]);
-    if (ledger.error || deposits.error || receipts.error) return reply(503, { error: "cash_wallet_summary_unavailable" });
-    const outstanding = (ledger.data ?? []).reduce((sum, row) => sum + Number(row.amount_cents), 0);
-    return reply(200, { cash_held_cents: outstanding, ledger: ledger.data ?? [], deposits: deposits.data ?? [], receipts: receipts.data ?? [] });
+    if (ledger.error || deposits.error || receipts.error || balance.error)
+      return reply(503, { error: "cash_wallet_summary_unavailable" });
+    return reply(200, {
+      cash_held_cents: Number(balance.data ?? 0),
+      ledger: ledger.data ?? [],
+      deposits: deposits.data ?? [],
+      receipts: receipts.data ?? [],
+    });
   }
 
   const raw = await req.text();
