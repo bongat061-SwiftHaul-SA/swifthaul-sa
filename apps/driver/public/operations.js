@@ -34,7 +34,8 @@ if (app === 'driver' || app === 'company') {
   const list = document.createElement('div');
   list.className = 'operations-list';
   panel.replaceChildren(heading, refresh, message, offerPanel, deliveryPickerPanel, list, secondaryDetails);
-  let selectedDriverWaybill = '';
+  const requestedDriverWaybill = new URLSearchParams(location.search).get('waybill') || '';
+  let selectedDriverWaybill = requestedDriverWaybill;
   function syncDriverDeliveryPicker() {
     const all = [...list.querySelectorAll(':scope > .order')];
     const activeCards = all.filter(card => ['assigned','accepted','picked_up','in_transit'].includes(card.dataset.deliveryStatus));
@@ -279,6 +280,7 @@ if (app === 'driver' || app === 'company') {
       }
 
       for (const order of data.orders || []) render(order);
+      if (requestedDriverWaybill && (data.orders || []).some(order => String(order.waybill) === requestedDriverWaybill)) selectedDriverWaybill = requestedDriverWaybill;
       syncDriverDeliveryPicker();
       document.dispatchEvent(new CustomEvent('dispatches-rendered', { detail: { orders: data.orders || [] } }));
       if (app === 'driver' && historyList() && !historyList().children.length) { const empty=document.createElement('p'); empty.textContent='No completed, failed or cancelled deliveries yet.'; historyList().append(empty); }
