@@ -353,7 +353,7 @@ if (app === 'driver' || app === 'company') {
       details.append(stop('pickup', 'PICKUP', order.pickup), stop('dropoff', 'DROP-OFF', order.dropoff));
       const note = document.createElement('p');
       note.className = 'company-tracking-note';
-      note.textContent = 'Planned road route preview · this view does not represent live driver GPS or live traffic.';
+      note.textContent = 'Planned road route · live driver position appears here while sharing is active. Live traffic is not included.';
       const stage = document.createElement('div');
       stage.className = 'company-tracking-map-stage';
       const mapElement = document.createElement('div');
@@ -368,7 +368,7 @@ if (app === 'driver' || app === 'company') {
       tools.append(recenter);
       const legend = document.createElement('div');
       legend.className = 'company-tracking-legend';
-      legend.innerHTML = '<span><i class="company-pickup-dot"></i> Pickup</span><span><i class="company-dropoff-dot"></i> Drop-off</span>';
+      legend.innerHTML = '<span><i class="company-pickup-dot"></i> Pickup</span><span><i class="company-dropoff-dot"></i> Drop-off</span><span><i class="company-driver-dot"></i> Driver</span>';
       stage.append(mapElement, tools, legend);
       const liveGps = document.createElement('section');
       liveGps.className = 'company-live-gps';
@@ -391,6 +391,8 @@ if (app === 'driver' || app === 'company') {
       refreshGps.type = 'button';
       refreshGps.textContent = 'Refresh GPS';
       refreshGps.disabled = !order.driver_user_id || !['accepted','picked_up','in_transit'].includes(order.status);
+      let googleRoute = null;
+      let latestDriverPoint = null;
       const refreshLiveGps = async () => {
         if (!order.driver_user_id || !['accepted','picked_up','in_transit'].includes(order.status)) return;
         refreshGps.disabled = true;
@@ -412,6 +414,8 @@ if (app === 'driver' || app === 'company') {
             const accuracy = Number.isFinite(Number(location.accuracy_m))
               ? ' · accuracy ±' + Math.round(Number(location.accuracy_m)) + ' m' : '';
             liveGpsState.textContent = 'Live GPS · last update ' + time + accuracy;
+            latestDriverPoint = { lat: Number(location.latitude), lng: Number(location.longitude) };
+            googleRoute?.setDriverPosition(latestDriverPoint);
             mapLink.href = 'https://www.google.com/maps/search/?api=1&query=' +
               encodeURIComponent(Number(location.latitude) + ',' + Number(location.longitude));
             mapLink.hidden = false;
@@ -439,12 +443,11 @@ if (app === 'driver' || app === 'company') {
       const points = [];
       if (validPoint(pickup)) points.push([pickup.lat, pickup.lng]);
       if (validPoint(dropoff)) points.push([dropoff.lat, dropoff.lng]);
-      let googleRoute = null;
       const fitRoute = () => googleRoute?.fitRoute();
       if (points.length === 2 && window.SwiftHaulGoogleMaps) {
         window.SwiftHaulGoogleMaps.createRouteMap(mapElement, pickup, dropoff, error => {
           note.textContent = error.message + ' Live driver GPS and traffic are not included.';
-        }).then(result => { googleRoute = result; recenter.disabled = false; })
+        }).then(result => { googleRoute = result; if (latestDriverPoint) googleRoute.setDriverPosition(latestDriverPoint); recenter.disabled = false; })
           .catch(error => { note.textContent = error.message + ' Pickup and drop-off details remain visible.'; });
         recenter.addEventListener('click', fitRoute);
       } else {
