@@ -53,8 +53,7 @@
   bottomNav.className = 'customer-bottom-nav';
   bottomNav.setAttribute('aria-label','Customer navigation');
   const navItems = [
-    ['home','Home','⌂'],['book','Book','＋'],['activity','Orders','↗'],
-    ['tracking','Track','⌖'],['wallet','Wallet','R'],['account','Account','◎']
+    ['home','Home','⌂'],['book','Book','＋'],['activity','Orders','↗'],['tracking','Track','⌖']
   ];
   navItems.forEach(([key,label,icon]) => {
     const link = document.createElement('a');
@@ -67,6 +66,36 @@
     bottomNav.append(link);
   });
   root.append(bottomNav);
+  const moreButton = document.createElement('button');
+  moreButton.type = 'button';
+  moreButton.className = 'customer-bottom-nav-link customer-more-button';
+  moreButton.setAttribute('aria-expanded','false');
+  moreButton.innerHTML = '<span aria-hidden="true">•••</span><small>More</small>';
+  bottomNav.append(moreButton);
+  const morePanel = document.createElement('div');
+  morePanel.className = 'customer-more-panel';
+  morePanel.hidden = true;
+  [['wallet','Wallet','R'],['account','Account','◎']].forEach(([key,label,icon]) => {
+    const link = document.createElement('a');
+    const params = new URLSearchParams(location.search); params.set('page',key);
+    link.href = location.pathname + '?' + params.toString();
+    link.className = 'customer-more-link'; link.dataset.morePage = key;
+    link.innerHTML = '<span aria-hidden="true">'+icon+'</span><span>'+label+'</span>';
+    morePanel.append(link);
+  });
+  root.append(morePanel);
+  moreButton.addEventListener('click', () => {
+    const open = morePanel.hidden; morePanel.hidden = !open;
+    moreButton.setAttribute('aria-expanded',String(open));
+  });
+  document.addEventListener('click', event => {
+    if (!bottomNav.contains(event.target) && !morePanel.contains(event.target)) {
+      morePanel.hidden = true; moreButton.setAttribute('aria-expanded','false');
+    }
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') { morePanel.hidden = true; moreButton.setAttribute('aria-expanded','false'); }
+  });
   function render(key, updateUrl) {
     const selected = pages[key] ? key : 'home';
     const page = pages[selected];
@@ -85,6 +114,14 @@
       link.classList.toggle('is-active',active);
       if(active) link.setAttribute('aria-current','page'); else link.removeAttribute('aria-current');
     });
+    const moreActive = ['wallet','account'].includes(selected);
+    moreButton.classList.toggle('is-active',moreActive);
+    morePanel.querySelectorAll('a[data-more-page]').forEach(link => {
+      const active = link.dataset.morePage === selected;
+      link.classList.toggle('is-active',active);
+      if(active) link.setAttribute('aria-current','page'); else link.removeAttribute('aria-current');
+    });
+    morePanel.hidden = true; moreButton.setAttribute('aria-expanded','false');
     nav.querySelectorAll('a[data-page]').forEach(link => {
       const active = link.dataset.page === selected;
       link.classList.toggle('is-active', active);
