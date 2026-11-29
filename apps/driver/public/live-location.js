@@ -9,6 +9,8 @@
   let syncTimer = null;
 
   const client = () => window.swiftHaulSupabase;
+  const gpsOptions = { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 };
+
   async function locationRequest(body) {
     const supabase = client();
     if (!supabase) throw new Error("Secure account connection is unavailable.");
@@ -16,15 +18,17 @@
     if (error || data?.error) throw new Error(data?.error || error?.message || "Location sharing failed.");
     return data;
   }
+
   function stopLocal(waybill, notify = true) {
     const entry = watches.get(waybill);
-    if (entry && entry.watch !== null) navigator.geolocation.clearWatch(entry.watch);
+    if (entry?.timer) clearInterval(entry.timer);
     watches.delete(waybill);
     if (entry && notify) locationRequest({ waybill, sharing: false }).catch(() => {});
     if (entry) entry.status.textContent = "Location sharing is off.";
     if (entry) entry.start.disabled = false;
     if (entry) entry.stop.disabled = true;
   }
+
   function attach(card, order) {
     if (card.querySelector(".live-location-control")) return;
     const wrap = document.createElement("section");
@@ -32,7 +36,7 @@
     const title = document.createElement("strong");
     title.textContent = "Live location sharing";
     const explanation = document.createElement("p");
-    explanation.textContent = "Share your GPS position with this delivery’s customer and authorised dispatch staff. For dispatch-bound insurance evidence, keep GPS sharing active from acceptance while travelling to pickup and through the delivery route. Sharing stops when you turn it off or the delivery closes; a tracking gap may affect claim eligibility.";
+    explanation.textContent = "Share your GPS position with this delivery’s customer and authorised dispatch staff. Keep this screen open while travelling. Sharing stops when you turn it off or the delivery closes.";
     const status = document.createElement("p");
     status.setAttribute("role", "status");
     status.textContent = "Not sharing";
@@ -47,43 +51,69 @@
     card.append(wrap);
 
     start.addEventListener("click", () => {
-      if (!navigator.geolocation) { status.textContent = "This device does not support GPS location."; return; }
+      if (!navigator.geolocation) {
+        status.textContent = "This device does not support GPS location.";
+        return;
+      }
       if (watches.has(order.waybill)) return;
       status.textContent = "Requesting location permission…";
       start.disabled = true;
-      const publish = async position => {
+
+      const publish = async (position, entry) => {
+        if (watches.get(order.waybill) !== entry || entry.publishing) return;
+        entry.publishing = true;
         const c = position.coords;
         try {
-          await locationRequest({ waybill: order.waybill, sharing: true,
-            latitude: c.latitude, longitude: c.longitude, accuracy_m: c.accuracy });
+          await locationRequest({
+            waybill: order.waybill,
+            sharing: true,
+            latitude: c.latitude,
+            longitude: c.longitude,
+            accuracy_m: c.accuracy
+          });
+          if (watches.get(order.waybill) !== entry) return;
           status.textContent = "Sharing live location · updated " +
             new Date(position.timestamp).toLocaleTimeString("en-ZA");
           stop.disabled = false;
         } catch (error) {
           status.textContent = error.message;
           stopLocal(order.waybill, false);
+        } finally {
+          entry.publishing = false;
         }
       };
+
       const fail = error => {
-        status.textContent = error.code === 1 ? "Location permission was denied." : "GPS signal unavailable. Check device location settings.";
-        start.disabled = false;
-        stop.disabled = true;
+        status.textContent = error.code === 1
+          ? "Location permission was denied."
+          : "GPS signal unavailable. Check device location settings.";
         stopLocal(order.waybill, true);
       };
+
+      const requestFreshFix = entry => {
+        if (watches.get(order.waybill) !== entry || entry.publishing) return;
+        navigator.geolocation.getCurrentPosition(
+          position => publish(position, entry),
+          fail,
+          gpsOptions
+        );
+      };
+
       navigator.geolocation.getCurrentPosition(position => {
-        const watch = navigator.geolocation.watchPosition(p => {
-          const current = watches.get(order.waybill);
-          if (!current || Date.now() - current.lastSent < 8000) return;
-          current.lastSent = Date.now();
-          publish(p);
-        }, fail, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
-        watches.set(order.waybill, { watch, status, start, stop, lastSent: Date.now() });
+        const entry = { timer: null, status, start, stop, publishing: false };
+        watches.set(order.waybill, entry);
         stop.disabled = false;
-        publish(position);
-      }, fail, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
+        publish(position, entry);
+        // getCurrentPosition is polled as a heartbeat as well as an initial fix.
+        // This continues uploads when watchPosition would remain silent because
+        // a stationary device has not moved enough to trigger another callback.
+        entry.timer = setInterval(() => requestFreshFix(entry), 8000);
+      }, fail, gpsOptions);
     });
+
     stop.addEventListener("click", () => stopLocal(order.waybill));
   }
+
   async function sync() {
     if (!enabled || document.body.dataset.guestPreview === "true") return;
     const supabase = client();
@@ -92,16 +122,21 @@
     if (error || !Array.isArray(data?.orders)) return;
     const cards = [...document.querySelectorAll("#dispatches .operations-list .order")];
     for (const order of data.orders) {
-      if (!activeStatuses.has(order.status)) { stopLocal(order.waybill); continue; }
+      if (!activeStatuses.has(order.status)) {
+        stopLocal(order.waybill);
+        continue;
+      }
       const card = cards.find(item => item.querySelector("h3")?.textContent === order.waybill);
       if (card) attach(card, order);
     }
   }
+
   document.addEventListener("account-ready", () => {
     enabled = true;
     sync();
     syncTimer = setInterval(sync, 15000);
   });
+
   const clear = () => {
     enabled = false;
     if (syncTimer) clearInterval(syncTimer);
