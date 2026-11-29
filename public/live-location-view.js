@@ -85,7 +85,7 @@
         const ageMs = Date.now() - new Date(p.updated_at).getTime();
         status.dataset.state = ageMs > 60000 ? "stale" : "live";
         status.textContent = "Location updated " + new Date(p.updated_at).toLocaleTimeString("en-ZA") + (ageMs > 60000 ? " · update may be delayed" : "") +
-          (p.accuracy_m == null ? "" : " · GPS accuracy ±" + Math.round(p.accuracy_m) + " m");
+          (p.accuracy_m == null ? "" : " · GPS accuracy ±" + Math.round(p.accuracy_m) + " m") + (hasPickup && hasDropoff ? " · Dashed line is a location overview, not turn-by-turn road directions." : "");
       } catch (error) { status.dataset.state = "error"; status.textContent = error.message; }
     };
     button.addEventListener("click", () => {
