@@ -27,11 +27,23 @@ Deno.serve(async(req:Request)=>{
  if(b.paid_at||b.refunded_at||["cancelled","delivered"].includes(b.status)||b.counter_offer_status==="pending")return reply(409,{error:"booking_not_payable"});
  if(b.payment_method==="cash")return reply(409,{error:"cash_payment_already_selected"});
  if(!["dispatch","card"].includes(String(b.payment_method)))return reply(409,{error:"booking_payment_choice_not_available"});
- const {data:pendingPayments,error:pendingError}=await db.from("payment_transactions").select("id").eq("booking_waybill",b.waybill).eq("status","pending").limit(1);
- if(pendingError)return reply(503,{error:"pending_payment_lookup_failed"});
- if(pendingPayments?.length)return reply(409,{error:"paystack_payment_already_in_progress"});
  const amountCents=b.customer_total_cents==null?Math.round(Number(b.price)*100):Number(b.customer_total_cents);
  if(!Number.isSafeInteger(amountCents)||amountCents<100||amountCents>100000000)return reply(422,{error:"invalid_booking_amount"});
+ const {data:pendingPayments,error:pendingError}=await db.from("payment_transactions")
+   .select("id,provider,provider_reference,amount,paystack_access_code")
+   .eq("booking_waybill",b.waybill).eq("status","pending").limit(1);
+ if(pendingError)return reply(503,{error:"pending_payment_lookup_failed"});
+ if(pendingPayments?.length){
+   const pending=pendingPayments[0];
+   if(pending.provider!=="paystack"||Math.round(Number(pending.amount)*100)!==amountCents)
+     return reply(409,{error:"another_payment_is_pending_contact_dispatch_if_needed"});
+   if(!pending.paystack_access_code||!pending.provider_reference)
+     return reply(409,{error:"existing_paystack_checkout_cannot_be_resumed_contact_dispatch"});
+   return reply(200,{provider:"paystack",currency:"ZAR",amount_cents:amountCents,
+     reference:pending.provider_reference,
+     authorization_url:"https://checkout.paystack.com/"+encodeURIComponent(pending.paystack_access_code),
+     access_code:pending.paystack_access_code,mode:"sandbox",resumed:true});
+ }
  const mode="sandbox";
  const reference="sh_"+crypto.randomUUID().replaceAll("-","");
  const callback=Deno.env.get("SWIFTHAUL_CUSTOMER_URL");
