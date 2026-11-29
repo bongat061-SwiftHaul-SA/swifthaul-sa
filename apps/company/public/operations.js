@@ -71,7 +71,7 @@ if (app === 'driver' || app === 'company') {
         empty.textContent = 'No deliveries are currently assigned to this account.';
         list.append(empty);
       }
-      for (const order of data.orders || []) render(order, data.driverOrderCounts || {}, data.orders || [], data.fleetRouteStops || [], data.approvedDrivers || []);
+      for (const order of data.orders || []) render(order, data.driverOrderCounts || {}, data.orders || [], data.fleetRouteStops || [], data.approvedDrivers || [], data.stagingTestDrivers || []);
       message.textContent = '';
     } catch (error) {
       if (current === requestNumber) message.textContent = error.message || 'Unable to load deliveries.';
@@ -102,7 +102,7 @@ if (app === 'driver' || app === 'company') {
     return button;
   }
 
-  function render(order, driverOrderCounts = {}, allOrders = [], fleetRouteStops = [], approvedDrivers = []) {
+  function render(order, driverOrderCounts = {}, allOrders = [], fleetRouteStops = [], approvedDrivers = [], stagingTestDrivers = []) {
     const card = document.createElement('article');
     card.className = 'order';
   card.dataset.deliveryStatus = order.status || '';
@@ -129,7 +129,7 @@ if (app === 'driver' || app === 'company') {
     }
     if(app==='company'&&order.driver_user_id){
       const assigned=document.createElement('p');
-      const selectedDriver=approvedDrivers.find(d=>d.user_id===order.driver_user_id);
+      const selectedDriver=[...approvedDrivers,...stagingTestDrivers].find(d=>d.user_id===order.driver_user_id);
       assigned.textContent='Assigned driver account: '+(selectedDriver?.user_profiles?.full_name||'Driver')+' · '+order.driver_user_id;
       card.append(assigned);
     }
@@ -420,12 +420,14 @@ if (app === 'driver' || app === 'company') {
     } else if (!['delivered', 'failed', 'cancelled'].includes(order.status)) {
       const form = document.createElement('form');
       const label = document.createElement('label');
-      label.textContent = 'Select an approved, cleared driver';
+      label.textContent = 'Select an approved driver or staging-only test driver';
       const id = document.createElement('select');
       id.required = true;
       const placeholder=document.createElement('option');
       placeholder.value='';
-      placeholder.textContent=approvedDrivers.length?'Choose approved driver':'No approved and cleared drivers available';
+      const allowStagingTestDrivers=['b83c79d6-bed3-4af3-bced-5357f3e66667','8ee9bb78-36f7-4fcd-939c-94948ec18a15'].includes(String(order.owner_hash||''));
+      const availableStagingDrivers=allowStagingTestDrivers?stagingTestDrivers:[];
+      placeholder.textContent=(approvedDrivers.length||availableStagingDrivers.length)?'Choose a driver':'No eligible drivers available';
       id.append(placeholder);
       for(const driver of approvedDrivers){
         const option=document.createElement('option');
@@ -434,11 +436,18 @@ if (app === 'driver' || app === 'company') {
         option.textContent=name+' · '+String(driver.vehicle_type||'Vehicle not recorded')+' · '+driver.user_id;
         id.append(option);
       }
+      for(const driver of availableStagingDrivers){
+        const option=document.createElement('option');
+        option.value=driver.user_id;
+        const name=driver.user_profiles?.full_name||'Test driver';
+        option.textContent=name+' · STAGING TEST ONLY · '+String(driver.vehicle_type||'Vehicle not recorded')+' · '+driver.user_id;
+        id.append(option);
+      }
       label.append(id);
       const submit = document.createElement('button');
       submit.type = 'submit';
       submit.textContent = 'Assign selected driver';
-      submit.disabled=approvedDrivers.length===0;
+      submit.disabled=approvedDrivers.length===0&&availableStagingDrivers.length===0;
       form.append(label, submit);
       form.addEventListener('submit', event => {
         event.preventDefault();
