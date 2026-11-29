@@ -220,3 +220,14 @@ body[data-app="company"] #dispatches .operations-list .order form button{min-hei
 body[data-app="company"] #dispatches .operations-list .order form button:disabled{opacity:.55;cursor:wait}
 body[data-app="company"] #dispatches .dispatch-assignment-status{grid-column:1/-1;margin:0;color:var(--muted);font-size:12px;line-height:1.6;overflow-wrap:anywhere}
 @media(max-width:560px){body[data-app="company"] #dispatches .operations-list .order form{grid-template-columns:minmax(0,1fr)}body[data-app="company"] #dispatches .operations-list .order form button{width:100%;white-space:normal}}
+
+/* Admin counteroffer review: separate fare decision from driver assignment. */
+body[data-app="company"] #dispatches .dispatch-counteroffer-review{margin:14px 0;padding:16px;border:1px solid #c7d1d8;border-left:4px solid #8b9aa8;border-radius:12px;background:#f7f9fb}
+body[data-app="company"] #dispatches .dispatch-counteroffer-review h4{margin:0 0 8px;color:#1d2c3b;font-size:15px}
+body[data-app="company"] #dispatches .dispatch-counteroffer-review p{margin:7px 0;color:#465565;font-size:13px;line-height:1.55}
+body[data-app="company"] #dispatches .dispatch-counteroffer-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+body[data-app="company"] #dispatches .dispatch-counteroffer-actions button{min-height:44px;padding:10px 15px;border-radius:9px}
+body[data-app="company"] #dispatches .dispatch-counteroffer-actions button:first-child{background:#173d31;color:#fff;border-color:#173d31}
+body[data-app="company"] #dispatches .dispatch-counteroffer-actions button:last-child{background:#fff;color:#344252;border:1px solid #c7d1d8}
+body[data-app="company"] #dispatches .dispatch-counteroffer-result{margin:12px 0;padding:10px 12px;border-radius:9px;background:#f1f4f6;color:#344252;font-size:13px}
+@media(max-width:560px){body[data-app="company"] #dispatches .dispatch-counteroffer-actions{display:grid;grid-template-columns:1fr}body[data-app="company"] #dispatches .dispatch-counteroffer-actions button{width:100%}}
