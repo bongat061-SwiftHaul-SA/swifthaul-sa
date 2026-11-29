@@ -2,7 +2,7 @@
   if (document.body.dataset.app !== "driver") return;
   const activeStatuses = new Set(["accepted", "picked_up", "in_transit"]);
   const style = document.createElement("style");
-  style.textContent = ".live-location-control{margin-top:14px;padding:14px;border:1px solid #dbe7df;border-radius:16px;background:#f7faf7}.live-location-control strong{display:block;color:#173d31}.live-location-control p{font-size:13px;color:#60746a;line-height:1.5}.live-location-control button{margin:4px 8px 0 0;padding:10px 14px;border:0;border-radius:10px;background:#173d31;color:#fff;font-weight:700}.live-location-control button:disabled{opacity:.5}.live-location-control button+button{background:#e8eeea;color:#173d31}";
+  style.textContent = ".live-location-control{margin-top:14px;padding:14px;border:1px solid #d9dde3;border-radius:16px;background:#f7f8fa}.live-location-control strong{display:block;color:#202832}.live-location-control p{font-size:13px;color:#626d79;line-height:1.5}.live-location-control button{margin:4px 8px 0 0;padding:10px 14px;border:1px solid #303944;border-radius:10px;background:#303944;color:#fff;font-weight:700}.live-location-control button:disabled{opacity:.5}.live-location-control button+button{background:#e9edf1;color:#303944;border-color:#d5dbe2}";
   document.head.append(style);
   const watches = new Map();
   let enabled = false;
