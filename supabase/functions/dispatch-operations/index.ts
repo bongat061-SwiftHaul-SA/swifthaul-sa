@@ -252,8 +252,14 @@ Deno.serve(async (req: Request) => {
   };
   if (typeof body.action === "string" && transitions[body.action]) {
     if(body.action==="accept"){
-      const {data:eligible,error:eligibilityError}=await admin.rpc("driver_can_accept_work",{p_driver_user_id:actorId});
-      if(eligibilityError||eligible!==true)return reply(403,{error:"driver_not_cleared_to_accept_trips"});
+      const {data:stagingEligible,error:stagingError}=await admin.rpc("staging_driver_test_job_eligible",{
+        p_driver_user_id:actorId,p_customer_owner_hash:String(order.owner_hash||"")
+      });
+      if(stagingError)return reply(500,{error:"staging_test_driver_eligibility_check_failed"});
+      if(stagingEligible!==true){
+        const {data:eligible,error:eligibilityError}=await admin.rpc("driver_can_accept_work",{p_driver_user_id:actorId});
+        if(eligibilityError||eligible!==true)return reply(403,{error:"driver_not_cleared_to_accept_trips"});
+      }
     }
     const transition = transitions[body.action];
     if(body.action==="pickup"&&!order.arrived_pickup_at)return reply(409,{error:"confirm_arrived_at_pickup_first"});
