@@ -15,9 +15,9 @@
   "orientation": "any",
   "icons": [
     {
-      "src": "/icon.svg",
+      "src": "/favicon.webp",
       "sizes": "any",
-      "type": "image/svg+xml",
+      "type": "image/webp",
       "purpose": "any maskable"
     }
   ]
