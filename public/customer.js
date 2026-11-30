@@ -361,7 +361,21 @@ async function startPaystackPageCheckout(order, button) {
     const client = window.swiftHaulSupabase;
     if (!client) throw new Error('Customer sign-in connection is unavailable.');
     const { data, error } = await client.functions.invoke('paystack-payment-initialize', { body: { waybill: order.waybill } });
-    if (error || !data || data.error) throw new Error(data?.error || error?.message || 'Unable to prepare Paystack checkout.');
+    if (data?.payment_confirmed === true) {
+      await loadOrders();
+      report('Your Paystack payment is already confirmed. Your booking has been refreshed.');
+      return;
+    }
+    if (error || !data || data.error) {
+      const recoveryMessages = {
+        existing_paystack_payment_is_still_processing_do_not_start_another_payment: 'Paystack still reports the previous payment as processing. No new charge was started. Please wait a few minutes and try again.',
+        existing_paystack_payment_could_not_be_verified_retry_later: 'We could not verify the previous Paystack attempt safely. No new charge was started. Please try again shortly.',
+        payment_verified_but_booking_confirmation_needs_retry: 'Paystack reports a successful payment, but SwiftHaul could not finish updating the booking. Please retry shortly; do not pay again.',
+        payment_already_confirmed_refresh_bookings: 'Your payment is already confirmed. Refresh your bookings.',
+        payment_verified_booking_state_changed_refresh_bookings: 'Paystack reports a successful payment. Refresh your bookings before taking another action.'
+      };
+      throw new Error(recoveryMessages[data?.error] || data?.error || error?.message || 'Unable to prepare Paystack checkout.');
+    }
     if (data.provider !== 'paystack' || data.currency !== 'ZAR' || data.mode !== 'sandbox' ||
         typeof data.authorization_url !== 'string' || !data.authorization_url.startsWith('https://checkout.paystack.com/')) {
       throw new Error('Paystack returned an invalid sandbox checkout response.');
