@@ -1,6 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2.49.1";
 
-export type NotificationEvent = "order_dispatched" | "delivery_otp" | "document_expiry" | "payout_success" | "document_rejected" | "sos_alert" | "driver_en_route_pickup" | "driver_arrived_pickup" | "driver_en_route_dropoff" | "driver_arrived_dropoff";
+export type NotificationEvent = "order_dispatched" | "delivery_otp" | "document_expiry" | "payout_success" | "document_rejected" | "sos_alert" | "driver_en_route_pickup" | "driver_arrived_pickup" | "driver_en_route_dropoff" | "driver_arrived_dropoff" | "delivery_completed";
 export type RecipientType = "sender" | "recipient" | "driver";
 
 export function formatSAPhoneNumber(input: string): string {
@@ -72,6 +72,7 @@ export function plainTextFor(event: NotificationEvent, payload: Record<string, u
     case "driver_arrived_pickup": return "SwiftHaul: Your driver has arrived at the pickup address for delivery " + p("waybill") + ".";
     case "driver_en_route_dropoff": return "SwiftHaul: Your parcel has been collected. Your driver is on the way to the delivery address for " + p("waybill") + ".";
     case "driver_arrived_dropoff": return "SwiftHaul: Your driver has arrived at the delivery address for " + p("waybill") + ".";
+    case "delivery_completed": return "SwiftHaul: Delivery " + p("waybill") + " is complete. The recipient PIN was verified and your parcel has been marked delivered. Thank you for choosing SwiftHaul SA."
   }
 }
 
