@@ -5,6 +5,6 @@
 <path d="M177 211h142l36 46H155z" fill="url(#cyan)"/><path d="M190 223h55v29h-70zm67 0h55l23 29h-78z" fill="#08213a"/>
 <circle cx="161" cy="375" r="24" fill="#071426" stroke="#38bdf8" stroke-width="10"/><circle cx="339" cy="375" r="24" fill="#071426" stroke="#38bdf8" stroke-width="10"/>
 <path d="M106 145h300" stroke="#fff" stroke-width="10" stroke-linecap="round" opacity=".92"/><path d="M106 145h100" stroke="#16a34a" stroke-width="10" stroke-linecap="round"/><path d="M306 145h100" stroke="#de3831" stroke-width="10" stroke-linecap="round"/>
-<text x="256" y="112" text-anchor="middle" fill="#fff" font-family="Arial,sans-serif" font-size="35" font-weight="800" letter-spacing="5">SWIFTHAUL</text>
-<text x="256" y="438" text-anchor="middle" fill="#bae6fd" font-family="Arial,sans-serif" font-size="25" font-weight="800" letter-spacing="5">SOUTH AFRICA</text>
+<text x="256" y="112" text-anchor="middle" fill="#fff" font-family="Arial,sans-serif" font-size="26" font-weight="800" letter-spacing="2.5">SWIFTHAUL//SA</text>
+<text x="256" y="438" text-anchor="middle" fill="#bae6fd" font-family="Arial,sans-serif" font-size="18" font-weight="800" letter-spacing="2.2">MOVE • DELIVER • GROW</text>
 </svg>
