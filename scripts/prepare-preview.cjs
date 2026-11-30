@@ -26,6 +26,9 @@ copy('public', '');
 copy('index.html', 'index.html');
 copy('investor-login.html', 'investor-login.html');
 copy('icon.svg', 'icon.svg');
+// Brand assets live at the repository root and must be copied into Deploy Preview output.
+copy('swifthaul-logo.webp', 'swifthaul-logo.webp');
+copy('favicon.webp', 'favicon.webp');
 copy('manifest.webmanifest', 'manifest.webmanifest');
 copy('sw.js', 'sw.js');
 copy('offline.html', 'offline.html');
