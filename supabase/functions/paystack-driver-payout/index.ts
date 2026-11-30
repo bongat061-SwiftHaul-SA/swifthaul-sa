@@ -19,23 +19,6 @@ Deno.serve(async(req:Request)=>{
  const id=String(b.request_id||"");if(!/^[0-9a-f-]{36}$/i.test(id))return reply(400,{error:"invalid_payout_request"});
  const {data:request,error:re}=await db.from("driver_payout_requests").select("id,driver_user_id,amount_cents,bank_name,account_holder,account_number_aesgcm,account_type,status").eq("id",id).maybeSingle();
  if(re)return reply(503,{error:"payout_request_lookup_failed"});if(!request)return reply(404,{error:"payout_request_not_found"});if(request.status!=="approved")return reply(409,{error:"payout_must_be_approved_first"});
- const {data:cashRows,error:cashError}=await db.from("driver_cash_clearing_ledger").select("amount_cents").eq("driver_user_id",request.driver_user_id);
- if(cashError)return reply(503,{error:"driver_cash_liability_lookup_failed"});
- const outstandingCash=(cashRows??[]).reduce((sum,row)=>sum+Number(row.amount_cents||0),0);
- if(outstandingCash>0)return reply(409,{error:"cash_reconciliation_required",outstanding_cash_cents:outstandingCash,detail:"Outstanding customer cash must be reconciled by Company Admin before a Paystack driver transfer can be sent."});
- if(typeof request.account_number_aesgcm!=="string"||!request.account_number_aesgcm.startsWith("v1:"))return reply(409,{error:"encrypted_payout_bank_details_unavailable"});
- const {data:keyText,error:keyError}=await db.rpc("get_driver_pii_aes256_gcm_key");
- if(keyError||typeof keyText!=="string")return reply(503,{error:"payout_encryption_key_unavailable"});
- const fromB64=(v:string)=>Uint8Array.from(atob(v),c=>c.charCodeAt(0));
- const parts=request.account_number_aesgcm.split(":");
- if(parts.length!==3||parts[0]!=="v1")return reply(409,{error:"encrypted_payout_bank_details_invalid"});
- let accountNumber:string;
- try{
-  const key=await crypto.subtle.importKey("raw",fromB64(keyText),{name:"AES-GCM"},false,["decrypt"]);
-  const plain=await crypto.subtle.decrypt({name:"AES-GCM",iv:fromB64(parts[1]),tagLength:128},key,fromB64(parts[2]));
-  accountNumber=new TextDecoder().decode(plain);
- }catch{return reply(409,{error:"encrypted_payout_bank_details_invalid"});}
- if(!/^[0-9]{6,20}$/.test(accountNumber))return reply(409,{error:"decrypted_payout_bank_details_invalid"});
  const {data:prior,error:priorError}=await db.from("paystack_driver_payout_records").select("*").eq("payout_request_id",id).order("attempt_number",{ascending:false}).limit(1);
  if(priorError)return reply(503,{error:"payout_history_lookup_failed"});
  if(String(b.action||"")==="verify"){
@@ -64,6 +47,23 @@ Deno.serve(async(req:Request)=>{
   return reply(200,{status:providerStatus,reference:existing.reference,transfer_code:provider.transfer_code||null,reconciled:true});
  }
  if(prior?.[0]&&["initiating","pending","success"].includes(prior[0].status))return reply(200,{status:prior[0].status,reference:prior[0].reference,already_submitted:true});
+ const {data:cashRows,error:cashError}=await db.from("driver_cash_clearing_ledger").select("amount_cents").eq("driver_user_id",request.driver_user_id);
+ if(cashError)return reply(503,{error:"driver_cash_liability_lookup_failed"});
+ const outstandingCash=(cashRows??[]).reduce((sum,row)=>sum+Number(row.amount_cents||0),0);
+ if(outstandingCash>0)return reply(409,{error:"cash_reconciliation_required",outstanding_cash_cents:outstandingCash,detail:"Outstanding customer cash must be reconciled by Company Admin before a Paystack driver transfer can be sent."});
+ if(typeof request.account_number_aesgcm!=="string"||!request.account_number_aesgcm.startsWith("v1:"))return reply(409,{error:"encrypted_payout_bank_details_unavailable"});
+ const {data:keyText,error:keyError}=await db.rpc("get_driver_pii_aes256_gcm_key");
+ if(keyError||typeof keyText!=="string")return reply(503,{error:"payout_encryption_key_unavailable"});
+ const fromB64=(v:string)=>Uint8Array.from(atob(v),c=>c.charCodeAt(0));
+ const parts=request.account_number_aesgcm.split(":");
+ if(parts.length!==3||parts[0]!=="v1")return reply(409,{error:"encrypted_payout_bank_details_invalid"});
+ let accountNumber:string;
+ try{
+  const key=await crypto.subtle.importKey("raw",fromB64(keyText),{name:"AES-GCM"},false,["decrypt"]);
+  const plain=await crypto.subtle.decrypt({name:"AES-GCM",iv:fromB64(parts[1]),tagLength:128},key,fromB64(parts[2]));
+  accountNumber=new TextDecoder().decode(plain);
+ }catch{return reply(409,{error:"encrypted_payout_bank_details_invalid"});}
+ if(!/^[0-9]{6,20}$/.test(accountNumber))return reply(409,{error:"decrypted_payout_bank_details_invalid"});
  const {data:driver,error:driverError}=await db.from("driver_profiles").select("user_id").eq("user_id",request.driver_user_id).maybeSingle();
  if(driverError||!driver)return reply(503,{error:"driver_profile_lookup_failed"});
  // Reuse a recipient only for a retry of this exact payout request. A new payout uses the bank details the driver supplied for that request.
