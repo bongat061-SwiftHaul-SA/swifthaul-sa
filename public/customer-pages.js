@@ -1,6 +1,14 @@
 (() => {
   const body = document.body;
   if (body.dataset.app !== 'customer') return;
+
+  // Normalize the legacy direct-file URL to the Customer app directory URL.
+  if (/\/customer\.html$/i.test(location.pathname)) {
+    const canonical = new URL('./', location.href);
+    canonical.search = location.search;
+    canonical.hash = location.hash;
+    history.replaceState(history.state, '', canonical.pathname + canonical.search + canonical.hash);
+  }
   const workspace = document.getElementById('workspace');
   const root = workspace?.querySelector('main.page');
   if (!root) return;
@@ -19,7 +27,7 @@
   const home = document.createElement('section');
   home.className = 'customer-home';
   home.id = 'customer-home';
-  home.innerHTML = '<div class="customer-home-intro"><span class="customer-kicker">YOUR CUSTOMER SPACE</span><h2>What can we move for you?</h2><p>Book a pickup, then follow your delivery from one simple place.</p><a class="customer-book-cta" href="?page=book"><span><small>READY WHEN YOU ARE</small><strong>Book a delivery</strong></span><b aria-hidden="true">→</b></a></div>';
+  home.innerHTML = '<div class="customer-home-intro"><span class="customer-kicker">YOUR CUSTOMER SPACE</span><h2>What can we move for you?</h2><p>Book a pickup, then follow your delivery from one simple place.</p><a class="customer-book-cta" data-page="book" href="?page=book"><span><small>READY WHEN YOU ARE</small><strong>Book a delivery</strong></span><b aria-hidden="true">→</b></a></div>';
   grid.before(home);
   const profileWelcome = document.createElement('div');
   profileWelcome.className = 'customer-profile-welcome';
@@ -125,6 +133,7 @@
     link.href = location.pathname + '?' + params.toString();
     link.className = 'customer-bottom-nav-link';
     link.dataset.navPage = key;
+    link.dataset.page = key;
     link.innerHTML = '<span aria-hidden="true">'+icon+'</span><small>'+label+'</small>';
     bottomNav.append(link);
   });
@@ -142,7 +151,7 @@
     const link = document.createElement('a');
     const params = new URLSearchParams(location.search); params.set('page',key);
     link.href = location.pathname + '?' + params.toString();
-    link.className = 'customer-more-link'; link.dataset.morePage = key;
+    link.className = 'customer-more-link'; link.dataset.morePage = key; link.dataset.page = key;
     link.innerHTML = '<span aria-hidden="true">'+icon+'</span><span>'+label+'</span>';
     morePanel.append(link);
   });
@@ -209,9 +218,11 @@
     }
     window.scrollTo({ top:0, behavior:'instant' });
   }
-  root.addEventListener('click', event => {
+  document.addEventListener('click', event => {
     const link = event.target.closest('a[data-page]');
-    if (!link || !root.contains(link)) return;
+    if (!link || link.target === '_blank' || event.defaultPrevented) return;
+    const destination = new URL(link.href, location.href);
+    if (destination.origin !== location.origin) return;
     event.preventDefault();
     render(link.dataset.page || 'home', true);
   });
