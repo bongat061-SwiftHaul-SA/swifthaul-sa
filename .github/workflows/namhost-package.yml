@@ -39,9 +39,27 @@ jobs:
           test -f staging/dist/public/map-core.js
           test -f staging/dist/live-location-view.js
           echo "All three app folders and shared map modules are present."
-      - name: Create Namhost ZIP archive
+      - name: Create safe Namhost app-only ZIP archive
         working-directory: staging/dist
-        run: zip -qr "$GITHUB_WORKSPACE/swifthaul-namhost-apps.zip" .
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > README-NAMHOST.txt <<'EOF'
+          SwiftHaul SA app-only package
+          
+          Upload the customer/, driver/, company/, public/ folders and live-location-view.js
+          into the existing httpdocs directory on Namhost.
+          
+          Do NOT replace the existing root landing page, index.php, web.config, .user.ini,
+          App_Data, or any existing backups.
+          
+          Customer entry: /customer/
+          Driver entry: /driver/
+          Company Admin entry: /company/
+          
+          Each app folder contains index.html as its directory entry point.
+          EOF
+          zip -qr "$GITHUB_WORKSPACE/swifthaul-namhost-apps.zip" customer driver company public live-location-view.js README-NAMHOST.txt
       - name: Upload ZIP artifact
         uses: actions/upload-artifact@v4
         with:
