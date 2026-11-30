@@ -14,6 +14,25 @@
     if (error || data?.error) throw new Error(data?.detail || data?.error || error?.message || "Payout request failed.");
     return data;
   }
+  async function verifyPaystackTransfer(request, actionButton) {
+    if (busy) return;
+    busy = true;
+    if (actionButton) actionButton.disabled = true;
+    status.textContent = "Checking the transfer directly with Paystack…";
+    try {
+      const client = window.swiftHaulSupabase;
+      const { data, error } = await client.functions.invoke("paystack-driver-payout", { method: "POST", body: { request_id: request.id, action: "verify" } });
+      if (error || data?.error) throw new Error(data?.detail || data?.error || error?.message || "Paystack status could not be checked.");
+      status.textContent = data.reconciled
+        ? "Paystack confirmed " + data.status + " · " + data.reference + ". The payout record has been reconciled."
+        : "Paystack status: " + String(data.provider_status || data.status || "still processing") + " · " + String(data.detail || "No payout state was changed. Check again later.");
+    } catch (error) {
+      status.textContent = error.message || "Paystack status could not be checked. Do not initiate another transfer.";
+    } finally {
+      busy = false;
+      await load();
+    }
+  }
   async function paystackTransfer(request, actionButton) {
     if (busy) return;
     busy = true;
@@ -75,7 +94,8 @@
         card.append(button("Reject and release funds", () => review(payout.id, "reject")));
       } else if (payout.status === "approved") {
         if (transfer && ["initiating", "pending"].includes(transfer.status)) {
-          card.append(el("p", "Transfer is processing. Do not start a second payment. The request changes to Paid after Paystack confirms the transfer."));
+          card.append(el("p", "Transfer is processing or awaiting confirmation. Do not start a second payment."));
+          card.append(button("Check Paystack status", actionButton => verifyPaystackTransfer(payout, actionButton)));
         } else if (transfer?.status === "success") {
           card.append(el("p", "Paystack reports success. Waiting for the signed webhook to confirm and close this payout request."));
         } else {
