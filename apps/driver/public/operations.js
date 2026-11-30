@@ -709,12 +709,18 @@ if (app === 'driver' || app === 'company') {
           card.append(form);
         } else {
           const form = document.createElement('form');
+          const cameraLabel = document.createElement('label');
+          cameraLabel.textContent = 'Take a photo with your camera';
+          const camera = document.createElement('input');
+          camera.type = 'file';
+          camera.accept = 'image/*';
+          camera.setAttribute('capture', 'environment');
+          cameraLabel.append(camera);
           const fileLabel = document.createElement('label');
-          fileLabel.textContent = 'Proof-of-delivery photo (JPEG, PNG or WebP; max 10 MB)';
+          fileLabel.textContent = 'Or choose an existing photo';
           const file = document.createElement('input');
           file.type = 'file';
           file.accept = 'image/jpeg,image/png,image/webp';
-          file.required = true;
           fileLabel.append(file);
           const recipientLabel = document.createElement('label');
           recipientLabel.textContent = 'Recipient name (optional)';
@@ -728,11 +734,11 @@ if (app === 'driver' || app === 'company') {
           notesLabel.append(notes);
           const submit = document.createElement('button');
           submit.type = 'submit';
-          submit.textContent = 'Upload proof photo';
-          form.append(fileLabel, recipientLabel, notesLabel, submit);
+          submit.textContent = 'Save proof photo';
+          form.append(cameraLabel, fileLabel, recipientLabel, notesLabel, submit);
           form.addEventListener('submit', async event => {
             event.preventDefault();
-            const selected = file.files?.[0];
+            const selected = camera.files?.[0] || file.files?.[0];
             if (!selected) return;
             if (selected.size > 10 * 1024 * 1024) {
               message.textContent = 'Choose an image smaller than 10 MB.';
