@@ -37,12 +37,37 @@ Deno.serve(async(req:Request)=>{
    const pending=pendingPayments[0];
    if(pending.provider!=="paystack"||Math.round(Number(pending.amount)*100)!==amountCents)
      return reply(409,{error:"another_payment_is_pending_contact_dispatch_if_needed"});
-   if(!pending.paystack_access_code||!pending.provider_reference)
-     return reply(409,{error:"existing_paystack_checkout_cannot_be_resumed_contact_dispatch"});
-   return reply(200,{provider:"paystack",currency:"ZAR",amount_cents:amountCents,
-     reference:pending.provider_reference,
-     authorization_url:"https://checkout.paystack.com/"+encodeURIComponent(pending.paystack_access_code),
-     access_code:pending.paystack_access_code,mode:"sandbox",resumed:true});
+   if(!pending.provider_reference)
+     return reply(409,{error:"existing_paystack_payment_reference_missing_contact_dispatch"});
+   // Never reuse a saved checkout access code. First ask Paystack for the
+   // authoritative state of the original reference to prevent duplicate charges.
+   const verification=await fetch("https://api.paystack.co/transaction/verify/"+encodeURIComponent(pending.provider_reference),{
+     headers:{Authorization:"Bearer "+secret},signal:AbortSignal.timeout(12000)
+   });
+   const verified=await verification.json().catch(()=>null);
+   if(!verification.ok||verified?.status!==true||verified?.data?.reference!==pending.provider_reference)
+     return reply(503,{error:"existing_paystack_payment_could_not_be_verified_retry_later"});
+   const providerStatus=String(verified.data.status||"").toLowerCase();
+   if(providerStatus==="success"){
+     if(verified.data.currency!=="ZAR"||Number(verified.data.amount)!==amountCents)
+       return reply(409,{error:"verified_paystack_payment_details_do_not_match_contact_dispatch"});
+     const {data:applied,error:applyError}=await db.rpc("apply_paystack_payment",{
+       p_payment_id:pending.id,p_reference:pending.provider_reference,p_amount_cents:amountCents,
+       p_payload:{source:"customer_checkout_recovery",reference:pending.provider_reference,status:providerStatus,currency:verified.data.currency,amount:verified.data.amount}
+     });
+     if(applyError)return reply(503,{error:"payment_verified_but_booking_confirmation_needs_retry"});
+     if(applied!==true)return reply(409,{error:"payment_verified_booking_state_changed_refresh_bookings"});
+     return reply(409,{error:"payment_already_confirmed_refresh_bookings"});
+   }
+   if(!["abandoned","failed"].includes(providerStatus))
+     return reply(409,{error:"existing_paystack_payment_is_still_processing_do_not_start_another_payment"});
+   // Paystack confirms the old attempt is terminal and unsuccessful. Retire
+   // it before creating a new unique reference; the pending-per-booking index
+   // prevents concurrent checkout attempts.
+   const {data:retired,error:retireError}=await db.from("payment_transactions")
+     .update({status:"failed",updated_at:new Date().toISOString(),raw_itn:{source:"checkout_recovery",verified_status:providerStatus,reference:pending.provider_reference}})
+     .eq("id",pending.id).eq("status","pending").select("id").maybeSingle();
+   if(retireError||!retired)return reply(409,{error:"payment_attempt_changed_refresh_bookings_before_retry"});
  }
  const mode="sandbox";
  const reference="sh_"+crypto.randomUUID().replaceAll("-","");
