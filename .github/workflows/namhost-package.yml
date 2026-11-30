@@ -15,50 +15,33 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
-      - name: Check out production source
+      - name: Check out workflow repository
         uses: actions/checkout@v4
-      - name: Check out approved Customer staging source
+      - name: Check out the verified three-app staging source
         uses: actions/checkout@v4
         with:
-          ref: feature/sa-sms-whatsapp-notifications-staging
+          ref: staging/driver-upload-preview-integration
           path: staging
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Build approved Customer bundle
+      - name: Build Customer, Driver and Company apps together
         working-directory: staging
         run: npm run build:pages
-      - name: Assemble Namhost app folders
+      - name: Verify all three app entry points and shared assets
         shell: bash
         run: |
           set -euo pipefail
-          rm -rf namhost-package
-          mkdir -p namhost-package/customer namhost-package/driver namhost-package/company
-          cp -a staging/dist/customer/. namhost-package/customer/
-          cp -a apps/driver/public/. namhost-package/driver/
-          cp -a apps/company/public/. namhost-package/company/
-          cp -a public namhost-package/public
-          # These shared modules are referenced from the app folders as ../*.js.
-          if [ -f public/map-context.js ]; then cp public/map-context.js namhost-package/map-context.js; fi
-          if [ -f public/live-location-view.js ]; then
-            cp public/live-location-view.js namhost-package/live-location-view.js
-          fi
-          # Driver and Company HTML was authored for a deeper directory layout.
-          # Normalize only those HTML references for /driver/ and /company/.
-          find namhost-package/driver namhost-package/company -type f -name '*.html' -print0 |
-            while IFS= read -r -d '' file; do
-              sed -i 's#../../../#../#g' "$file"
-            done
-          touch namhost-package/.nojekyll
-          test -f namhost-package/customer/index.html
-          test -f namhost-package/driver/index.html
-          test -f namhost-package/company/index.html
-          echo "Namhost package structure verified."
-      - name: Create ZIP archive
-        run: |
-          cd namhost-package
-          zip -qr ../swifthaul-namhost-apps.zip .
+          test -f staging/dist/customer/index.html
+          test -f staging/dist/driver/index.html
+          test -f staging/dist/company/index.html
+          test -f staging/dist/public/map-core.js
+          test -f staging/dist/live-location-view.js
+          echo "All three app folders and shared map modules are present."
+      - name: Create Namhost ZIP archive
+        working-directory: staging/dist
+        run: zip -qr "$GITHUB_WORKSPACE/swifthaul-namhost-apps.zip" .
       - name: Upload ZIP artifact
         uses: actions/upload-artifact@v4
         with:
