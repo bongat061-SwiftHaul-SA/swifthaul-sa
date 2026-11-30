@@ -14,7 +14,7 @@ const submit = form.querySelector('[type=submit]');
 function customerReturnUrl() {
   // Always return confirmed Customer accounts to the current dashboard entry point,
   // never to a legacy index page or a page query captured during signup.
-  const url = new URL('customer.html', window.location.href);
+  const url = new URL('./', window.location.href);
   url.search = '';
   url.hash = '';
   return url.toString();
