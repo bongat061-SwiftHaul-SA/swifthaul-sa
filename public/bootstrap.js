@@ -1,4 +1,4 @@
-import('./auth.js').catch(error => {
+import('./auth.js?v=customer-session-restore-20261130-v1').catch(error => {
   console.error('SwiftHaul Customer auth bootstrap failed:', error);
   const screen = document.getElementById('auth-screen');
   const workspace = document.getElementById('workspace');
