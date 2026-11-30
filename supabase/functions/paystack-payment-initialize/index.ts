@@ -57,7 +57,7 @@ Deno.serve(async(req:Request)=>{
      });
      if(applyError)return reply(503,{error:"payment_verified_but_booking_confirmation_needs_retry"});
      if(applied!==true)return reply(409,{error:"payment_verified_booking_state_changed_refresh_bookings"});
-     return reply(409,{error:"payment_already_confirmed_refresh_bookings"});
+     return reply(200,{provider:"paystack",payment_confirmed:true,mode:"sandbox"});
    }
    if(!["abandoned","failed"].includes(providerStatus))
      return reply(409,{error:"existing_paystack_payment_is_still_processing_do_not_start_another_payment"});
