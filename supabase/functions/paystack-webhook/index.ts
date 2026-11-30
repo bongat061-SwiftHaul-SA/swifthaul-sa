@@ -130,7 +130,7 @@ Deno.serve(async(req:Request)=>{
      const {data:rejectionRelease,error:releaseLookupError}=await db.from("driver_earnings_ledger").select("id").eq("event_key","payout-release:"+request.id).maybeSingle();
      if(releaseLookupError)return response(503,"Rejected payout reserve lookup failed");
      if(rejectionRelease){
-      const {error:reserveError}=await db.from("driver_earnings_ledger").insert({driver_user_id:request.driver_user_id,event_key:"paystack-payout-reserve:"+ref,event_type:"payout_reserved",amount_cents:-driverTransfer.amount_cents,payout_request_id:request.id,description:"Re-reserved earnings because Paystack confirmed a transfer after payout rejection"});
+      const {error:reserveError}=await db.from("driver_earnings_ledger").insert({driver_user_id:request.driver_user_id,event_key:"paystack-payout-late-success-reserve:"+ref,event_type:"payout_reserved",amount_cents:-driverTransfer.amount_cents,payout_request_id:request.id,description:"Re-reserved earnings because Paystack confirmed a transfer after payout rejection"});
       if(reserveError&&!String(reserveError.message||"").toLowerCase().includes("duplicate"))return response(503,"Driver payout reserve could not be restored");
      }
     }
