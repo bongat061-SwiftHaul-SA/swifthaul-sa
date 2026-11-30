@@ -318,6 +318,18 @@ if (app === 'driver' || app === 'company') {
     return button;
   }
 
+  function makeWaitingButton(parent, label, reason) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = label;
+    button.disabled = true;
+    button.setAttribute('aria-disabled', 'true');
+    button.title = reason;
+    button.className = 'delivery-action-waiting';
+    parent.append(button);
+    return button;
+  }
+
   function render(order) {
     const card = document.createElement('article');
     card.className = 'order';
@@ -653,6 +665,7 @@ if (app === 'driver' || app === 'company') {
             ? 'Waiting for Paystack payment confirmation before pickup.'
             : 'Waiting for the customer to choose Paystack or cash before pickup.';
           nextStep.append(waiting);
+          makeWaitingButton(nextStep, 'Confirm pickup', 'This becomes available after the customer payment is confirmed. No pickup action has been sent.');
         }
       }
       if (order.status === 'picked_up') makeButton(nextStep, 'Start delivery', { waybill: order.waybill, action: 'in_transit' });
