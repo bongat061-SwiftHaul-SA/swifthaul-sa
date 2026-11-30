@@ -490,6 +490,7 @@ Deno.serve(async (req: Request) => {
       .update({status:"completed",completed_at:verifiedAt})
       .eq("order_id",order.waybill).eq("driver_id",actorId).eq("stop_type","dropoff");
     if (stopError) console.error("Drop-off route stop completion failed", stopError.message);
+    await notifyCustomerMilestone("delivery_completed","Your delivery is complete","Your parcel has been delivered successfully. The recipient PIN was verified and delivery is complete.");
     return reply(200, { completed: true, status: deliveredBooking.status });
   }
   return reply(400, { error: "unknown_dispatch_action" });
