@@ -38,6 +38,31 @@ Deno.serve(async(req:Request)=>{
  if(!/^[0-9]{6,20}$/.test(accountNumber))return reply(409,{error:"decrypted_payout_bank_details_invalid"});
  const {data:prior,error:priorError}=await db.from("paystack_driver_payout_records").select("*").eq("payout_request_id",id).order("attempt_number",{ascending:false}).limit(1);
  if(priorError)return reply(503,{error:"payout_history_lookup_failed"});
+ if(String(b.action||"")==="verify"){
+  const existing=prior?.[0];
+  if(!existing)return reply(404,{error:"paystack_transfer_record_not_found"});
+  if(!["initiating","pending"].includes(String(existing.status)))return reply(200,{status:existing.status,reference:existing.reference,already_final:true});
+  let verified:any;
+  try{verified=await ps("/transfer/verify/"+encodeURIComponent(String(existing.reference)),secret);}
+  catch{return reply(202,{status:existing.status,reference:existing.reference,verification:"temporarily_unavailable",detail:"Paystack could not be reached. No payout state was changed; check again later."});}
+  if(!verified.ok||!verified.data)return reply(202,{status:existing.status,reference:existing.reference,verification:"not_yet_available",detail:"Paystack has not made this transfer available for verification yet. No payout state was changed; check again later."});
+  const provider=verified.data;
+  if(String(provider.reference||"")!==String(existing.reference)||Number(provider.amount)!==Number(existing.amount_cents)||String(provider.currency||"")!=="ZAR")
+   return reply(409,{error:"paystack_transfer_verification_mismatch",detail:"The verified transfer does not match this payout's reference, amount and currency. No payout state was changed."});
+  const providerStatus=String(provider.status||"").toLowerCase();
+  if(!["success","failed","reversed"].includes(providerStatus))
+   return reply(202,{status:existing.status,provider_status:providerStatus||"unknown",reference:existing.reference,detail:"Paystack still reports this transfer as processing. No payout state was changed."});
+  const eventName=providerStatus==="success"?"transfer.success":providerStatus==="reversed"?"transfer.reversed":"transfer.failed";
+  const eventBody=JSON.stringify({event:eventName,data:{reference:existing.reference,transfer_code:provider.transfer_code||null,reason:provider.failures||provider.reason||provider.message||null}});
+  const hmacKey=await crypto.subtle.importKey("raw",new TextEncoder().encode(secret),{name:"HMAC",hash:"SHA-512"},false,["sign"]);
+  const digest=await crypto.subtle.sign("HMAC",hmacKey,new TextEncoder().encode(eventBody));
+  const signature=[...new Uint8Array(digest)].map(v=>v.toString(16).padStart(2,"0")).join("");
+  let webhookResponse:Response;
+  try{webhookResponse=await fetch(url+"/functions/v1/paystack-webhook",{method:"POST",headers:{"Content-Type":"application/json","x-paystack-signature":signature},body:eventBody,signal:AbortSignal.timeout(15000)});}
+  catch{return reply(503,{error:"verified_transfer_webhook_delivery_uncertain",reference:existing.reference,detail:"Paystack status was verified, but SwiftHaul could not confirm that the reconciliation was saved. Refresh the payout before taking further action."});}
+  if(!webhookResponse.ok)return reply(503,{error:"verified_transfer_reconciliation_failed",reference:existing.reference,detail:"Paystack status was verified, but SwiftHaul did not confirm the reconciliation. Refresh before taking further action."});
+  return reply(200,{status:providerStatus,reference:existing.reference,transfer_code:provider.transfer_code||null,reconciled:true});
+ }
  if(prior?.[0]&&["initiating","pending","success"].includes(prior[0].status))return reply(200,{status:prior[0].status,reference:prior[0].reference,already_submitted:true});
  const {data:driver,error:driverError}=await db.from("driver_profiles").select("user_id").eq("user_id",request.driver_user_id).maybeSingle();
  if(driverError||!driver)return reply(503,{error:"driver_profile_lookup_failed"});
