@@ -310,12 +310,11 @@ function withTimeout(promise, milliseconds, message) {
 }
 async function init() {
   if (restoreTimer) clearTimeout(restoreTimer);
-  if (restoreScreen) restoreScreen.hidden = true;
-  // Render the sign-in screen immediately. A slow local session read must not
-  // strand customers on an indefinite "Restoring your secure session" screen.
+  // Keep the sign-in form hidden while checking the saved session.
+  // Showing it first caused a brief sign-in flash before authenticated pages appeared.
+  showSessionRestore('Restoring your secure session…');
   try {
     setMode('login');
-    showSignIn();
     submit.disabled = true;
     const result = await withTimeout(
       supabase.auth.getSession(),
