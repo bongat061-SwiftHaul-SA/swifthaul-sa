@@ -1,0 +1,29 @@
+/* SwiftHaul Customer graphite/silver finishing layer.
+   Colour-only overrides: preserve the approved Customer layout, booking flow and map styling. */
+:root{color-scheme:dark;--shc-bg:#090b0f;--shc-panel:#12161d;--shc-panel2:#1b222c;--shc-line:#303946;--shc-text:#f4f6f8;--shc-muted:#aeb8c6}
+html,body[data-app="customer"]{background:var(--shc-bg)!important;color:var(--shc-text)!important}
+body[data-app="customer"] #auth-screen{background:radial-gradient(ellipse at 50% -15%,#252d38 0%,#111720 42%,#090b0f 82%)!important;color:var(--shc-text)!important}
+body[data-app="customer"] #auth-screen>.topbar,body[data-app="customer"] #workspace>.topbar{background:#0d1015!important;color:var(--shc-text)!important;border-color:var(--shc-line)!important}
+body[data-app="customer"] .wordmark,body[data-app="customer"] .wordmark span{color:#f4f6f8!important}
+body[data-app="customer"] .app-tag,body[data-app="customer"] .eyebrow,body[data-app="customer"] .story-bottom{color:#cbd2dc!important}
+body[data-app="customer"] .auth-story{background:linear-gradient(145deg,#202936,#121923 62%,#0e131b)!important;color:#f4f6f8!important;border-color:var(--shc-line)!important}
+body[data-app="customer"] .auth-story p{color:#c0cad6!important}
+body[data-app="customer"] .auth-panel{background:linear-gradient(155deg,#1b222d,#111720)!important;color:var(--shc-text)!important;border:1px solid #3a4553!important;border-radius:22px}
+body[data-app="customer"] .auth-panel h1{color:#fff!important}
+body[data-app="customer"] .subtle,body[data-app="customer"] .auth-note{color:var(--shc-muted)!important}
+body[data-app="customer"] #auth-screen label{color:#dce2e9!important}
+body[data-app="customer"] #auth-screen input,body[data-app="customer"] #auth-screen select,body[data-app="customer"] #auth-screen textarea{background:#0b1017!important;color:#f5f7fa!important;border:1px solid #465160!important}
+body[data-app="customer"] #workspace{background:var(--shc-bg)!important;color:var(--shc-text)!important}
+body[data-app="customer"] #workspace .page,body[data-app="customer"] #workspace h1,body[data-app="customer"] #workspace h2,body[data-app="customer"] #workspace h3,body[data-app="customer"] #workspace strong{color:var(--shc-text)!important}
+body[data-app="customer"] #workspace .panel,body[data-app="customer"] #workspace .stat,body[data-app="customer"] #workspace .empty,body[data-app="customer"] #workspace .help,body[data-app="customer"] #workspace .customer-settings,body[data-app="customer"] #workspace .settings-card{background:linear-gradient(155deg,#1b222d,#121720)!important;color:var(--shc-text)!important;border:1px solid var(--shc-line)!important;box-shadow:none!important}
+body[data-app="customer"] #workspace .section-links,body[data-app="customer"] #workspace .workspace-navigation{background:#111720!important;border-color:var(--shc-line)!important}
+body[data-app="customer"] #workspace .section-links a{color:#cbd2dc!important}
+body[data-app="customer"] #workspace button,body[data-app="customer"] #workspace .button{background:#202733!important;color:#f4f6f8!important;border:1px solid #465160!important}
+body[data-app="customer"] #workspace button.primary,body[data-app="customer"] #workspace .primary,body[data-app="customer"] #workspace button[type=submit]{background:linear-gradient(180deg,#f7f8fa,#dce1e8)!important;color:#101318!important;border-color:#f7f8fa!important}
+body[data-app="customer"] #workspace input:not([type=checkbox]):not([type=radio]):not([type=file]),body[data-app="customer"] #workspace select,body[data-app="customer"] #workspace textarea{background:#0b0f15!important;color:#f3f5f8!important;border:1px solid #465160!important}
+body[data-app="customer"] #workspace table th{background:#1b222c!important;color:#cbd2dc!important;border-color:var(--shc-line)!important}
+body[data-app="customer"] #workspace table td{background:transparent!important;color:#e4e8ee!important;border-color:var(--shc-line)!important}
+body[data-app="customer"] #workspace .guest-banner{background:#202733!important;color:#e4e8ee!important;border-color:#465160!important}
+body[data-app="customer"] #workspace .footer{background:#0d1015!important;color:#9da7b5!important;border-color:var(--shc-line)!important}
+/* Preserve Google Maps/MapLibre cartography; only the surrounding SwiftHaul UI is themed. */
+body[data-app="customer"] #workspace .maplibregl-map,body[data-app="customer"] #workspace .gm-style{color:initial!important}
