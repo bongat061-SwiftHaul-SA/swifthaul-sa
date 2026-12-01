@@ -412,11 +412,13 @@ supabase.auth.onAuthStateChange((event, session) => {
 });
 
 async function init() {
-  if (!hasPasswordRecoveryCallback()) setMode('login');
+  // Capture before getSession(): Supabase may consume the recovery URL fragment.
+  const passwordRecoveryCallback = hasPasswordRecoveryCallback();
+  if (!passwordRecoveryCallback) setMode('login');
   try {
     const { data: { session }, error } = await supabase.auth.getSession();
     if (error) throw error;
-    if (hasPasswordRecoveryCallback()) { showPasswordRecovery(); return; }
+    if (passwordRecoveryCallback) { showPasswordRecovery(); return; }
     if (session) {
       const intentRaw = sessionStorage.getItem('swifthaul-social-intent');
       if (intentRaw) {
