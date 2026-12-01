@@ -269,7 +269,7 @@ function showPasswordRecovery() {
 }
 
 supabase.auth.onAuthStateChange((event, session) => {
-  if (event === 'PASSWORD_RECOVERY') { setMode('reset'); authScreen.hidden = false; workspace.hidden = true; return; }
+  if (event === 'PASSWORD_RECOVERY') { showPasswordRecovery(); return; }
   if (event === 'SIGNED_OUT') {
     currentUser = null;
     if (document.body.dataset.guestPreview !== 'true') {
