@@ -40,45 +40,6 @@ pinLoginButton.textContent = 'Use 6-digit PIN';
 form.after(pinLoginButton);
 pinLoginButton.addEventListener('click', () => setMode(mode === 'pin' ? 'login' : 'pin'));
 let pinPanel = null;
-const titles = { login:'Welcome back.', pin:'Sign in with your six-digit PIN.', signup:'Make room for your next delivery.', recovery:'Forgot your password?', reset:'Choose a new password.' };
-function setMode(next) {
-  mode = next;
-  const signup = mode === 'signup', recovery = mode === 'recovery', reset = mode === 'reset', pinLogin = mode === 'pin';
-  const field = name => form.elements.namedItem(name);
-  const referral = document.getElementById('referral-signup-field');
-  const referralCode = field('referralCode');
-  if (referral) {
-    referral.hidden = !signup;
-    if (signup && referralCode && !referralCode.value)
-      referralCode.value = new URLSearchParams(location.search).get('ref') || '';
-  }
-  const terms = document.getElementById('terms-acceptance');
-  const acceptTerms = field('acceptTerms');
-  if (terms) terms.hidden = !signup;
-  if (acceptTerms) { acceptTerms.required = signup; acceptTerms.checked = false; }
-  document.getElementById('auth-title').textContent = titles[mode];
-  const name = field('name');
-  if (name) { name.closest('label').hidden = !signup; name.required = signup; }
-  for (const key of ['city','province']) {
-    const control = field(key);
-    if (control) { control.closest('label').hidden = !signup; control.required = signup; }
-  }
-  const email = field('email'), password = field('password');
-  if (email) { email.closest('label').hidden = reset || pinLogin; email.required = !reset && !pinLogin; }
-  if (password) {
-    password.closest('label').hidden = recovery || pinLogin;
-    password.required = !recovery && !pinLogin;
-    password.minLength = mode === 'login' ? 1 : 10;
-    password.autocomplete = mode === 'login' ? 'current-password' : 'new-password';
-  }
-  pinLabel.hidden = !pinLogin;
-  pinInput.required = pinLogin;
-  pinLoginButton.hidden = !['login','pin'].includes(mode);
-  pinLoginButton.textContent = pinLogin ? 'Use password instead' : 'Use 6-digit PIN';
-  submit.textContent = ({login:'Sign in',pin:'Sign in with PIN',signup:'Create account',recovery:'Send reset link',reset:'Save password'})[mode];
-  status.textContent = '';
-}
-
 async function refreshPinPanel(session) {
   if (!session?.access_token) return;
   const { data, error } = await supabase.functions.invoke('account-pin', {
