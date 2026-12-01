@@ -224,7 +224,6 @@ form.addEventListener('submit', async event => {
       if (sessionError) throw sessionError;
       pinInput.value = '';
       await validateAccount(sessionData.session);
-      await sendSignInNotification(sessionData.session);
       return;
     }
     if (mode === 'recovery') {
