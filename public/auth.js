@@ -300,6 +300,20 @@ supabase.auth.onAuthStateChange((event, session) => {
   if (event === 'TOKEN_REFRESHED' && session && currentUser)
     validateAccount(session).catch(error => console.warn('Customer session refresh validation will retry on the next page load:', error));
 });
+function hasPasswordRecoveryCallback() {
+  const hash = new URLSearchParams(location.hash.replace(/^#/, ''));
+  const query = new URLSearchParams(location.search);
+  return hash.get('type') === 'recovery' || query.get('type') === 'recovery';
+}
+
+function showPasswordRecovery() {
+  setMode('reset');
+  if (restoreScreen) restoreScreen.hidden = true;
+  authScreen.hidden = false;
+  workspace.hidden = true;
+  document.body.dataset.authState = 'anonymous';
+}
+
 let restoreTimer = null;
 function withTimeout(promise, milliseconds, message) {
   let timer;
@@ -309,6 +323,8 @@ function withTimeout(promise, milliseconds, message) {
   ]).finally(() => clearTimeout(timer));
 }
 async function init() {
+  // Capture before getSession(): Supabase may consume the recovery URL fragment.
+  const passwordRecoveryCallback = hasPasswordRecoveryCallback();
   if (restoreTimer) clearTimeout(restoreTimer);
   if (restoreScreen) restoreScreen.hidden = true;
   // Render the sign-in screen immediately. A slow local session read must not
@@ -323,6 +339,7 @@ async function init() {
       'Session check timed out. Check your connection and retry.'
     );
     if (result?.error) throw result.error;
+    if (passwordRecoveryCallback) { showPasswordRecovery(); return; }
     const session = result?.data?.session || null;
     if (session) await validateAccount(session);
     else showSignIn();
