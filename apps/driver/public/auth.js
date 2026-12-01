@@ -377,11 +377,21 @@ document.getElementById('sign-out').addEventListener('click', async () => {
   window.location.replace(window.location.pathname);
 });
 
+function hasPasswordRecoveryCallback() {
+  const hash = new URLSearchParams(location.hash.replace(/^#/, ''));
+  const query = new URLSearchParams(location.search);
+  return hash.get('type') === 'recovery' || query.get('type') === 'recovery';
+}
+
+function showPasswordRecovery() {
+  setMode('reset');
+  authScreen.hidden = false;
+  workspace.hidden = true;
+}
+
 supabase.auth.onAuthStateChange((event, session) => {
   if (event === 'PASSWORD_RECOVERY') {
-    setMode('reset');
-    authScreen.hidden = false;
-    workspace.hidden = true;
+    showPasswordRecovery();
     return;
   }
   if (event === 'SIGNED_OUT') {
@@ -402,10 +412,11 @@ supabase.auth.onAuthStateChange((event, session) => {
 });
 
 async function init() {
-  setMode('login');
+  if (!hasPasswordRecoveryCallback()) setMode('login');
   try {
     const { data: { session }, error } = await supabase.auth.getSession();
     if (error) throw error;
+    if (hasPasswordRecoveryCallback()) { showPasswordRecovery(); return; }
     if (session) {
       const intentRaw = sessionStorage.getItem('swifthaul-social-intent');
       if (intentRaw) {
