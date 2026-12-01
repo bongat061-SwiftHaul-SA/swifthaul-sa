@@ -280,8 +280,10 @@ supabase.auth.onAuthStateChange((event, session) => {
     validateAccount(session).catch(() => { workspace.hidden = true; authScreen.hidden = false; document.dispatchEvent(new Event('account-cleared')); });
 });
 async function init() {
-  if (!hasPasswordRecoveryCallback()) setMode('login');
-  try { const { data: { session }, error } = await supabase.auth.getSession(); if (error) throw error; if (hasPasswordRecoveryCallback()) { showPasswordRecovery(); return; } if (session) {
+  // Capture before getSession(): Supabase may consume the recovery URL fragment.
+  const passwordRecoveryCallback = hasPasswordRecoveryCallback();
+  if (!passwordRecoveryCallback) setMode('login');
+  try { const { data: { session }, error } = await supabase.auth.getSession(); if (error) throw error; if (passwordRecoveryCallback) { showPasswordRecovery(); return; } if (session) {
     const intentRaw = sessionStorage.getItem('swifthaul-social-intent');
     if (intentRaw) {
       const intent = JSON.parse(intentRaw);
