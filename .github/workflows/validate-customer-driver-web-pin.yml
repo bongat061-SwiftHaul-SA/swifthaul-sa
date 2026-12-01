@@ -1,0 +1,24 @@
+name: Customer and Driver web PIN checks
+on:
+  pull_request:
+    paths:
+      - 'public/auth.js'
+      - 'apps/driver/public/auth.js'
+      - 'supabase/functions/account-pin/**'
+      - 'supabase/migrations/*login_pins*.sql'
+      - 'tests/customer-driver-web-pin-static-check.cjs'
+      - '.github/workflows/validate-customer-driver-web-pin.yml'
+jobs:
+  pin-auth-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check Customer auth syntax
+        run: node --input-type=module --check < public/auth.js
+      - name: Check Driver auth syntax
+        run: node --input-type=module --check < apps/driver/public/auth.js
+      - name: Check PIN integration and safeguards
+        run: node tests/customer-driver-web-pin-static-check.cjs
