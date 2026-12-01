@@ -397,7 +397,23 @@ supabase.auth.onAuthStateChange((event, session) => {
 });
 
 let restoreTimer = null;
+function hasPasswordRecoveryCallback() {
+  const hash = new URLSearchParams(location.hash.replace(/^#/, ''));
+  const query = new URLSearchParams(location.search);
+  return hash.get('type') === 'recovery' || query.get('type') === 'recovery';
+}
+
+function showPasswordRecovery() {
+  setMode('reset');
+  if (restoreScreen) restoreScreen.hidden = true;
+  authScreen.hidden = false;
+  workspace.hidden = true;
+  document.body.dataset.authState = 'anonymous';
+}
+
 async function init() {
+  // Capture before getSession(): Supabase may consume the recovery URL fragment.
+  const passwordRecoveryCallback = hasPasswordRecoveryCallback();
   setMode('login');
   if (restoreTimer) clearTimeout(restoreTimer);
   if (restoreScreen) restoreScreen.hidden = true;
@@ -412,6 +428,7 @@ async function init() {
       })
     ]).finally(() => clearTimeout(sessionTimeout));
     if (error) throw error;
+    if (passwordRecoveryCallback) { showPasswordRecovery(); return; }
     if (session) await validateAccount(session);
     else showSignIn();
   } catch (error) {
