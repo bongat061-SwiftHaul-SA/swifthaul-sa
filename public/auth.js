@@ -256,6 +256,18 @@ document.getElementById('sign-out').addEventListener('click', async () => {
   if (error) { status.textContent = 'Unable to finish signing out. Please retry.'; return; }
   currentUser = null; location.replace(location.pathname);
 });
+function hasPasswordRecoveryCallback() {
+  const hash = new URLSearchParams(location.hash.replace(/^#/, ''));
+  const query = new URLSearchParams(location.search);
+  return hash.get('type') === 'recovery' || query.get('type') === 'recovery';
+}
+
+function showPasswordRecovery() {
+  setMode('reset');
+  authScreen.hidden = false;
+  workspace.hidden = true;
+}
+
 supabase.auth.onAuthStateChange((event, session) => {
   if (event === 'PASSWORD_RECOVERY') { setMode('reset'); authScreen.hidden = false; workspace.hidden = true; return; }
   if (event === 'SIGNED_OUT') {
@@ -268,8 +280,8 @@ supabase.auth.onAuthStateChange((event, session) => {
     validateAccount(session).catch(() => { workspace.hidden = true; authScreen.hidden = false; document.dispatchEvent(new Event('account-cleared')); });
 });
 async function init() {
-  setMode('login');
-  try { const { data: { session }, error } = await supabase.auth.getSession(); if (error) throw error; if (session) {
+  if (!hasPasswordRecoveryCallback()) setMode('login');
+  try { const { data: { session }, error } = await supabase.auth.getSession(); if (error) throw error; if (hasPasswordRecoveryCallback()) { showPasswordRecovery(); return; } if (session) {
     const intentRaw = sessionStorage.getItem('swifthaul-social-intent');
     if (intentRaw) {
       const intent = JSON.parse(intentRaw);
