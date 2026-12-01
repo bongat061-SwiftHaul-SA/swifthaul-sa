@@ -14,9 +14,41 @@ const status = document.getElementById('auth-status');
 const submit = form.querySelector('[type=submit]');
 let mode = 'login';
 let currentUser = null;
+const supportsPin = app === 'driver';
+const PIN_ACCOUNT_KEY = 'swifthaul.driver.pin-account';
+function rememberPinAccount(email) {
+  if (typeof email !== 'string' || !email.includes('@')) return;
+  try { localStorage.setItem(PIN_ACCOUNT_KEY, email.trim().toLowerCase()); } catch (error) { console.warn('Could not remember Driver PIN account on this device:', error); }
+}
+function rememberedPinAccount() {
+  try { return localStorage.getItem(PIN_ACCOUNT_KEY) || ''; } catch { return ''; }
+}
+const pinLabel = document.createElement('label');
+pinLabel.textContent = '6-digit PIN';
+pinLabel.hidden = true;
+const pinInput = document.createElement('input');
+pinInput.name = 'loginPin';
+pinInput.type = 'password';
+pinInput.inputMode = 'numeric';
+pinInput.pattern = '[0-9]{6}';
+pinInput.maxLength = 6;
+pinInput.autocomplete = 'one-time-code';
+pinInput.placeholder = 'Enter your 6-digit PIN';
+pinLabel.append(pinInput);
+form.insertBefore(pinLabel, document.getElementById('terms-acceptance'));
+const pinLoginButton = document.createElement('button');
+pinLoginButton.type = 'button';
+pinLoginButton.textContent = 'Use 6-digit PIN';
+pinLoginButton.hidden = !supportsPin;
+form.after(pinLoginButton);
+pinLoginButton.addEventListener('click', () => setMode(mode === 'pin' ? 'login' : 'pin'));
+let pinPanel = null;
+
+
 
 const titles = {
   login: 'Welcome back.',
+  pin: 'Sign in with your six-digit PIN.',
   signup: 'Join the SwiftHaul driver network.',
   recovery: 'Forgot your password?',
   reset: 'Choose a new password.'
@@ -27,6 +59,7 @@ function setMode(next) {
   const signup = mode === 'signup';
   const recovery = mode === 'recovery';
   const reset = mode === 'reset';
+  const pinLogin = mode === 'pin';
   document.getElementById('auth-title').textContent = titles[mode];
   form.elements.name.closest('label').hidden = !signup;
   form.elements.name.required = signup;
@@ -37,16 +70,20 @@ function setMode(next) {
       control.required = signup;
     }
   }
-  form.elements.email.closest('label').hidden = reset;
-  form.elements.email.required = !reset;
-  form.elements.password.closest('label').hidden = recovery;
-  form.elements.password.required = !recovery;
+  form.elements.email.closest('label').hidden = reset || pinLogin;
+  form.elements.email.required = !reset && !pinLogin;
+  form.elements.password.closest('label').hidden = recovery || pinLogin;
+  form.elements.password.required = !recovery && !pinLogin;
+  pinLabel.hidden = !pinLogin;
+  pinInput.required = pinLogin;
+  pinLoginButton.hidden = !supportsPin || !['login','pin'].includes(mode);
+  pinLoginButton.textContent = pinLogin ? 'Use password instead' : 'Use 6-digit PIN';
   form.elements.password.minLength = mode === 'login' ? 1 : 10;
   form.elements.password.autocomplete = mode === 'login' ? 'current-password' : 'new-password';
   document.getElementById('terms-acceptance').hidden = !signup;
   form.elements.acceptTerms.required = signup;
   form.elements.acceptTerms.checked = false;
-  submit.textContent = ({login:'Sign in',signup:'Create driver account',recovery:'Send reset link',reset:'Save new password'})[mode];
+  submit.textContent = ({login:'Sign in',pin:'Sign in with PIN',signup:'Create driver account',recovery:'Send reset link',reset:'Save new password'})[mode];
   status.textContent = '';
 }
 
@@ -116,7 +153,9 @@ async function validateAccount(session) {
     if (notificationError) console.warn('Driver onboarding notifications pending:', notificationError.message);
     else if (notificationResult?.success !== true) console.warn('Driver onboarding notifications were not completed.');
   }
+  if (app === 'driver') rememberPinAccount(session?.user?.email || user.email);
   showWorkspace(user);
+  await refreshPinPanel(session);
 }
 
 async function openWorkspace() {
@@ -138,6 +177,25 @@ form.addEventListener('submit', async event => {
   try {
     const email = form.elements.email.value.trim().toLowerCase();
     const password = form.elements.password.value;
+    if (mode === 'pin') {
+      const pinAccountEmail = rememberedPinAccount();
+      if (!pinAccountEmail) {
+        setMode('login');
+        status.textContent = 'For the first sign-in on this device, use your email and password. Your verified account will then be remembered for PIN-only sign-in.';
+        return;
+      }
+      if (!/^[0-9]{6}$/.test(pinInput.value)) throw new Error('Enter your six-digit PIN.');
+      const { data: pinData, error: pinError } = await supabase.functions.invoke('account-pin', {
+        body: { action: 'login', app_type: 'driver', email: pinAccountEmail, pin: pinInput.value }
+      });
+      if (pinError) throw new Error(pinData?.error || pinError.message || 'PIN sign-in failed.');
+      const { data: sessionData, error: sessionError } = await supabase.auth.setSession(pinData.session);
+      if (sessionError) throw sessionError;
+      pinInput.value = '';
+      await validateAccount(sessionData.session);
+      await sendSignInNotification(sessionData.session);
+      return;
+    }
     if (mode === 'recovery') {
       const { error } = await supabase.auth.resetPasswordForEmail(email, {
         redirectTo: window.location.href.split('#')[0]
