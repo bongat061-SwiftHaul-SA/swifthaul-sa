@@ -308,7 +308,23 @@ function withTimeout(promise, milliseconds, message) {
     new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(message)), milliseconds); })
   ]).finally(() => clearTimeout(timer));
 }
+function hasPasswordRecoveryCallback() {
+  const hash = new URLSearchParams(location.hash.replace(/^#/, ''));
+  const query = new URLSearchParams(location.search);
+  return hash.get('type') === 'recovery' || query.get('type') === 'recovery';
+}
+
+function showPasswordRecovery() {
+  setMode('reset');
+  if (restoreScreen) restoreScreen.hidden = true;
+  authScreen.hidden = false;
+  workspace.hidden = true;
+  document.body.dataset.authState = 'anonymous';
+}
+
 async function init() {
+  // Capture before getSession(): Supabase may consume the recovery URL fragment.
+  const passwordRecoveryCallback = hasPasswordRecoveryCallback();
   if (restoreTimer) clearTimeout(restoreTimer);
   // Keep the sign-in form hidden while checking the saved session.
   // Showing it first caused a brief sign-in flash before authenticated pages appeared.
@@ -322,6 +338,7 @@ async function init() {
       'Session check timed out. Check your connection and retry.'
     );
     if (result?.error) throw result.error;
+    if (passwordRecoveryCallback) { showPasswordRecovery(); return; }
     const session = result?.data?.session || null;
     if (session) await validateAccount(session);
     else showSignIn();
