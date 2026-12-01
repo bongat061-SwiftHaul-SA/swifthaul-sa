@@ -126,6 +126,50 @@ function showWorkspace(user) {
   document.dispatchEvent(new CustomEvent('account-ready', { detail: user }));
 }
 
+async function refreshPinPanel(session) {
+  if (!supportsPin || !session?.access_token) return;
+  const { data, error } = await supabase.functions.invoke('account-pin', {
+    body: { action: 'status', app_type: 'driver' },
+    headers: { Authorization: 'Bearer ' + session.access_token }
+  });
+  if (error) { console.warn('Driver PIN status unavailable:', error.message); return; }
+  if (!pinPanel) {
+    pinPanel = document.createElement('section');
+    pinPanel.id = 'account-pin-security';
+    pinPanel.className = 'panel';
+    pinPanel.innerHTML = '<h2>Quick sign-in</h2><p data-pin-state>Check your PIN status.</p><button type="button" data-pin-edit>Set up 6-digit PIN</button><form data-pin-form hidden><label>Create 6-digit PIN<input name="pin" type="password" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" autocomplete="new-password" required></label><label>Confirm 6-digit PIN<input name="confirm_pin" type="password" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" autocomplete="new-password" required></label><label>Confirm account password<input name="password" type="password" autocomplete="current-password" required></label><button class="primary" type="submit">Save PIN</button><p data-pin-message role="status"></p></form>';
+    const accountSettings = workspace.querySelector('#driver-account-settings');
+    if (accountSettings) accountSettings.append(pinPanel);
+    else { const account = workspace.querySelector('#account-details'); if (account) account.append(pinPanel); else workspace.querySelector('main.page')?.prepend(pinPanel); }
+    const edit = pinPanel.querySelector('[data-pin-edit]');
+    const setup = pinPanel.querySelector('[data-pin-form]');
+    edit.addEventListener('click', () => { setup.hidden = !setup.hidden; });
+    setup.addEventListener('submit', async event => {
+      event.preventDefault();
+      const pin = setup.elements.pin.value;
+      if (!/^[0-9]{6}$/.test(pin) || pin !== setup.elements.confirm_pin.value) {
+        pinPanel.querySelector('[data-pin-message]').textContent = 'Enter the same six-digit PIN in both fields.';
+        return;
+      }
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (!sessionData.session) { pinPanel.querySelector('[data-pin-message]').textContent = 'Please sign in again to update your PIN.'; return; }
+      const { data: saved, error: saveError } = await supabase.functions.invoke('account-pin', {
+        body: { action: 'set', app_type: 'driver', pin, password: setup.elements.password.value },
+        headers: { Authorization: 'Bearer ' + sessionData.session.access_token }
+      });
+      if (saveError) { pinPanel.querySelector('[data-pin-message]').textContent = saved?.error || saveError.message; return; }
+      setup.reset();
+      setup.hidden = true;
+      await refreshPinPanel(sessionData.session);
+    });
+  }
+  pinPanel.querySelector('[data-pin-state]').textContent = data?.has_pin
+    ? 'A quick sign-in PIN is enabled for this Driver account. You can change it here.'
+    : 'Create your own six-digit PIN to sign in faster next time. Password sign-in remains available.';
+  pinPanel.querySelector('[data-pin-edit]').textContent = data?.has_pin ? 'Change PIN' : 'Create 6-digit PIN';
+}
+
+
 async function validateAccount(session) {
   const { data, error } = await supabase.functions.invoke('account-me', {
     method: 'GET',
