@@ -182,6 +182,7 @@ async function validateAccount(session) {
   if (!user || user.role !== 'customer') throw new Error('This account is not registered as a customer.');
   if (user.accountStatus !== 'active') throw new Error('Your customer account is not active. Contact SwiftHaul support.');
   currentUser = user;
+  window.swiftHaulCurrentUser = user;
   // Remember the verified account on this device so PIN sign-in needs no email field.
   rememberCustomerEmail(session?.user?.email || user.email);
   document.querySelectorAll('[data-user-name]').forEach(el => { el.textContent = user.name || user.email || 'Your account'; });
