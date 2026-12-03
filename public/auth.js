@@ -182,6 +182,7 @@ async function validateAccount(session) {
   if (!user || user.role !== 'customer') throw new Error('This account is not registered as a customer.');
   if (user.accountStatus !== 'active') throw new Error('Your customer account is not active. Contact SwiftHaul support.');
   currentUser = user;
+  window.swiftHaulCurrentUser = user;
   // Remember the verified account on this device so PIN sign-in needs no email field.
   rememberCustomerEmail(session?.user?.email || user.email);
   document.querySelectorAll('[data-user-name]').forEach(el => { el.textContent = user.name || user.email || 'Your account'; });
@@ -192,6 +193,7 @@ async function validateAccount(session) {
   if (restoreScreen) restoreScreen.hidden = true;
   document.body.dataset.authState = 'authenticated';
   authScreen.hidden = true; workspace.hidden = false;
+  window.swiftHaulCurrentUser = user;
   document.dispatchEvent(new CustomEvent('account-ready', { detail: user }));
   // Welcome/admin email delivery is best-effort background work. It must never
   // hold the authenticated Customer workspace behind an external mail provider.
