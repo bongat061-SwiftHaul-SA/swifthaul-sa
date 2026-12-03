@@ -193,6 +193,7 @@ async function validateAccount(session) {
   if (restoreScreen) restoreScreen.hidden = true;
   document.body.dataset.authState = 'authenticated';
   authScreen.hidden = true; workspace.hidden = false;
+  window.swiftHaulCurrentUser = user;
   document.dispatchEvent(new CustomEvent('account-ready', { detail: user }));
   // Welcome/admin email delivery is best-effort background work. It must never
   // hold the authenticated Customer workspace behind an external mail provider.
