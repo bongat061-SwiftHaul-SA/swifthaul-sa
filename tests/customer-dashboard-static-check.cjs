@@ -33,4 +33,12 @@ assert(location.includes("document.dispatchEvent(new CustomEvent('swift-haul:loc
 assert(address.includes("google.maps.importLibrary('places')") && address.includes('AutocompleteSuggestion.fetchAutocompleteSuggestions') && address.includes('photon.komoot.io'), 'Customer address search must use Google Places with the current fallback provider.');
 assert(location.includes('nominatim.openstreetmap.org/reverse') && location.includes('plus_code'), 'Map pin reverse geocoding must use Nominatim and retain Plus Codes.');
 assert(pages.includes('customer-tracking-intro') && pages.includes('Tracking'), 'Customer must have a dedicated Tracking page.');
+const onboarding = read('public/platform-onboarding.js');
+const driverHtml = read('apps/driver/public/index.html');
+const customerAuth = read('public/auth.js');
+const driverAuth = read('apps/driver/public/auth.js');
+assert(html.includes('platform-onboarding.js') && html.includes('data-platform="customer"') && driverHtml.includes('platform-onboarding.js') && driverHtml.includes('data-platform="driver"'), 'Customer and Driver entry points must load their own first-login tour.');
+assert(onboarding.includes("document.addEventListener('account-ready'") && onboarding.includes('localStorage.setItem(key, \'1\')') && onboarding.includes('Skip tour') && onboarding.includes('Back') && onboarding.includes('Next') && onboarding.includes('Finish'), 'The first-login tour must be account-aware, remember completion and provide navigation and skip controls.');
+assert(customerAuth.includes('window.swiftHaulCurrentUser = user;') && driverAuth.includes('window.swiftHaulCurrentUser = user;'), 'Both authenticated apps must expose restored sessions so the tour cannot miss an early account-ready event.');
+assert(onboarding.includes("document.body.dataset.guestPreview !== 'true'"), 'The first-login tour must not interrupt guest preview.');
 console.log('Customer dashboard structure, page navigation and responsive styling checks passed.');
