@@ -1,0 +1,20 @@
+.sh-onboarding-backdrop{position:fixed;inset:0;z-index:100000;display:grid;place-items:center;padding:20px;background:rgba(5,8,12,.76);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.sh-onboarding-dialog{width:min(100%,460px);box-sizing:border-box;padding:clamp(22px,5vw,32px);border:1px solid rgba(210,218,228,.25);border-radius:24px;background:linear-gradient(155deg,#202630,#11161e);color:#f5f7fa;box-shadow:0 28px 90px rgba(0,0,0,.48);font-family:inherit}
+.sh-onboarding-top,.sh-onboarding-actions,.sh-onboarding-next-actions{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.sh-onboarding-brand{font-size:.76rem;letter-spacing:.12em;font-weight:800;color:#e7ebf0}
+.sh-onboarding-brand b{color:#aeb8c5}
+.sh-onboarding-count{font-size:.78rem;color:#aeb8c5;font-variant-numeric:tabular-nums}
+.sh-onboarding-eyebrow{margin:28px 0 8px;font-size:.68rem;letter-spacing:.16em;font-weight:800;color:#aeb8c5}
+.sh-onboarding-page{display:inline-flex;margin:0 0 12px;padding:7px 11px;border:1px solid rgba(205,214,225,.25);border-radius:999px;color:#e3e8ef;font-size:.8rem}
+.sh-onboarding-dialog h2{margin:0 0 10px;font-size:clamp(1.45rem,5vw,1.9rem);line-height:1.15;color:#fff}
+.sh-onboarding-body{min-height:88px;margin:0;color:#c7ced8;font-size:.96rem;line-height:1.65}
+.sh-onboarding-progress{display:flex;gap:6px;margin:22px 0 24px}
+.sh-onboarding-dot{height:4px;flex:1;border-radius:9px;background:#46505e}
+.sh-onboarding-dot.is-current,.sh-onboarding-dot.is-done{background:#d4dbe4}
+.sh-onboarding-actions{padding-top:4px}
+.sh-onboarding-dialog button{min-height:42px;padding:0 16px;border-radius:12px;font:inherit;font-size:.88rem;font-weight:700;cursor:pointer}
+.sh-onboarding-skip,.sh-onboarding-back{border:1px solid #566170;background:transparent;color:#e1e6ed}
+.sh-onboarding-next{border:1px solid #e0e5eb;background:#e0e5eb;color:#151a21}
+.sh-onboarding-dialog button:disabled{opacity:.4;cursor:default}
+@media(prefers-reduced-motion:no-preference){.sh-onboarding-dialog{animation:sh-onboarding-in .18s ease-out}@keyframes sh-onboarding-in{from{opacity:0;transform:translateY(8px) scale(.99)}to{opacity:1;transform:none}}}
+@media(max-width:420px){.sh-onboarding-backdrop{padding:14px}.sh-onboarding-dialog{border-radius:20px}.sh-onboarding-body{min-height:105px}.sh-onboarding-dialog button{padding:0 12px}}
