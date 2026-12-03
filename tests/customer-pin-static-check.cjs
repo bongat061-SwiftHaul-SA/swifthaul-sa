@@ -50,9 +50,9 @@ assert.match(customerLogic, /pickup_latitude:data\.pickup_latitude[\s\S]*dropoff
 
 assert.match(driverMap, /openlocationcode\/1\.0\.5\/openlocationcode\.min\.js/,
   'Driver map must load the Plus Code library');
-assert.match(driverMap, /map\.on\('click',event=>placePin\(activePin,/,
-  'Driver map taps must place a pin');
-assert.match(driverMap, /OpenLocationCode\?\.encode/,
+assert.match(driverMap, /map\.addListener\('click',event=>placePin\(activePin,event\.latLng,'Map pin'\)\)/,
+  'Google Maps taps in the Driver map must place a pin');
+assert.match(driverMap, /window\.OpenLocationCode\?\.encode/,
   'Driver map must show a Plus Code for the selected pin');
 
 process.stdout.write('Customer signup-to-pin and Driver map pin static checks passed.\\n');
