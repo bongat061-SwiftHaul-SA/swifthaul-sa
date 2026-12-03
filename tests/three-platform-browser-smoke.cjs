@@ -169,9 +169,12 @@ const server = http.createServer((req,res)=>{
         const breakdownText=await page.locator('#quote-breakdown').textContent();
         for(const lineItem of ['Base call-out fee','Distance rate','Mapped distance charge','Free loading / offloading window','VAT']) assert.ok(breakdownText.includes(lineItem),'Customer quote breakdown must include '+lineItem);
         const next=page.locator('[data-wizard-next]');
-        await page.locator('[name="length"]').fill('30');
-        await page.locator('[name="width"]').fill('20');
-        await page.locator('[name="height"]').fill('15');
+        await page.locator('#cargo-estimator [data-category="boxes"]').click();
+        await page.locator('#cargo-item').selectOption('0');
+        await page.locator('#cargo-quantity').fill('1');
+        await page.locator('#cargo-add-item').click();
+        assert.ok((await page.locator('#cargo-selected-list').textContent()).includes('Small box'),'Customer preset cargo estimator must add selected items');
+        await page.locator('#booking-form input[name="vehicle"][value="light_commercial"]').check();
         await next.click();
         await page.waitForFunction(()=>document.querySelector('[data-wizard-count]')?.textContent==='STEP 3 OF 4');
         assert.equal(await page.locator('#booking-form .booking-step').nth(2).isVisible(),true,'Customer must advance to assistance and protection');
