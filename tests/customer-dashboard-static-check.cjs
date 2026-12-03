@@ -12,7 +12,7 @@ const wizard = read('public/booking-wizard.js');
 const assert = (condition, message) => { if (!condition) throw new Error(message); };
 
 assert(index.includes('customer-dashboard.css') && index.includes('customer-pages.js?v=20261111-dashboard4'), 'Customer default index entry must load the same refreshed dashboard assets.');
-assert(index.includes('booking-wizard.js?v=20261114-route-wizard-fix1') && index.includes('booking-wizard.css?v=20261114-route-wizard-fix1'), 'Customer default index entry must load the current booking wizard assets.');
+assert(index.includes('booking-wizard.js?v=20261114-customer-wizard-flow4') && index.includes('booking-wizard.css?v=20261114-map-address-continue-v2'), 'Customer default index entry must load the current booking wizard assets.');
 assert(index.indexOf('customer-simple-estimator.css') < index.indexOf('booking-wizard.css'), 'Customer default index must load wizard styling after the estimator stylesheet.');
 assert(auth.includes("new URL('customer.html', window.location.href)") && auth.includes('emailRedirectTo: customerReturnUrl()') && auth.includes('redirectTo: customerReturnUrl()'), 'Customer signup and password recovery emails must return to the current dashboard entry point.');
 assert(html.includes('customer-dashboard.css') && html.includes('customer-pages.js?v=20261111-dashboard4'), 'Customer HTML must load the refreshed dashboard assets.');
