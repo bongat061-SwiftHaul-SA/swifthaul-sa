@@ -6,17 +6,21 @@
 
   const tours = {
     customer: [
-      { page: 'Book a delivery', title: 'Start a delivery', body: 'Choose your pickup and drop-off, describe what you are sending, compare the vehicle options and review your quote before booking.' },
-      { page: 'Activity', title: 'Track your bookings', body: 'See your current and previous deliveries, follow status updates and open the details for each booking.' },
-      { page: 'Wallet', title: 'Your wallet and referrals', body: 'Review your wallet activity, available rewards and your personal referral code. Referral rewards are subject to the qualifying rules.' },
-      { page: 'Account', title: 'Manage your account', body: 'Update your profile and security details, and find the account information linked to your Customer profile.' },
-      { page: 'Help', title: 'Get help when you need it', body: 'Use the Help link to contact SwiftHaul support if you need assistance with a booking or your account.' }
+      { page: 'Home', title: 'Your Customer home', body: 'Your home page is the starting point for your SwiftHaul account. Use the main booking action to arrange a delivery and the navigation to reach the rest of your pages.' },
+      { page: 'Book', title: 'Book a delivery', body: 'Choose your pickup and drop-off, describe what you are sending, select a vehicle and review the mapped quote before submitting your booking.' },
+      { page: 'Orders', title: 'Your bookings', body: 'See your current and previous bookings, open an order to review its details and follow its latest delivery and payment status.' },
+      { page: 'Track', title: 'Track a delivery', body: 'Open a booking to follow its planned route and view the driver’s live location when the driver has shared it.' },
+      { page: 'Wallet', title: 'Wallet and referrals', body: 'Review wallet activity, eligible rewards and your personal referral code. Referral credits are applied only after the programme’s qualifying conditions are met.' },
+      { page: 'Account', title: 'Manage your account', body: 'Update your profile picture, contact details and sign-in security settings for your Customer account.' },
+      { page: 'Help & support', title: 'Get help when you need it', body: 'Use Help & support to contact SwiftHaul if you need assistance with a booking, payment or account.' }
     ],
     driver: [
       { page: 'Home', title: 'Your Driver home', body: 'Your dashboard brings together your delivery overview, account status and the main actions you need before heading out.' },
-      { page: 'Dispatches & History', title: 'Manage delivery offers', body: 'Open Dispatches to review assigned work and respond to delivery offers. History keeps a record of completed and past deliveries.' },
+      { page: 'Dispatches', title: 'Manage delivery offers', body: 'Open Dispatches to review assigned work and respond to eligible delivery offers. Follow the required accept and pickup steps shown for each delivery.' },
+      { page: 'History', title: 'Review past deliveries', body: 'Use History to look back at completed and previous deliveries and check their recorded details.' },
       { page: 'Availability', title: 'Choose when you are available', body: 'Go Online when you are ready to receive eligible offers. Going Offline stops new offers. Only approved drivers can receive delivery offers.' },
-      { page: 'Earnings & Payouts', title: 'Follow your earnings', body: 'Review delivery earnings, available balances and payout requests. Cash collected for SwiftHaul is tracked separately from your earnings.' },
+      { page: 'Earnings', title: 'Follow your earnings', body: 'Review your recorded delivery earnings and current earnings balance. Customer cash collected for SwiftHaul is tracked separately.' },
+      { page: 'Payouts', title: 'Manage payout requests', body: 'Check your available payout balance, review payout history and submit a bank payout request for eligible cleared earnings.' },
       { page: 'Cash & deposits', title: 'Record cash correctly', body: 'Record customer cash received, keep the signed receipt and submit deposit proof so Company Admin can reconcile the funds.' },
       { page: 'Premium & rewards', title: 'Explore membership and rewards', body: 'Review Premium membership, eligibility information and driver reward activity. Benefits apply only under the published programme rules.' },
       { page: 'Insurance claims', title: 'Know where to find claims', body: 'If an eligible incident occurs during a covered assigned route, use Insurance claims to review requirements and submit supporting information.' },
