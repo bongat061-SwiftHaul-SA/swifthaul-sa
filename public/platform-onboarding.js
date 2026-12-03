@@ -107,14 +107,8 @@
     next.focus();
   }
 
+  // The auth module may restore an existing session before this deferred script runs.
+  // Both apps expose the signed-in user globally and dispatch account-ready for later sign-ins.
   document.addEventListener('account-ready', event => start(event.detail));
-  if (document.body.dataset.authState === 'authenticated' && document.body.dataset.guestPreview !== 'true') {
-    const current = window.swiftHaulCurrentUser;
-    if (current) start(current);
-    else {
-      const name = document.querySelector('[data-user-name]')?.textContent?.trim();
-      const id = document.body.dataset.userId;
-      if (id || name) start({ id, email: name });
-    }
-  }
+  if (window.swiftHaulCurrentUser) start(window.swiftHaulCurrentUser);
 })();
