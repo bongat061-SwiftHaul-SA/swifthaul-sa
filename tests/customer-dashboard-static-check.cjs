@@ -15,7 +15,7 @@ assert(index.includes('customer-dashboard.css') && index.includes('customer-page
 assert(index.includes('booking-wizard.js?v=20261114-customer-wizard-flow4') && index.includes('booking-wizard.css?v=20261114-map-address-continue-v2'), 'Customer default index entry must load the current booking wizard assets.');
 assert(index.indexOf('customer-simple-estimator.css') < index.indexOf('booking-wizard.css'), 'Customer default index must load wizard styling after the estimator stylesheet.');
 assert(auth.includes("new URL('./', window.location.href)") && auth.includes('emailRedirectTo: customerReturnUrl()') && auth.includes('redirectTo: customerReturnUrl()'), 'Customer signup and password recovery emails must return to the current dashboard entry point.');
-assert(html.includes('customer-dashboard.css') && html.includes('customer-pages.js?v=20261111-dashboard4'), 'Customer HTML must load the refreshed dashboard assets.');
+assert(html.includes('customer-dashboard.css') && html.includes('customer-pages.js?v=customer-navigation-spa-20261130-v1'), 'Customer HTML must load the current dashboard assets.');
 assert(html.includes('booking-wizard.js?v=20261114-route-wizard-fix1') && html.includes('booking-wizard.css?v=20261114-route-wizard-fix1'), 'Customer HTML must load the current booking wizard assets.');
 assert(html.indexOf('customer-simple-estimator.css') < html.indexOf('booking-wizard.css'), 'Customer HTML must load wizard styling after the estimator stylesheet.');
 assert(pages.includes('className = \'customer-home\'') && pages.includes('What can we move for you?'), 'Customer home dashboard must render its dedicated welcome panel.');
