@@ -33,10 +33,12 @@ assert.match(picker, /new MutationObserver/,
   'The customer pin map must wait for the hidden authenticated workspace to open');
 assert.match(picker, /new ResizeObserver/,
   'The map must resize after the authenticated workspace becomes visible');
-assert.match(picker, /map\.on\('click',[\s\S]*saveLocation\(activeField,event\.lngLat\.lat,event\.lngLat\.lng/,
-  'Tapping the map must save the selected pickup/drop-off pin');
-assert.match(picker, /marker\.on\('dragend'/,
-  'The selected pin marker must remain draggable');
+assert.match(picker, /new google\.maps\.Marker\(\{map:googleMap,position:\{lat,lng\},draggable:false/,
+  'Google Maps address markers must display the selected pickup/drop-off pin without suggesting drag editing');
+assert.match(picker, /Address markers are read-only; the selected dropdown result controls their position\./,
+  'The selected address result, not marker dragging, must control the pin position');
+assert.match(picker, /saveLocation\(input, Number\(lat\), Number\(lng\), 'Address suggestion selected/,
+  'Selecting an address suggestion must save its exact coordinates as the delivery pin');
 assert.match(picker, /latitude:lat,longitude:lng,plus_code:plusCode,geohash:geohash\(lat,lng\)/,
   'Pin selection must save coordinates, Plus Code and Geohash');
 assert.match(picker, /style\.load',[\s\S]*placeMarker\(key,state\[key\]\.lat,state\[key\]\.lng\)/,
