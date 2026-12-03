@@ -40,5 +40,5 @@ const driverAuth = read('apps/driver/public/auth.js');
 assert(html.includes('platform-onboarding.js') && html.includes('data-platform="customer"') && driverHtml.includes('platform-onboarding.js') && driverHtml.includes('data-platform="driver"'), 'Customer and Driver entry points must load their own first-login tour.');
 assert(onboarding.includes("document.addEventListener('account-ready'") && onboarding.includes('localStorage.setItem(key, \'1\')') && onboarding.includes('Skip tour') && onboarding.includes('Back') && onboarding.includes('Next') && onboarding.includes('Finish'), 'The first-login tour must be account-aware, remember completion and provide navigation and skip controls.');
 assert(customerAuth.includes('window.swiftHaulCurrentUser = user;') && driverAuth.includes('window.swiftHaulCurrentUser = user;'), 'Both authenticated apps must expose restored sessions so the tour cannot miss an early account-ready event.');
-assert(onboarding.includes("document.body.dataset.guestPreview !== 'true'"), 'The first-login tour must not interrupt guest preview.');
+assert(onboarding.includes("document.body.dataset.guestPreview === 'true'"), 'The first-login tour must not interrupt guest preview.');
 console.log('Customer dashboard structure, page navigation and responsive styling checks passed.');
