@@ -54,8 +54,11 @@ Deno.serve(async (req: Request) => {
     .eq("owner_hash", user.id).maybeSingle();
   if (walletError) return fail(500, "wallet_lookup_failed");
   if (!wallet) {
-    const referral = typeof user.app_metadata?.signup_referral === "string"
-      ? user.app_metadata.signup_referral.trim().slice(0, 32) : "";
+    // Customer signup stores the optional code in user_metadata.referral_code.
+    // Keep the app_metadata field as a compatibility fallback for older accounts.
+    const referralValue = user.user_metadata?.referral_code ?? user.app_metadata?.signup_referral;
+    const referral = typeof referralValue === "string"
+      ? referralValue.trim().toUpperCase().slice(0, 32) : "";
     let referredBy: string | null = null;
     if (referral) {
       const { data: referrer } = await admin.from("wallet_accounts")
