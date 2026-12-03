@@ -17,8 +17,8 @@ for (const [name, path] of authFiles) {
   const auth = read(path);
   assert.match(auth, /function showSessionRestore\(message = 'Restoring your secure session…', allowRecoveryActions = false\)/, name + ' must reserve recovery buttons for actual session restore failures.');
   if (name === 'Customer') {
-    assert.match(auth, /Render the sign-in screen immediately[\s\S]*showSignIn\(\)[\s\S]*withTimeout\([\s\S]*supabase\.auth\.getSession\(\)[\s\S]*12000/, name + ' must show a usable sign-in screen immediately and bound session restoration.');
-    assert.doesNotMatch(auth, /setTimeout\(\(\) => \{ if \(workspace\.hidden\) showSessionRestore\(\); \}, 450\)/, name + ' must not delay the usable sign-in screen behind a restore interstitial.');
+    assert.match(auth, /showSessionRestore\('Restoring your secure session…'\)[\s\S]*withTimeout\([\s\S]*supabase\.auth\.getSession\(\)[\s\S]*12000[\s\S]*else showSignIn\(\)/, name + ' must show the session restore state while checking a saved session, then reveal sign-in when no session exists.');
+    assert.doesNotMatch(auth, /setTimeout\(\(\) => \{ if \(workspace\.hidden\) showSessionRestore\(\); \}, 450\)/, name + ' must not add a second delayed restore overlay.');
   } else {
     assert.match(auth, /setTimeout\(\(\) => \{ if \(workspace\.hidden\) showSessionRestore\(\); \}, 450\)/, name + ' must delay the restore screen to avoid a flash on fast page loads.');
   }
