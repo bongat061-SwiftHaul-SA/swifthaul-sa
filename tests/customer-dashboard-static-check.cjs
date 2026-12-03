@@ -20,7 +20,7 @@ assert(html.includes('booking-wizard.js?v=customer-booking-refresh-20261129-v2')
 assert(html.indexOf('customer-simple-estimator.css') < html.indexOf('booking-wizard.css'), 'Customer HTML must load wizard styling after the estimator stylesheet.');
 assert(pages.includes('className = \'customer-home\'') && pages.includes('What can we move for you?'), 'Customer home dashboard must render its dedicated welcome panel.');
 assert(['home','book','activity','tracking','wallet','account'].every(key => pages.includes(key + ': { title:')), 'Customer dashboard must provide separate Home, Book, Deliveries, Tracking, Wallet and Account pages.');
-assert(pages.includes('nav.innerHTML =') && pages.includes('data-page="home"') && pages.includes('data-page="book"') && pages.includes('data-page="tracking"'), 'Customer navigation must expose dedicated home, booking and tracking destinations.');
+assert(pages.includes("['home','Home'") && pages.includes("['book','Book'") && pages.includes("['tracking','Track'"), 'Customer navigation must expose dedicated home, booking and tracking destinations.');
 assert(pages.includes("document.addEventListener('click'") && pages.includes('history.pushState') && pages.includes("window.addEventListener('popstate'"), 'Customer page changes must stay in-app and support browser Back.');
 assert(pages.includes("render(new URLSearchParams(location.search).get('page') || 'home', false)"), 'Signed-in customer default must be the Home dashboard.');
 assert(shell.includes('const body = document.body;') && shell.includes('body.dataset.customerPage') && !shell.includes('premium-bottom-nav'), 'Customer shell must track the selected page without conflicting with dropdown navigation.');
