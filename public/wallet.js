@@ -11,7 +11,8 @@ async function api(body,query=''){
  if(body||query)throw new Error('This wallet action is not available yet.');
  const client=window.swiftHaulSupabase;if(!client)throw new Error('Customer sign-in connection is unavailable.');
  const {data,error}=await client.functions.invoke('wallet-operations',{body:{action:'summary'}});
- if(error||!data||data.error)throw new Error(data?.error||error?.message||'Wallet unavailable. Retry.');
+ if(error){let detail='';try{const response=error.context;if(response&&typeof response.clone==='function'){const payload=await response.clone().json();detail=typeof payload?.error==='string'?payload.error:'';}}catch{}throw new Error(detail||error.message||'Wallet unavailable. Retry.');}
+ if(!data||data.error)throw new Error(data?.error||'Wallet unavailable. Retry.');
  return data;
 }
 async function repayLoan(loanId,button){
