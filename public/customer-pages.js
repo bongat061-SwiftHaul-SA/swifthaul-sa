@@ -162,6 +162,16 @@
   helpLink.rel = 'noopener noreferrer';
   helpLink.innerHTML = '<span aria-hidden="true">↗</span><span>Help &amp; support</span>';
   morePanel.append(helpLink);
+  const aiSupportButton = document.createElement('button');
+  aiSupportButton.type = 'button';
+  aiSupportButton.className = 'customer-more-link customer-ai-support-link';
+  aiSupportButton.innerHTML = '<span aria-hidden="true">✦</span><span>AI Chat Support</span>';
+  aiSupportButton.addEventListener('click', () => {
+    morePanel.hidden = true;
+    moreButton.setAttribute('aria-expanded','false');
+    if (window.SwiftHaulCustomerSupport) window.SwiftHaulCustomerSupport.open();
+  });
+  morePanel.append(aiSupportButton);
   root.append(morePanel);
   moreButton.addEventListener('click', () => {
     const open = morePanel.hidden; morePanel.hidden = !open;
