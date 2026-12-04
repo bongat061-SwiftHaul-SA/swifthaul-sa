@@ -75,6 +75,21 @@ Deno.serve(async (req: Request) => {
     wallet = result.data;
     walletError = result.error;
     if (walletError || !wallet) return fail(500, "wallet_initialization_failed");
+  } else if (!wallet.referral_code) {
+    // Repair older wallet records that were created before referral codes were issued.
+    // The conditional update avoids replacing a code if another request creates it first.
+    const code = "SH" + crypto.randomUUID().replaceAll("-", "").slice(0, 12).toUpperCase();
+    const { error: codeError } = await admin.from("wallet_accounts")
+      .update({ referral_code: code })
+      .eq("owner_hash", user.id)
+      .is("referral_code", null);
+    if (codeError) return fail(500, "referral_code_initialization_failed");
+    const result = await admin.from("wallet_accounts")
+      .select("owner_hash,referral_code,refund_cents,promo_cents,promo_debt_cents")
+      .eq("owner_hash", user.id).maybeSingle();
+    wallet = result.data;
+    if (result.error || !wallet || !wallet.referral_code)
+      return fail(500, "referral_code_initialization_failed");
   }
 
   const [entriesResult, loansResult, withdrawalsResult, completedResult] = await Promise.all([
