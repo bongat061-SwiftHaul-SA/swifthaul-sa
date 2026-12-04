@@ -10,7 +10,12 @@ async function api(body,query=''){
  if(!active||document.body.dataset.guestPreview==='true')throw new Error('Sign in to access your wallet.');
  if(body||query)throw new Error('This wallet action is not available yet.');
  const client=window.swiftHaulSupabase;if(!client)throw new Error('Customer sign-in connection is unavailable.');
- const {data,error}=await client.functions.invoke('wallet-operations',{body:{action:'summary'}});
+ // Resolve the current authenticated session explicitly. The Edge Function requires
+ // a user Bearer token and must never fall back to an anonymous publishable-key request.
+ const {data:sessionData,error:sessionError}=await client.auth.getSession();
+ const accessToken=sessionData?.session?.access_token;
+ if(sessionError||!accessToken)throw new Error('Your secure sign-in session is unavailable. Please sign out and sign in again.');
+ const {data,error}=await client.functions.invoke('wallet-operations',{body:{action:'summary'},headers:{Authorization:'Bearer '+accessToken}});
  if(error){let detail='';try{const response=error.context;if(response&&typeof response.clone==='function'){const payload=await response.clone().json();detail=typeof payload?.error==='string'?payload.error:'';}}catch{}throw new Error(detail||error.message||'Wallet unavailable. Retry.');}
  if(!data||data.error)throw new Error(data?.error||'Wallet unavailable. Retry.');
  return data;
