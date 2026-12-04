@@ -2,33 +2,9 @@
 (() => {
   let mapsReady;
   function loadGoogleMaps() {
-    if (window.google?.maps) return Promise.resolve(window.google.maps);
-    if (mapsReady) return mapsReady;
-    mapsReady = new Promise((resolve, reject) => {
-      const key = window.SWIFTHAUL_GOOGLE_MAPS_API_KEY;
-      if (!key) { reject(new Error('Google Maps key configuration is missing.')); return; }
-      const callback = '__swiftHaulGoogleMapsReady';
-      const timer = setTimeout(() => reject(new Error('Google Maps loading timed out.')), 12000);
-      window[callback] = () => { clearTimeout(timer); resolve(window.google.maps); delete window[callback]; };
-      const script = document.createElement('script');
-      script.async = true;
-      script.src = 'https://maps.googleapis.com/maps/api/js?key=' + encodeURIComponent(key) + '&callback=' + callback + '&loading=async&v=weekly';
-      script.onerror = () => { clearTimeout(timer); reject(new Error('Google Maps could not be loaded.')); };
-      document.head.append(script);
-    });
-    return mapsReady;
-  }
-  const valid = p => p && Number.isFinite(Number(p.latitude ?? p.lat)) && Number.isFinite(Number(p.longitude ?? p.lng));
-  const point = p => ({lat:Number(p.latitude ?? p.lat),lng:Number(p.longitude ?? p.lng)});
-  function routePoints(route) {
-    const coords = Array.isArray(route.coordinates) ? route.coordinates
-      .filter(p => Array.isArray(p) && Number.isFinite(Number(p[0])) && Number.isFinite(Number(p[1])))
-      .map(([lng,lat]) => ({lat:Number(lat),lng:Number(lng)})) : [];
-    const pickup = valid(route.pickup) ? point(route.pickup) : coords[0];
-    const dropoff = valid(route.dropoff) ? point(route.dropoff) : coords.at(-1);
-    if (!pickup || !dropoff) throw new Error('The selected addresses do not have valid map coordinates.');
-    const path = coords.length > 1 ? coords : [pickup,dropoff];
-    return {pickup,dropoff,path};
+    const shared = window.SwiftHaulGoogleMaps?.load;
+    if (typeof shared !== 'function') return Promise.reject(new Error('The shared Google Maps loader is unavailable.'));
+    return shared();
   }
   function renderMapLibre(element, points, handle, onTileError) {
     if (!window.maplibregl) throw new Error('The map is unavailable. Please check your connection and try again.');
@@ -75,11 +51,7 @@
       setTimeout(()=>{if(!handle.cancelled&&!element.dataset.mapReady)onTileError(new Error('Map tiles are taking longer than expected.'));},12000);
       handle.remove=()=>{handle.cancelled=true;maps.event.clearInstanceListeners(map);maps.event.clearInstanceListeners(map);handle.map=null;};
     };
-    loadGoogleMaps().then(renderGoogle).catch(error=>{
-      if(handle.cancelled)return;
-      if(window.maplibregl){try{renderMapLibre(element,points,handle,onTileError);}catch(fallbackError){onTileError(fallbackError);}}
-      else onTileError(error);
-    });
+    loadGoogleMaps().then(renderGoogle).catch(error=>{if(!handle.cancelled)onTileError(error);});
     return handle;
   };
 })();
