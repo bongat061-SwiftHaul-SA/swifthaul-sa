@@ -212,7 +212,7 @@
       }).finally(()=>{googleMapLoading=null;});
       return;
     }
-    ensureMapLibre();
+    $('loc-status').textContent='Google Maps configuration is missing. Please contact support.';
   }
   const clearRoute = () => {
     if(googleRoute) googleRoute.setPath([]);
