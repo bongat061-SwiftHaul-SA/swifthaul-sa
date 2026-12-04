@@ -29,7 +29,17 @@ async function repayLoan(loanId,button){
 }
 function entry(container,text){const p=document.createElement('p');p.textContent=text;container.append(p);return p;}
 async function load(){
- if(!active)return;const current=++version;status.textContent='Loading wallet…';
+ if(!active)return;const current=++version;
+ // Keep the complete wallet layout visible while data loads or if the summary API fails.
+ content.hidden=false;
+ status.textContent='Loading wallet balances and activity…';
+ for(const id of ['refund-balance','promo-balance'])document.getElementById(id).textContent='Loading…';
+ document.getElementById('referral-code').textContent='—';
+ document.getElementById('pay-later-summary').textContent='Loading eligibility…';
+ document.getElementById('wallet-provider-note').textContent='Checking wallet services…';
+ const entriesLoading=document.getElementById('wallet-entries');entriesLoading.replaceChildren();entry(entriesLoading,'Loading wallet activity…');
+ const loansLoading=document.getElementById('wallet-loans');loansLoading.replaceChildren();entry(loansLoading,'Loading pay-later information…');
+ const withdrawalsLoading=document.getElementById('wallet-withdrawals');withdrawalsLoading.replaceChildren();entry(withdrawalsLoading,'Loading withdrawal history…');
  try{
  const data=await api();if(current!==version)return;content.hidden=false;
  document.getElementById('refund-balance').textContent=rand(data.wallet.refund_cents);
@@ -47,7 +57,7 @@ async function load(){
  document.getElementById('wallet-provider-note').textContent=data.actions_ready?'Wallet payments and payouts are available.':'Wallet balances and history are available. PayFast loan repayments and bank payouts are not enabled yet; existing balances remain unchanged.';
  status.textContent=paymentState==='wallet-return'?'PayFast returned you to SwiftHaul. Your loan is marked repaid only after the verified payment notification is received.':paymentState==='wallet-cancel'?'PayFast checkout was cancelled. No repayment has been recorded.':'';
  for(const field of document.querySelectorAll('#withdraw-form input,#withdraw-form select,#withdraw-form button'))field.disabled=true;
- }catch(error){if(current===version)status.textContent=error.message;}
+ }catch(error){if(current===version){status.textContent='Your wallet layout is ready, but we could not load your account information: '+error.message+' Please tap Refresh wallet to try again.';for(const id of ['refund-balance','promo-balance'])if(document.getElementById(id).textContent==='Loading…')document.getElementById(id).textContent='Unavailable';if(document.getElementById('referral-code').textContent==='—')document.getElementById('referral-code').textContent='Unavailable';const list=document.getElementById('wallet-entries');if(list.textContent==='Loading wallet activity…')list.replaceChildren();if(!list.children.length)entry(list,'Wallet activity could not be loaded. Refresh to try again.');}}
 }
 async function perform(body,button){
  if(!active)return;const current=version;if(button)button.disabled=true;status.textContent='Processing…';
