@@ -7,8 +7,9 @@
       const key = String(window.SWIFTHAUL_GOOGLE_MAPS_API_KEY || '').trim();
       if (!key) { reject(new Error('Google Maps key configuration is missing.')); return; }
       const callback = '__swiftHaulTrackingMapsReady';
-      const timer = setTimeout(() => reject(new Error('Google Maps loading timed out.')), 15000);
-      const cleanup = () => { clearTimeout(timer); try { delete window[callback]; } catch {} };
+      let timer;
+      const cleanup = () => { if (timer) clearTimeout(timer); try { delete window[callback]; } catch {} };
+      timer = setTimeout(() => { cleanup(); reject(new Error('Google Maps loading timed out.')); }, 15000);
       window[callback] = () => {
         cleanup();
         if (window.google?.maps?.Map) resolve(window.google.maps);
