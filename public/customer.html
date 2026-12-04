@@ -86,6 +86,28 @@
     overflow: hidden;
     background: #fff;
   }
+  #swift-haul-human-support {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 42px;
+    padding: 8px 12px;
+    border-top: 1px solid #303b48;
+    background: #171f29;
+    color: #e8edf2;
+    font-size: 12px;
+    font-weight: 600;
+    text-align: center;
+    text-decoration: none;
+  }
+  #swift-haul-human-support:hover,
+  #swift-haul-human-support:focus-visible {
+    background: #243342;
+    color: #fff;
+    outline-offset: -3px;
+  }
   @media (max-width: 600px) {
     #swift-haul-ai-support-popup {
       left: 12px;
@@ -107,6 +129,9 @@
     <button id="swift-haul-ai-support-close" type="button" aria-label="Close AI support">×</button>
   </header>
   <div id="swift-haul-ai-support-frame"></div>
+  <a id="swift-haul-human-support" href="https://wa.me/27615083880?text=Hello%20SwiftHaul%20Support%2C%20I%20need%20help%20with%20a%20delivery." target="_blank" rel="noopener noreferrer" aria-label="Talk to a human support team member on WhatsApp">
+    Need a person? Talk to our support team on WhatsApp ↗
+  </a>
 </section>
 <!-- Disable Zendesk's automatic floating launcher; the Customer app opens it from More instead. -->
 <script>window.zEMessenger = { autorender: false };</script>
