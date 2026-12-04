@@ -184,18 +184,12 @@
     if (googleMap && window.google?.maps?.event) window.google.maps.event.trigger(googleMap,'resize');
   };
   function loadGoogleMaps() {
-    if (window.google?.maps?.Map) return Promise.resolve();
-    if (window.__swiftHaulGoogleMapsPromise) return window.__swiftHaulGoogleMapsPromise;
-    window.__swiftHaulGoogleMapsPromise = new Promise((resolve,reject) => {
-      const callbackName='__swiftHaulGoogleMapsReady';
-      const script=document.createElement('script');
-      window[callbackName]=()=>{delete window[callbackName];resolve();};
-      script.src='https://maps.googleapis.com/maps/api/js?key='+encodeURIComponent(googleMapsApiKey)+'&callback='+callbackName+'&loading=async&libraries=places&v=weekly&language=en&region=ZA';
-      script.async=true;script.defer=true;
-      script.onerror=()=>{delete window[callbackName];reject(new Error('Google Maps JavaScript API could not be loaded.'));};
-      document.head.appendChild(script);
+    const shared = window.SwiftHaulGoogleMaps?.load;
+    if (typeof shared !== 'function') return Promise.reject(new Error('The shared Google Maps loader is unavailable.'));
+    return shared().then(async maps => {
+      if (typeof maps.importLibrary === 'function') await maps.importLibrary('places');
+      return maps;
     });
-    return window.__swiftHaulGoogleMapsPromise;
   }
   function ensureMap() {
     if (hasMap() || googleMapLoading) return;
@@ -213,9 +207,8 @@
         for(const key of ['pickup','dropoff']) if(state[key]) placeMarker(key,state[key].lat,state[key].lng);
         fitLocations();resizeMap();
         $('loc-status').textContent='Map ready. Select addresses from the dropdowns to place the locations.';
-      }).catch(()=>{
-        $('loc-status').textContent='Google Maps is unavailable right now. Loading the free backup map…';
-        ensureMapLibre();
+      }).catch(error=>{
+        $('loc-status').textContent='Google Maps is unavailable right now. '+(error?.message||'Please reload and try again.');
       }).finally(()=>{googleMapLoading=null;});
       return;
     }
