@@ -54,8 +54,11 @@ Deno.serve(async (req: Request) => {
     .eq("owner_hash", user.id).maybeSingle();
   if (walletError) return fail(500, "wallet_lookup_failed");
   if (!wallet) {
-    const referral = typeof user.app_metadata?.signup_referral === "string"
-      ? user.app_metadata.signup_referral.trim().slice(0, 32) : "";
+    const userReferral = typeof user.user_metadata?.referral_code === "string"
+      ? user.user_metadata.referral_code.trim().toUpperCase()
+      : typeof user.app_metadata?.signup_referral === "string"
+        ? user.app_metadata.signup_referral.trim().toUpperCase() : "";
+    const referral = /^SH[A-Z0-9]{12}$/.test(userReferral) ? userReferral : "";
     let referredBy: string | null = null;
     if (referral) {
       const { data: referrer } = await admin.from("wallet_accounts")
