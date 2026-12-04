@@ -76,6 +76,12 @@ document.getElementById('withdraw-form').addEventListener('input',()=>{requestId
 document.getElementById('withdraw-form').addEventListener('submit',event=>{event.preventDefault();const form=event.currentTarget;perform({action:'withdraw',request_id:requestId,amount:form.elements.amount.value,speed:form.elements.speed.value,bank_code:form.elements.bank_code.value},form.querySelector('[type=submit]'));});
 document.addEventListener('wallet-payment',event=>{section.scrollIntoView({behavior:'smooth'});perform(event.detail);});
 document.addEventListener('account-ready',()=>{active=true;load();});
+// Recover if authentication completed before this deferred wallet script attached its listener.
+if(window.swiftHaulSupabase?.auth && document.body.dataset.authState==='authenticated'){
+ window.swiftHaulSupabase.auth.getSession().then(({data,error})=>{
+  if(!error && data?.session && document.body.dataset.authState==='authenticated' && !active){active=true;load();}
+ }).catch(error=>console.warn('Wallet session recovery deferred:',error));
+}
 document.addEventListener('account-cleared',clear);
 document.addEventListener('guest-preview',()=>{clear();status.textContent='Guest preview: sign in to see wallet balances, rewards and repayment options.';});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&active)load();});
