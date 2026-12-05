@@ -60,8 +60,10 @@ async function verifyCallback(req:Request):Promise<{params:URLSearchParams;times
   const params=new URLSearchParams(raw);
   const signature=params.get("signature")??"";
   const keyId=Number(params.get("key_id"));
-  const timestamp=Number(params.get("timestamp"));
-  if(!signature||!Number.isInteger(keyId)||!Number.isFinite(timestamp))throw new Error("callback_parameters_missing");
+  const timestampValue=Number(params.get("timestamp"));
+  if(!signature||!Number.isInteger(keyId)||!Number.isFinite(timestampValue))throw new Error("callback_parameters_missing");
+  // AdMob sends Unix timestamps in milliseconds (including its URL-verification test).
+  const timestamp=timestampValue>1_000_000_000_000?Math.floor(timestampValue/1000):timestampValue;
   const nowSeconds=Math.floor(Date.now()/1000);
   if(timestamp>nowSeconds+300||timestamp<nowSeconds-86400)throw new Error("callback_timestamp_out_of_range");
   const keys=await getKeys();
@@ -83,6 +85,14 @@ Deno.serve(async(req:Request)=>{
     const transactionId=params.get("transaction_id")??"";
     const rewardAmount=Number(params.get("reward_amount"));
     const rewardItem=params.get("reward_item")??"";
+
+    // AdMob's dashboard "Verify URL" probe uses a documented synthetic payload
+    // (ad_unit=1234567890, transaction_id=123456789) and no custom_data.
+    // It must be signature-verified, acknowledged, and NEVER credited.
+    if(adUnit==="1234567890" && transactionId==="123456789" && !sessionId){
+      return json(200,{ok:true,verification_test:true,credited:0});
+    }
+
     if(adUnit!==AD_UNIT||!/^[0-9a-f-]{36}$/i.test(sessionId)||!transactionId||
        rewardAmount!==REWARD_AMOUNT||rewardItem!==REWARD_ITEM)
       return json(400,{error:"reward_parameters_mismatch"});
