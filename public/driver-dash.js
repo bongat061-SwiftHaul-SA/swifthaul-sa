@@ -171,7 +171,7 @@
       });}catch{rewardProgress.textContent='Rewards need an internet connection. You can still play for fun.';rewardFill.style.width='0%';rewardBest.textContent='Account best score temporarily unavailable';rewardHistory.textContent='Reconnect to load your reward history.';}
   }
   refreshRewards();
-  document.addEventListener('account-ready',refreshRewards);document.addEventListener('account-cleared',refreshRewards);
+  document.addEventListener('account-ready',refreshRewards);document.addEventListener('account-cleared',refreshRewards);document.addEventListener('swifthaul:refresh-dash-rewards',refreshRewards);
   const lanes=[76,180,284]; let lane=1, score=0, seconds=30, running=false, items=[], lastSpawn=0, frame=0, raf=0, lastTime=0;
   let best=0; try{best=Number(localStorage.getItem('swifthaul-driver-dash-best')||0)}catch{}
   bestEl.textContent=best;
