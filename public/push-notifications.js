@@ -17,8 +17,6 @@
   }
   function mount(){
     if(document.body.dataset.guestPreview==='true')return;
-    const workspace=document.querySelector('#workspace');
-    if(workspace?.hidden)return;
     const account=document.querySelector('.topbar .account');
     if(!account)return;
     if(!button){
