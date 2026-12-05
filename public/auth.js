@@ -167,10 +167,6 @@ async function sendSignInNotification(session) {
 }
 
 async function validateAccount(session) {
-  if (session?.user?.id) {
-    const { error: adminPushError } = await supabase.functions.invoke('signup-notifications-admin', { body: { user_id: session.user.id } });
-    if (adminPushError) console.warn('Company Admin signup push is pending:', adminPushError.message);
-  }
   // account-me is a GET-only Edge Function; functions.invoke() sends POST by default.
   const response = await fetch(`${SUPABASE_URL}/functions/v1/account-me`, {
     method: 'GET',
@@ -207,14 +203,14 @@ async function validateAccount(session) {
       else if (welcomeResult?.success !== true) console.warn('Customer welcome email was not delivered yet.');
     }).catch(error => console.warn('Customer welcome email pending:', error?.message || error));
   }
-  // New Customer registrations are recorded once and sent to Company Admin devices.
-  if (session?.access_token) {
-    void supabase.functions.invoke('signup-notifications-admin', {
-      body: {}, headers: { Authorization: 'Bearer ' + session.access_token }
-    }).then(({ data: signupResult, error: signupError }) => {
-      if (signupError) console.warn('Company Admin Customer signup alert pending:', signupError.message);
-      else if (signupResult?.success !== true) console.warn('Company Admin Customer signup alert was not recorded.');
-    }).catch(error => console.warn('Company Admin Customer signup alert pending:', error?.message || error));
+  // Record a recent new Customer once, after the server has confirmed the Customer role.
+  const signupAge = Date.now() - Date.parse(session?.user?.created_at || '');
+  if (session?.user?.id && Number.isFinite(signupAge) && signupAge >= 0 && signupAge < 7 * 24 * 60 * 60 * 1000) {
+    void supabase.functions.invoke('signup-notifications-admin', { body: { user_id: session.user.id } })
+      .then(({ data: signupResult, error: signupError }) => {
+        if (signupError) console.warn('Company Admin Customer signup alert pending:', signupError.message);
+        else if (signupResult?.success !== true) console.warn('Company Admin Customer signup alert was not recorded.');
+      }).catch(error => console.warn('Company Admin Customer signup alert pending:', error?.message || error));
   }
   await refreshPinPanel(session);
 }
