@@ -25,10 +25,18 @@
   overlay.innerHTML = `
     <div class="driver-dash-panel">
       <header class="driver-dash-header">
-        <div><p class="driver-dash-kicker">SWIFTHAUL MINI GAME</p><h2 id="driver-dash-title">Driver Dash</h2><p>Collect parcels. Avoid traffic, cars and trees. Beat your best score.</p></div>
-        <button type="button" class="driver-dash-close" aria-label="Close game">×</button>
+        <div class="driver-dash-heading"><p class="driver-dash-kicker">SWIFTHAUL MINI GAME</p><h2 id="driver-dash-title">Driver Dash</h2><p>Collect parcels. Avoid traffic, cars and trees. Beat your best score.</p></div>
+        <div class="driver-dash-top-actions">
+          <button type="button" class="driver-dash-menu-toggle" aria-expanded="false" aria-controls="driver-dash-info">Points &amp; rules <span aria-hidden="true">⌄</span></button>
+          <button type="button" class="driver-dash-minimize" aria-label="Minimise game" title="Minimise">−</button>
+          <button type="button" class="driver-dash-close" aria-label="Close game" title="Close">×</button>
+        </div>
       </header>
-      <section class="driver-dash-rewards" data-dash-rewards hidden><strong>SwiftHaul Dash Rewards</strong><p data-reward-progress>Sign in to earn reward points.</p><div class="driver-dash-reward-track"><span data-reward-fill></span></div><small data-reward-best>Account best score: —</small><p data-reward-history class="driver-dash-reward-history">Your reward milestones will appear here.</p><div data-reward-wallet style="display:grid;gap:8px;margin-top:12px"></div><p class="driver-dash-reward-note">Rewards: 1,000 = R10 · 2,500 = R20 · 5,000 = R40. Signed-in customers earn points automatically. Offline and guest games do not earn rewards.</p></section><div class="driver-dash-stats"><span>Score <strong data-dash-score>0</strong></span><span>Time <strong data-dash-time>30</strong>s</span><span>Best <strong data-dash-best>0</strong></span></div>
+      <div class="driver-dash-info" id="driver-dash-info" hidden>
+      <section class="driver-dash-rewards" data-dash-rewards hidden><strong>SwiftHaul Dash Rewards</strong><p data-reward-progress>Sign in to earn reward points.</p><div class="driver-dash-reward-track"><span data-reward-fill></span></div><small data-reward-best>Account best score: —</small><p data-reward-history class="driver-dash-reward-history">Your reward milestones will appear here.</p><div data-reward-wallet style="display:grid;gap:8px;margin-top:12px"></div><p class="driver-dash-reward-note">Rewards: 1,000 = R10 · 2,500 = R20 · 5,000 = R40. Signed-in customers earn points automatically. Offline and guest games do not earn rewards.</p></section>
+      <section class="driver-dash-rules"><strong>How to play &amp; rules</strong><ul><li>Tap Start to begin a 30-second delivery run.</li><li>Use the left and right arrows, or swipe on the road, to steer.</li><li>Collect parcels for +10 points. Avoid obstacles; collisions cost points and time.</li><li>Personal best scores are saved on this device. Reward points are saved to your account only for eligible signed-in online rounds.</li><li>Offline play remains available, but offline rounds do not submit reward points or load account rewards.</li><li>Game points never affect delivery prices, driver matching or driver earnings.</li></ul></section>
+      </div>
+      <div class="driver-dash-stats"><span>Score <strong data-dash-score>0</strong></span><span>Time <strong data-dash-time>30</strong>s</span><span>Best <strong data-dash-best>0</strong></span></div>
       <canvas class="driver-dash-canvas" width="360" height="480" aria-label="Delivery van game. Use the left and right controls to collect parcels and avoid traffic obstacles."></canvas>
       <p class="driver-dash-message" role="status" aria-live="polite">Tap Start, then steer left and right to collect parcels.</p>
       <div class="driver-dash-controls"><button type="button" data-dash-left aria-label="Steer left">←</button><button type="button" data-dash-start>Start game</button><button type="button" data-dash-right aria-label="Steer right">→</button></div>
@@ -151,9 +159,15 @@
   overlay.querySelector('[data-dash-left]').addEventListener('click',()=>move(-1));
   overlay.querySelector('[data-dash-right]').addEventListener('click',()=>move(1));
   startBtn.addEventListener('click',()=>{void start()});
-  function close(){running=false;cancelAnimationFrame(raf);overlay.hidden=true;overlay.classList.remove('driver-dash-immersive');document.body.classList.remove('driver-dash-open');if(document.fullscreenElement===overlay&&document.exitFullscreen){document.exitFullscreen().catch(()=>{});}launch.focus()}
+  function close(){running=false;cancelAnimationFrame(raf);overlay.hidden=true;overlay.classList.remove('driver-dash-immersive','driver-dash-minimized');infoPanel.hidden=true;menuToggle.setAttribute('aria-expanded','false');document.body.classList.remove('driver-dash-open');if(document.fullscreenElement===overlay&&document.exitFullscreen){document.exitFullscreen().catch(()=>{});}launch.focus()}
   overlay.querySelector('.driver-dash-close').addEventListener('click',close);
-  launch.addEventListener('click',()=>{overlay.hidden=false;overlay.classList.add('driver-dash-immersive');document.body.classList.add('driver-dash-open');draw();overlay.querySelector('.driver-dash-close').focus();if(overlay.requestFullscreen){overlay.requestFullscreen().catch(()=>{});}});
+  const infoPanel=overlay.querySelector('#driver-dash-info');
+  const menuToggle=overlay.querySelector('.driver-dash-menu-toggle');
+  menuToggle.addEventListener('click',()=>{const open=infoPanel.hidden;infoPanel.hidden=!open;menuToggle.setAttribute('aria-expanded',String(open));menuToggle.querySelector('span').textContent=open?'⌃':'⌄';});
+  const minimizeButton=overlay.querySelector('.driver-dash-minimize');
+  minimizeButton.addEventListener('click',()=>{overlay.classList.toggle('driver-dash-minimized');const minimized=overlay.classList.contains('driver-dash-minimized');minimizeButton.textContent=minimized?'+':'−';minimizeButton.setAttribute('aria-label',minimized?'Restore game':'Minimise game');minimizeButton.title=minimized?'Restore':'Minimise';});
+  overlay.querySelector('.driver-dash-header').addEventListener('click',event=>{if(overlay.classList.contains('driver-dash-minimized')&&!event.target.closest('button')){overlay.classList.remove('driver-dash-minimized');minimizeButton.textContent='−';minimizeButton.setAttribute('aria-label','Minimise game');}});
+  launch.addEventListener('click',()=>{overlay.hidden=false;overlay.classList.add('driver-dash-immersive');overlay.classList.remove('driver-dash-minimized');infoPanel.hidden=true;menuToggle.setAttribute('aria-expanded','false');menuToggle.querySelector('span').textContent='⌄';minimizeButton.textContent='−';document.body.classList.add('driver-dash-open');draw();overlay.querySelector('.driver-dash-close').focus();if(overlay.requestFullscreen){overlay.requestFullscreen().catch(()=>{});}});
   document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&!overlay.hidden)overlay.classList.add('driver-dash-immersive');});
   overlay.addEventListener('click',e=>{if(e.target===overlay)close()});
   document.addEventListener('keydown',e=>{if(overlay.hidden)return;if(e.key==='Escape')close();if(e.key==='ArrowLeft')move(-1);if(e.key==='ArrowRight')move(1)});
