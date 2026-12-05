@@ -185,16 +185,38 @@ async function refreshPinPanel(session) {
         pinPanel.querySelector('[data-pin-message]').textContent = 'Enter the same six-digit PIN in both fields.';
         return;
       }
-      const { data: sessionData } = await supabase.auth.getSession();
-      if (!sessionData.session) { pinPanel.querySelector('[data-pin-message]').textContent = 'Please sign in again to update your PIN.'; return; }
-      const { data: saved, error: saveError } = await supabase.functions.invoke('account-pin', {
-        body: { action: 'set', app_type: 'driver', pin, password: setup.elements.password.value },
-        headers: { Authorization: 'Bearer ' + sessionData.session.access_token }
-      });
-      if (saveError) { pinPanel.querySelector('[data-pin-message]').textContent = saved?.error || saveError.message; return; }
-      setup.reset();
-      setup.hidden = true;
-      await refreshPinPanel(sessionData.session);
+      const message = pinPanel.querySelector('[data-pin-message]');
+      const saveButton = setup.querySelector('button[type="submit"]');
+      saveButton.disabled = true;
+      message.textContent = 'Saving your PIN securely…';
+      try {
+        const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+        if (sessionError) throw sessionError;
+        if (!sessionData.session) throw new Error('Please sign in again to update your PIN.');
+        const { error: saveError } = await supabase.functions.invoke('account-pin', {
+          body: { action: 'set', app_type: 'driver', pin, password: setup.elements.password.value },
+          headers: { Authorization: 'Bearer ' + sessionData.session.access_token }
+        });
+        if (saveError) {
+          let detail = '';
+          const response = saveError.context;
+          if (response && typeof response.clone === 'function') {
+            try {
+              const payload = await response.clone().json();
+              detail = typeof payload?.error === 'string' ? payload.error : '';
+            } catch {}
+          }
+          throw new Error(detail || saveError.message || 'Unable to save your PIN. Please try again.');
+        }
+        setup.reset();
+        setup.hidden = true;
+        message.textContent = 'Your six-digit PIN has been saved successfully.';
+        await refreshPinPanel(sessionData.session);
+      } catch (error) {
+        message.textContent = error?.message || 'Unable to save your PIN. Please try again.';
+      } finally {
+        saveButton.disabled = false;
+      }
     });
   }
   pinPanel.querySelector('[data-pin-state]').textContent = data?.has_pin
