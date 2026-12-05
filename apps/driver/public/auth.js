@@ -277,6 +277,13 @@ async function validateAccount(session) {
     else if (notificationResult?.success !== true) console.warn('Driver onboarding notifications were not completed.');
   }
   showWorkspace(user);
+  if (app === 'driver' && !user.driverProfile) {
+    // A Google-first or newly registered Driver must complete onboarding from Account.
+    const accountRoute = new URL(window.location.href);
+    accountRoute.searchParams.set('page', 'account');
+    window.history.replaceState({}, '', accountRoute.pathname + accountRoute.search + accountRoute.hash);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  }
   if (app === 'driver' && session?.access_token) {
     void supabase.functions.invoke('signup-notifications-admin', {
       body: {}, headers: { Authorization: 'Bearer ' + session.access_token }
