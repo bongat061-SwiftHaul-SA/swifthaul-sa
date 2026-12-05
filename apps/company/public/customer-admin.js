@@ -40,7 +40,23 @@
   search.addEventListener('input',debounce);
   panel.querySelector('#customer-directory-refresh').addEventListener('click',()=>load(true));
   more.addEventListener('click',()=>{page++;load(false);});
-  document.addEventListener('account-ready',event=>{active=['admin','company_admin'].includes(event.detail?.role);if(active)load(true);else status.textContent='Only Company Admin accounts can view Customer records.';});
-  document.addEventListener('account-cleared',()=>{active=false;request++;list.replaceChildren();status.textContent='';});
-  window.swiftHaulCustomerDirectory={refresh:()=>load(true)};
+  let currentRole='';
+  async function ensureAdminSession(){
+    if(active)return true;
+    const api=window.swiftHaulSupabase;
+    if(!api)return false;
+    const {data:{session}}=await api.auth.getSession();
+    if(!session?.access_token)return false;
+    const {data,error}=await api.functions.invoke('account-me',{method:'GET',headers:{Authorization:'Bearer '+session.access_token}});
+    if(error||!['admin','company_admin'].includes(data?.user?.role))return false;
+    currentRole=data.user.role;active=true;return true;
+  }
+  document.addEventListener('account-ready',event=>{currentRole=event.detail?.role||'';active=['admin','company_admin'].includes(currentRole);if(active)load(true);else status.textContent='Only Company Admin accounts can view Customer records.';});
+  document.addEventListener('account-cleared',()=>{active=false;currentRole='';request++;list.replaceChildren();status.textContent='';});
+  root.querySelector('.section-links')?.addEventListener('click',async event=>{
+    const link=event.target.closest('a[data-page="customers"]');if(!link)return;
+    if(!await ensureAdminSession()){status.textContent='Sign in with an authorised Company Admin account to load Customer records.';return;}
+    load(true);
+  });
+  window.swiftHaulCustomerDirectory={refresh:async()=>{if(await ensureAdminSession())load(true);else status.textContent='Sign in with an authorised Company Admin account to load Customer records.';}};
 })();
