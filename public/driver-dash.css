@@ -12,3 +12,18 @@ body.driver-dash-open{overflow:hidden}
 .driver-dash-rewards{margin:12px 0 16px;padding:13px 15px;border:1px solid rgba(190,198,208,.22);border-radius:16px;background:rgba(255,255,255,.045);text-align:left}.driver-dash-rewards>strong{display:block;color:#e8edf2;font-size:13px;letter-spacing:.04em}.driver-dash-rewards p{margin:7px 0;color:#d6dce3;font-size:12px}.driver-dash-reward-track{height:7px;border-radius:99px;background:#303943;overflow:hidden}.driver-dash-reward-track span{display:block;height:100%;width:0;background:#b9c2cc;border-radius:99px;transition:width .25s}.driver-dash-rewards small{display:block;margin-top:7px;color:#c2cbd4}.driver-dash-reward-note{color:#9ca7b2!important;font-size:11px!important}
 
 .driver-dash-reward-history{font-size:11px!important;color:#d7dde4!important;line-height:1.5}
+
+/* Dash Rewards Terms acceptance */
+.driver-dash-terms-overlay{position:fixed;z-index:10060;inset:0;display:grid;place-items:center;padding:14px;background:#05080dcf;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.driver-dash-terms-dialog{display:grid;gap:14px;width:min(100%,460px);max-height:min(88dvh,760px);overflow:auto;padding:20px;border:1px solid #687585;border-radius:20px;background:#151b23;color:#f5f6f8;box-shadow:0 24px 80px #000b}
+.driver-dash-terms-heading h3{margin:0;font-size:20px;line-height:1.25}
+.driver-dash-terms-copy{color:#d4dbe3;font-size:12px;line-height:1.6}
+.driver-dash-terms-copy p{margin:0 0 9px}
+.driver-dash-terms-copy ul{margin:0;padding-left:20px}
+.driver-dash-terms-copy li{margin:0 0 8px}
+.driver-dash-terms-check{display:flex;align-items:flex-start;gap:10px;padding:12px;border:1px solid #596575;border-radius:12px;background:#202936;color:#fff;font-size:12px;line-height:1.5}
+.driver-dash-terms-check input{width:18px;height:18px;flex:0 0 18px;margin:0;accent-color:#c6d0da}
+.driver-dash-terms-actions{display:grid;grid-template-columns:1fr 1.35fr;gap:9px}
+.driver-dash-terms-actions button{min-height:44px;padding:10px;border:1px solid #667383;border-radius:11px;background:#252f3b;color:#fff;font-size:12px;font-weight:700}
+.driver-dash-terms-actions [data-terms-accept]{background:#f2f4f6;color:#151a20}
+.driver-dash-terms-actions [data-terms-accept]:disabled{opacity:.42;cursor:not-allowed}
