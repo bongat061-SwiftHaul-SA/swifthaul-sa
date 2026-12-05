@@ -19,8 +19,8 @@ Deno.serve(async(req:Request)=>{
   if(pe||!actor||actor.account_status!=="active"||!["admin","company_admin"].includes(actor.role))
     return reply(403,{error:"company_admin_required"});
 
-  const q=(new URL(req.url)).searchParams.get("q")?.trim().slice(0,100).toLowerCase()||"";
-  const page=Math.max(0,Math.min(100,Number((new URL(req.url)).searchParams.get("page")||"0")||0));
+  const q=(req.headers.get("x-search")||"").trim().slice(0,100).toLowerCase();
+  const page=Math.max(0,Math.min(100,Number(req.headers.get("x-page")||"0")||0));
   const {data:profiles,error}=await admin.from("user_profiles")
     .select("id,full_name,phone,account_status,created_at,city,province")
     .eq("role","customer").order("created_at",{ascending:false}).range(page*50,page*50+49);
