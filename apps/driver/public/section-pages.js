@@ -57,6 +57,11 @@
     nav?.closest('details')?.removeAttribute('open');
     window.scrollTo({ top:0, behavior:'instant' });
   }
+  const homeBrandLink = document.querySelector('#workspace > .topbar .wordmark');
+  homeBrandLink?.addEventListener('click', event => {
+    event.preventDefault();
+    render('home', true);
+  });
   root.querySelectorAll('a[data-page]').forEach(link => {
     link.addEventListener('click', event => {
       event.preventDefault();
