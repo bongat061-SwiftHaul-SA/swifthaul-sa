@@ -26,7 +26,7 @@ Deno.serve(async(req:Request)=>{
     const {data:lookup,error:lookupError}=await admin.auth.admin.getUserById(userId);
     if(lookupError||!lookup.user)return reply(404,{error:"new_account_not_found"});
     const created=Date.parse(lookup.user.created_at||"");
-    if(!Number.isFinite(created)||Date.now()-created>15*60*1000||created>Date.now()+60*1000)return reply(403,{error:"signup_event_window_expired"});
+    if(!Number.isFinite(created)||Date.now()-created>7*24*60*60*1000||created>Date.now()+60*1000)return reply(403,{error:"signup_event_window_expired"});
     signupUser=lookup.user;
   }
   if(!signupUser)return reply(401,{error:"missing_bearer_token"});
@@ -36,7 +36,7 @@ Deno.serve(async(req:Request)=>{
   if(req.method==="POST"){
     if(!["customer","driver"].includes(profile.role))return reply(403,{error:"customer_or_driver_account_required"});
     const created=Date.parse(signupUser.created_at||"");
-    if(!Number.isFinite(created)||Date.now()-created>15*60*1000||created>Date.now()+60*1000)return reply(403,{error:"signup_event_window_expired"});
+    if(!Number.isFinite(created)||Date.now()-created>7*24*60*60*1000||created>Date.now()+60*1000)return reply(403,{error:"signup_event_window_expired"});
     const {data:event,error:insertError}=await admin.from("signup_notification_events").upsert({
       user_id:signupUser.id,account_type:profile.role,user_name:profile.full_name||signupUser.user_metadata?.full_name||"",email:signupUser.email||"",created_at:signupUser.created_at
     },{onConflict:"user_id",ignoreDuplicates:true}).select("user_id").maybeSingle();
