@@ -66,7 +66,7 @@ Deno.serve(async(req:Request)=>{
   if(uploadError)return reply(500,{error:"replacement_document_upload_failed"});
   const {data:created,error:createError}=await db.from("driver_documents").insert({driver_user_id:u.user.id,document_type:type,storage_path:storagePath,file_url:storagePath,original_name:safe,content_type:file.type,file_size_bytes:file.size,expiry_date:expiring?expiry||null:null,issued_at:type==="proof_of_address"?issued:null,verification_status:"pending",review_status:"pending"}).select("id").single();
   if(createError){await db.storage.from("driver-application-documents").remove([storagePath]);return reply(500,{error:"replacement_document_record_failed"});}
-  await db.from("driver_profiles").upsert({user_id:u.user.id,license_number:licenseNumber,onboarding_status:"pending_review",verification_status:"pending",can_go_online:false,is_online:false,availability_status:"offline"},{onConflict:"user_id"});
+  await db.from("driver_profiles").update({onboarding_status:"pending_review",verification_status:"pending",can_go_online:false,is_online:false,availability_status:"offline"}).eq("user_id",u.user.id);
   await db.from("driver_onboarding_applications").update({verification_status:"pending",updated_at:new Date().toISOString()}).eq("driver_user_id",u.user.id);
   await db.from("driver_verification_audit").insert({driver_user_id:u.user.id,document_id:created.id,event_type:"replacement_document_submitted",details:{document_type:type}});
   await db.from("driver_onboarding_notifications").insert({driver_user_id:u.user.id,document_id:created.id,notification_type:"replacement_submitted",title:"Replacement document received",message:"Your replacement "+type.replaceAll("_"," ")+" has been submitted for review."});
@@ -138,8 +138,8 @@ if(!["sa_citizen","foreign_national"].includes(identityType))return reply(400,{e
   if(saveError)throw new Error("application_save_failed");
   const bankDetailsCipher=bankCipher;
   if(bankDetailsCipher.error)throw new Error("secure_profile_pii_encryption_failed");
-  const {error:profileSaveError}=await db.from("driver_profiles").update({
-   verification_status:"pending",onboarding_status:"pending_review",can_go_online:false,is_online:false,availability_status:"offline",
+  const {error:profileSaveError}=await db.from("driver_profiles").upsert({
+   user_id:u.user.id,license_number:licenseNumber,"pending",onboarding_status:"pending_review",can_go_online:false,is_online:false,availability_status:"offline",
    phone,license_expiry:licenceExpiry,
    vehicle_type:vehicleType==="motorbike"?"bike":vehicleType==="truck"?"truck":vehicleType==="hatchback_sedan"?"car":"van",
    vehicle_registration:plate.toUpperCase(),identity_type:identityType,identity_number_encrypted:null,
@@ -147,7 +147,7 @@ if(!["sa_citizen","foreign_national"].includes(identityType))return reply(400,{e
    licence_code:licenceCode,prdp_holder:prdp,prdp_category:prdp?prdpCategory:null,prdp_expiry:prdp?prdpExpiry:null,
    vehicle_make:vehicle.make,vehicle_model:vehicle.model,vehicle_year:year,vehicle_gvm_kg:gvm||null,
    bank_name:null,bank_account_holder:null,bank_account_encrypted:null,bank_details_encrypted:bankDetailsCipher.data,universal_branch_code:null
-  }).eq("user_id",u.user.id);
+  },{onConflict:"user_id"});
   if(profileSaveError)throw new Error("driver_profile_onboarding_update_failed");
   await db.from("driver_verification_audit").insert({driver_user_id:u.user.id,event_type:"onboarding_submitted",details:{identity_type:identityType,document_count:files.length}});
   await db.from("driver_onboarding_notifications").insert({driver_user_id:u.user.id,notification_type:"application_submitted",title:"Application received",message:"Your driver onboarding application is pending document and background verification."});
