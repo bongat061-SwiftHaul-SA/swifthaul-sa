@@ -4,29 +4,40 @@ import webpush from "npm:web-push@3.6.7";
 
 const headers={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info","Access-Control-Allow-Methods":"GET, POST, OPTIONS","Content-Type":"application/json","Cache-Control":"no-store"};
 const reply=(status:number,body:Record<string,unknown>)=>new Response(JSON.stringify(body),{status,headers});
-const safe=(v:unknown,max=160)=>typeof v==="string"?v.trim().slice(0,max):"";
 
 Deno.serve(async(req:Request)=>{
   if(req.method==="OPTIONS")return new Response("ok",{headers});
   if(!["GET","POST"].includes(req.method))return reply(405,{error:"method_not_allowed"});
   const url=Deno.env.get("SUPABASE_URL"),anon=Deno.env.get("SUPABASE_ANON_KEY"),service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if(!url||!anon||!service)return reply(500,{error:"server_configuration_error"});
-  const token=(req.headers.get("Authorization")||"").match(/^Bearer\s+(.+)$/i)?.[1];
-  if(!token)return reply(401,{error:"missing_bearer_token"});
+  const token=(req.headers.get("Authorization")||"").match(/^Bearer\\s+(.+)$/i)?.[1]||"";
+  const body=await req.json().catch(()=>({}));
   const auth=createClient(url,anon,{auth:{persistSession:false,autoRefreshToken:false}});
   const admin=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
-  const {data:a,error:ae}=await auth.auth.getUser(token);
-  if(ae||!a.user)return reply(401,{error:"invalid_or_expired_session"});
-  const {data:profile,error:pe}=await admin.from("user_profiles").select("role,account_status,full_name").eq("id",a.user.id).maybeSingle();
+  let signupUser:any=null;
+  if(token){
+    const {data:a,error:ae}=await auth.auth.getUser(token);
+    if(ae||!a.user)return reply(401,{error:"invalid_or_expired_session"});
+    signupUser=a.user;
+  }else if(req.method==="POST"){
+    const userId=String(body?.user_id||"");
+    if(!/^[0-9a-f-]{36}$/i.test(userId))return reply(401,{error:"missing_bearer_token"});
+    const {data:lookup,error:lookupError}=await admin.auth.admin.getUserById(userId);
+    if(lookupError||!lookup.user)return reply(404,{error:"new_account_not_found"});
+    const created=Date.parse(lookup.user.created_at||"");
+    if(!Number.isFinite(created)||Date.now()-created>15*60*1000||created>Date.now()+60*1000)return reply(403,{error:"signup_event_window_expired"});
+    signupUser=lookup.user;
+  }else return reply(401,{error:"missing_bearer_token"});
+
+  const {data:profile,error:pe}=await admin.from("user_profiles").select("role,account_status,full_name").eq("id",signupUser.id).maybeSingle();
   if(pe||!profile||profile.account_status!=="active")return reply(403,{error:"active_account_required"});
 
   if(req.method==="POST"){
     if(!["customer","driver"].includes(profile.role))return reply(403,{error:"customer_or_driver_account_required"});
-    const created=Date.parse(a.user.created_at||"");
-    if(!Number.isFinite(created)||Date.now()-created>15*60*1000||created>Date.now()+60*1000)
-      return reply(403,{error:"signup_event_window_expired"});
+    const created=Date.parse(signupUser.created_at||"");
+    if(!Number.isFinite(created)||Date.now()-created>15*60*1000||created>Date.now()+60*1000)return reply(403,{error:"signup_event_window_expired"});
     const {data:event,error:insertError}=await admin.from("signup_notification_events").upsert({
-      user_id:a.user.id,account_type:profile.role,user_name:profile.full_name||a.user.user_metadata?.full_name||"",email:a.user.email||"",created_at:a.user.created_at
+      user_id:signupUser.id,account_type:profile.role,user_name:profile.full_name||signupUser.user_metadata?.full_name||"",email:signupUser.email||"",created_at:signupUser.created_at
     },{onConflict:"user_id",ignoreDuplicates:true}).select("user_id").maybeSingle();
     if(insertError)return reply(500,{error:"signup_event_record_failed"});
     if(!event)return reply(200,{success:true,recorded:false,duplicate:true});
@@ -41,7 +52,7 @@ Deno.serve(async(req:Request)=>{
         for(const sub of subscriptions||[]){
           try{
             await webpush.sendNotification({endpoint:sub.endpoint,keys:{p256dh:sub.p256dh,auth:sub.auth}},
-              JSON.stringify({title:profile.role==="driver"?"New SwiftHaul Driver":"New SwiftHaul Customer",body:(profile.full_name||a.user.email||"A new account")+" has registered. Open Company Admin to review.",url:"?page="+(profile.role==="driver"?"drivers":"customers"),tag:"signup-"+a.user.id}),{TTL:86400});
+              JSON.stringify({title:profile.role==="driver"?"New SwiftHaul Driver":"New SwiftHaul Customer",body:(profile.full_name||signupUser.email||"A new account")+" has registered. Open Company Admin to review.",url:"?page="+(profile.role==="driver"?"drivers":"customers"),tag:"signup-"+signupUser.id}),{TTL:86400});
             pushSent++;
           }catch(error){
             const code=Number((error as any)?.statusCode||0);
