@@ -66,7 +66,7 @@ jobs:
         if: matrix.label == 'Customer'
         run: |
           cp public/customer.html public/index.html
-          npx esbuild public/admob-native-entry.js --bundle --platform=browser --format=iife --outfile=public/admob-native.bundle.js
+          npx esbuild public/admob-native-entry.js --bundle --platform=browser --format=iife --define:__SWIFTHAUL_AD_TEST_MODE__='${{ github.ref != 'refs/heads/main' }}' --outfile=public/admob-native.bundle.js
           python3 - <<'PY'
           from pathlib import Path
           page = Path('public/index.html')
