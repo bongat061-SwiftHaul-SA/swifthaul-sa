@@ -245,8 +245,6 @@ async function validateAccount(session) {
     });
     if (claimError || claim?.success !== true) throw new Error(claim?.error || claimError?.message || 'Driver account setup could not be completed. Please restart Driver registration.');
     sessionStorage.removeItem('swifthaul.driver.signup.intent');
-    const { error: adminPushError } = await supabase.functions.invoke('signup-notifications-admin', { body: { user_id: session.user.id } });
-    if (adminPushError) console.warn('Company Admin Driver signup push is pending:', adminPushError.message);
     params.delete('driver_signup_intent');
     const cleanUrl = window.location.pathname + (params.toString() ? '?' + params.toString() : '') + window.location.hash;
     window.history.replaceState({}, '', cleanUrl);
@@ -286,13 +284,15 @@ async function validateAccount(session) {
     window.history.replaceState({}, '', accountRoute.pathname + accountRoute.search + accountRoute.hash);
     window.dispatchEvent(new PopStateEvent('popstate'));
   }
-  if (app === 'driver' && session?.access_token) {
-    void supabase.functions.invoke('signup-notifications-admin', {
-      body: {}, headers: { Authorization: 'Bearer ' + session.access_token }
-    }).then(({ data: signupResult, error: signupError }) => {
-      if (signupError) console.warn('Company Admin Driver signup alert pending:', signupError.message);
-      else if (signupResult?.success !== true) console.warn('Company Admin Driver signup alert was not recorded.');
-    }).catch(error => console.warn('Company Admin Driver signup alert pending:', error?.message || error));
+  if (app === 'driver' && session?.user?.id) {
+    const signupAge = Date.now() - Date.parse(session.user.created_at || '');
+    if (Number.isFinite(signupAge) && signupAge >= 0 && signupAge < 7 * 24 * 60 * 60 * 1000) {
+      void supabase.functions.invoke('signup-notifications-admin', { body: { user_id: session.user.id } })
+        .then(({ data: signupResult, error: signupError }) => {
+          if (signupError) console.warn('Company Admin Driver signup alert pending:', signupError.message);
+          else if (signupResult?.success !== true) console.warn('Company Admin Driver signup alert was not recorded.');
+        }).catch(error => console.warn('Company Admin Driver signup alert pending:', error?.message || error));
+    }
   }
   await refreshPinPanel(session);
 }
