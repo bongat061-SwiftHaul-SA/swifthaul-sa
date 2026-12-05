@@ -98,6 +98,11 @@ jobs:
           deno check --node-modules-dir=auto supabase/functions/sos-operations/index.ts
           deno check --node-modules-dir=auto supabase/functions/order-chat/index.ts
           deno check --node-modules-dir=auto supabase/functions/order-rating/index.ts
+          deno check --node-modules-dir=auto supabase/functions/company-customer-directory/index.ts
+          deno check --node-modules-dir=auto supabase/functions/signup-notifications-admin/index.ts
+          deno check --node-modules-dir=auto supabase/functions/driver-signup-intent/index.ts
+          deno check --node-modules-dir=auto supabase/functions/driver-signup-claim/index.ts
+          deno check --node-modules-dir=auto supabase/functions/driver-onboarding/index.ts
       - name: Check dashboard interface syntax
         run: |
           node --check apps/company/public/notification-admin.js
