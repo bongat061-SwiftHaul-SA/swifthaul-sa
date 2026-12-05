@@ -13,7 +13,7 @@
     const seq=++request;status.textContent='Loading Customer accounts…';
     try{
       const api=window.swiftHaulSupabase;if(!api)throw new Error('Secure administrator connection is unavailable.');
-      const {data,error}=await api.functions.invoke('company-customer-directory',{method:'GET',headers:{'x-search':search.value.trim()},body:undefined});
+      const {data,error}=await api.functions.invoke('company-customer-directory',{method:'GET',headers:{'x-search':search.value.trim(),'x-page':String(page)}});
       if(error)throw new Error(data?.error||error.message||'Customer directory could not be loaded.');
       if(data?.error)throw new Error(data.error);
       if(seq!==request)return;
@@ -27,7 +27,7 @@
         heading.append(name,badge);
         const email=document.createElement('p');email.textContent='Email: '+(row.email||'Not available')+(row.email_confirmed?' · Confirmed':' · Not confirmed');
         const phone=document.createElement('p');phone.textContent='Phone: '+(row.phone||'Not supplied');
-        const location=document.createElement('p');location.textContent='Location: '+[row.city,row.province].filter(Boolean).join(', ')||'Location not supplied';
+        const location=document.createElement('p');const place=[row.city,row.province].filter(Boolean).join(', ');location.textContent='Location: '+(place||'Not supplied');
         const created=document.createElement('p');created.textContent='Registered: '+(row.created_at?new Date(row.created_at).toLocaleString():'Not available');
         const id=document.createElement('p');id.className='customer-directory-id';id.textContent='Account ID: '+row.id;
         card.append(heading,email,phone,location,created,id);list.append(card);
