@@ -141,12 +141,12 @@ jobs:
           if 'MobileAds.initialize(this' not in source:
               if 'import android.os.Bundle;' not in source:
                   source = source.replace('package ', 'package ', 1)
-                  package_end = source.find('\\n')
-                  source = source[:package_end+1] + 'import android.os.Bundle;\\n' + source[package_end+1:]
-              if re.search(r'class MainActivity extends BridgeActivity\\s*\\{\\s*\\}', source):
-                  source = re.sub(r'class MainActivity extends BridgeActivity\\s*\\{\\s*\\}', 'class MainActivity extends BridgeActivity {\\n    @Override\\n    public void onCreate(Bundle savedInstanceState) {\\n        super.onCreate(savedInstanceState);\\n        MobileAds.initialize(this, initializationStatus -> {});\\n    }\\n}', source)
+                  package_end = source.find('\n')
+                  source = source[:package_end+1] + 'import android.os.Bundle;\n' + source[package_end+1:]
+              if re.search(r'class MainActivity extends BridgeActivity\s*\{\s*\}', source):
+                  source = re.sub(r'class MainActivity extends BridgeActivity\s*\{\s*\}', 'class MainActivity extends BridgeActivity {\n    @Override\n    public void onCreate(Bundle savedInstanceState) {\n        super.onCreate(savedInstanceState);\n        MobileAds.initialize(this, initializationStatus -> {});\n    }\n}', source)
               elif 'super.onCreate(savedInstanceState);' in source:
-                  source = source.replace('super.onCreate(savedInstanceState);', 'super.onCreate(savedInstanceState);\\n        MobileAds.initialize(this, initializationStatus -> {});')
+                  source = source.replace('super.onCreate(savedInstanceState);', 'super.onCreate(savedInstanceState);\n        MobileAds.initialize(this, initializationStatus -> {});')
               else:
                   raise SystemExit('Could not add AdMob initialization to MainActivity')
           activity.write_text(source)
