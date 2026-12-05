@@ -11,25 +11,12 @@ Deno.serve(async(req:Request)=>{
   const url=Deno.env.get("SUPABASE_URL"),anon=Deno.env.get("SUPABASE_ANON_KEY"),service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if(!url||!anon||!service)return reply(500,{error:"server_configuration_error"});
   const token=(req.headers.get("Authorization")||"").match(/^Bearer\s+(.+)$/i)?.[1]||"";
-  const body=await req.json().catch(()=>({}));
   const auth=createClient(url,anon,{auth:{persistSession:false,autoRefreshToken:false}});
   const admin=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
-  let signupUser:any=null;
-  if(token){
-    const {data:a,error:ae}=await auth.auth.getUser(token);
-    if(!ae&&a.user)signupUser=a.user;
-    else if(req.method!=="POST")return reply(401,{error:"invalid_or_expired_session"});
-  }
-  if(!signupUser&&req.method==="POST"){
-    const userId=String(body?.user_id||"");
-    if(!/^[0-9a-f-]{36}$/i.test(userId))return reply(401,{error:"missing_bearer_token"});
-    const {data:lookup,error:lookupError}=await admin.auth.admin.getUserById(userId);
-    if(lookupError||!lookup.user)return reply(404,{error:"new_account_not_found"});
-    const created=Date.parse(lookup.user.created_at||"");
-    if(!Number.isFinite(created)||Date.now()-created>7*24*60*60*1000||created>Date.now()+60*1000)return reply(403,{error:"signup_event_window_expired"});
-    signupUser=lookup.user;
-  }
-  if(!signupUser)return reply(401,{error:"missing_bearer_token"});
+  if(!token)return reply(401,{error:"missing_bearer_token"});
+  const {data:a,error:ae}=await auth.auth.getUser(token);
+  if(ae||!a.user)return reply(401,{error:"invalid_or_expired_session"});
+  const signupUser=a.user;
   const {data:profile,error:pe}=await admin.from("user_profiles").select("role,account_status,full_name").eq("id",signupUser.id).maybeSingle();
   if(pe||!profile||profile.account_status!=="active")return reply(403,{error:"active_account_required"});
 
