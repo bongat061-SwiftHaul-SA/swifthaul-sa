@@ -167,6 +167,10 @@ async function sendSignInNotification(session) {
 }
 
 async function validateAccount(session) {
+  if (session?.user?.id) {
+    const { error: adminPushError } = await supabase.functions.invoke('signup-notifications-admin', { body: { user_id: session.user.id } });
+    if (adminPushError) console.warn('Company Admin signup push is pending:', adminPushError.message);
+  }
   // account-me is a GET-only Edge Function; functions.invoke() sends POST by default.
   const response = await fetch(`${SUPABASE_URL}/functions/v1/account-me`, {
     method: 'GET',
