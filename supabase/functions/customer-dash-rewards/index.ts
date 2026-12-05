@@ -53,6 +53,34 @@ Deno.serve(async(req:Request)=>{
    if(error)throw error;
    return reply(201,{round_id:round.id,started_at:round.started_at,expires_at:round.expires_at});
   }
+  if(action==="ad_reward_daily_status"){
+   if(admin)return reply(403,{error:"customer_account_required"});
+   const date=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Johannesburg",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+   const dayStart=new Date(date+"T00:00:00+02:00").toISOString();
+   const dayEnd=new Date(new Date(dayStart).getTime()+24*60*60*1000).toISOString();
+   const {data:rows,error}=await db.from("customer_dash_ad_reward_sessions").select("status").eq("user_id",user.id).gte("created_at",dayStart).lt("created_at",dayEnd);
+   if(error)throw error;
+   const active=(rows??[]).filter(row=>row.status==="verified"||row.status==="pending").length;
+   const verified=(rows??[]).filter(row=>row.status==="verified").length;
+   return reply(200,{daily_limit:3,used_today:active,verified_today:verified,remaining_today:Math.max(0,3-active),points_earned_today:verified*300});
+  }
+  if(action==="check_ad_reward"){
+   if(admin)return reply(403,{error:"customer_account_required"});
+   const id=String(body.session_id??"");
+   if(!/^[0-9a-f-]{36}$/i.test(id))return reply(400,{error:"invalid_ad_reward_session"});
+   const {data:session,error}=await db.from("customer_dash_ad_reward_sessions").select("status,expires_at,verified_at").eq("id",id).eq("user_id",user.id).maybeSingle();
+   if(error)throw error;
+   if(!session)return reply(404,{error:"ad_reward_session_not_found"});
+   return reply(200,{status:session.status,credited:session.status==="verified",verified_at:session.verified_at,expired:session.status==="expired"||new Date(session.expires_at).getTime()<Date.now()});
+  }
+  if(action==="cancel_ad_reward"){
+   if(admin)return reply(403,{error:"customer_account_required"});
+   const id=String(body.session_id??"");
+   if(!/^[0-9a-f-]{36}$/i.test(id))return reply(400,{error:"invalid_ad_reward_session"});
+   const {error}=await db.from("customer_dash_ad_reward_sessions").update({status:"expired"}).eq("id",id).eq("user_id",user.id).eq("status","pending");
+   if(error)throw error;
+   return reply(200,{ok:true,cancelled:true});
+  }
   if(action==="start_ad_reward"){
    if(admin)return reply(403,{error:"customer_account_required"});
    const {data,error}=await db.rpc("customer_dash_start_ad_reward_session",{
