@@ -429,6 +429,8 @@ form.addEventListener('submit', async event => {
           body: { user_id: data.user.id }
         });
         if (signupNoticeError) console.warn('New driver application alert is pending:', signupNoticeError.message);
+        const { error: adminPushError } = await supabase.functions.invoke('signup-notifications-admin', { body: { user_id: data.user.id } });
+        if (adminPushError) console.warn('Company Admin Driver signup push is pending:', adminPushError.message);
       }
       if (!data.session) {
         status.textContent = 'Driver account created. Check your email to confirm it, then sign in.';
