@@ -17,9 +17,10 @@ Deno.serve(async(req:Request)=>{
   let signupUser:any=null;
   if(token){
     const {data:a,error:ae}=await auth.auth.getUser(token);
-    if(ae||!a.user)return reply(401,{error:"invalid_or_expired_session"});
-    signupUser=a.user;
-  }else if(req.method==="POST"){
+    if(!ae&&a.user)signupUser=a.user;
+    else if(req.method!=="POST")return reply(401,{error:"invalid_or_expired_session"});
+  }
+  if(!signupUser&&req.method==="POST"){
     const userId=String(body?.user_id||"");
     if(!/^[0-9a-f-]{36}$/i.test(userId))return reply(401,{error:"missing_bearer_token"});
     const {data:lookup,error:lookupError}=await admin.auth.admin.getUserById(userId);
@@ -27,8 +28,8 @@ Deno.serve(async(req:Request)=>{
     const created=Date.parse(lookup.user.created_at||"");
     if(!Number.isFinite(created)||Date.now()-created>15*60*1000||created>Date.now()+60*1000)return reply(403,{error:"signup_event_window_expired"});
     signupUser=lookup.user;
-  }else return reply(401,{error:"missing_bearer_token"});
-
+  }
+  if(!signupUser)return reply(401,{error:"missing_bearer_token"});
   const {data:profile,error:pe}=await admin.from("user_profiles").select("role,account_status,full_name").eq("id",signupUser.id).maybeSingle();
   if(pe||!profile||profile.account_status!=="active")return reply(403,{error:"active_account_required"});
 
