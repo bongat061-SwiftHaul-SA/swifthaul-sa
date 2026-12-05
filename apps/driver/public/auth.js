@@ -245,6 +245,8 @@ async function validateAccount(session) {
     });
     if (claimError || claim?.success !== true) throw new Error(claim?.error || claimError?.message || 'Driver account setup could not be completed. Please restart Driver registration.');
     sessionStorage.removeItem('swifthaul.driver.signup.intent');
+    const { error: adminPushError } = await supabase.functions.invoke('signup-notifications-admin', { body: { user_id: session.user.id } });
+    if (adminPushError) console.warn('Company Admin Driver signup push is pending:', adminPushError.message);
     params.delete('driver_signup_intent');
     const cleanUrl = window.location.pathname + (params.toString() ? '?' + params.toString() : '') + window.location.hash;
     window.history.replaceState({}, '', cleanUrl);
