@@ -203,6 +203,15 @@ async function validateAccount(session) {
       else if (welcomeResult?.success !== true) console.warn('Customer welcome email was not delivered yet.');
     }).catch(error => console.warn('Customer welcome email pending:', error?.message || error));
   }
+  // New Customer registrations are recorded once and sent to Company Admin devices.
+  if (session?.access_token) {
+    void supabase.functions.invoke('signup-notifications-admin', {
+      body: {}, headers: { Authorization: 'Bearer ' + session.access_token }
+    }).then(({ data: signupResult, error: signupError }) => {
+      if (signupError) console.warn('Company Admin Customer signup alert pending:', signupError.message);
+      else if (signupResult?.success !== true) console.warn('Company Admin Customer signup alert was not recorded.');
+    }).catch(error => console.warn('Company Admin Customer signup alert pending:', error?.message || error));
+  }
   await refreshPinPanel(session);
 }
 async function openWorkspace() {
