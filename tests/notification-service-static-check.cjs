@@ -47,7 +47,7 @@ assert.match(directory,/role","customer"/);
 assert.match(directory,/company_admin_required/);
 assert.match(directory,/auth\.admin\.listUsers/);
 assert.match(signupPush,/signup_notification_events/);
-assert.match(signupPush,/if\(!token\)return reply\(401/,'Signup notifications must require the registering user's own authenticated session');
+assert.match(signupPush,/if\(!token\)return reply\(401/,"Signup notifications must require the registering user's own authenticated session");
 assert.match(signupPush,/auth\.auth\.getUser\(token\)/,'Signup notification identity must come from the verified access token');
 assert.doesNotMatch(signupPush,/getUserById\(userId\)/,'Signup notification endpoint must not accept arbitrary user IDs from the client');
 assert.match(signupPush,/webpush\.sendNotification/);
