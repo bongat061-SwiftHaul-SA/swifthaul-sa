@@ -2,7 +2,7 @@ name: Social authentication checks
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, staging/customer-driver-navigation-pin-terms]
     paths:
       - 'public/**'
       - 'apps/driver/public/**'
