@@ -35,7 +35,7 @@ Deno.serve(async(req:Request)=>{
    if(summaryError)throw summaryError;
    const {data:cashouts,error:cashoutError}=await db.from("customer_dash_cashouts").select("id,points_snapshot,amount_cents,status,requested_at,reviewed_at,admin_note").eq("user_id",user.id).order("requested_at",{ascending:false}).limit(10);
    if(cashoutError)throw cashoutError;
-   const {data:milestones,error:milestoneError}=await db.from("customer_dash_milestones").select("id,cycle_number,milestone_points,reward_cents,status,voucher_code,voucher_applied_booking_waybill,voucher_applied_at,created_at,reviewed_at").eq("user_id",user.id).order("created_at",{ascending:false}).limit(30);
+   const {data:milestones,error:milestoneError}=await db.from("customer_dash_milestones").select("id,cycle_number,milestone_points,reward_cents,status,claim_status,claim_requested_at,claim_reviewed_at,claim_admin_note,voucher_code,voucher_applied_booking_waybill,voucher_applied_at,created_at,reviewed_at").eq("user_id",user.id).order("created_at",{ascending:false}).limit(30);
    if(milestoneError)throw milestoneError;
    return reply(200,{summary:summary??{lifetime_points:0,cycle_points:0,cycle_number:1,best_score:0,available_points:0,points_spent:0},milestones:milestones??[],cashouts:cashouts??[]});
   }
@@ -66,17 +66,17 @@ Deno.serve(async(req:Request)=>{
    const id=String(body.milestone_id??"");
    const termsVersion=String(body.terms_version??"");
    if(!/^[0-9a-f-]{36}$/i.test(id))return reply(400,{error:"invalid_milestone"});
-   if(body.terms_accepted!==true||termsVersion!=="2026-11-28-v1")return reply(400,{error:"reward_terms_acceptance_required"});
+   if(body.terms_accepted!==true||termsVersion!=="2026-12-05-v1")return reply(400,{error:"reward_terms_acceptance_required"});
    const {error:termsError}=await db.from("customer_dash_reward_terms_acceptances").insert({user_id:user.id,action:"voucher_claim",terms_version:termsVersion});
    if(termsError)throw termsError;
-   const {data,error}=await db.rpc("customer_dash_redeem_coupon",{p_user_id:user.id,p_milestone_id:id});
-   if(error)return reply(400,{error:"coupon_not_redeemable_or_insufficient_points"});
+   const {data,error}=await db.rpc("customer_dash_request_voucher_claim",{p_user_id:user.id,p_milestone_id:id});
+   if(error)return reply(400,{error:"claim_not_available_or_insufficient_points"});
    return reply(200,{ok:true,result:data});
   }
   if(action==="request_cashout"){
    if(admin)return reply(403,{error:"customer_account_required"});
    const termsVersion=String(body.terms_version??"");
-   if(body.terms_accepted!==true||termsVersion!=="2026-11-28-v1")return reply(400,{error:"reward_terms_acceptance_required"});
+   if(body.terms_accepted!==true||termsVersion!=="2026-12-05-v1")return reply(400,{error:"reward_terms_acceptance_required"});
    const {error:termsError}=await db.from("customer_dash_reward_terms_acceptances").insert({user_id:user.id,action:"cashout_request",terms_version:termsVersion});
    if(termsError)throw termsError;
    const {data,error}=await db.rpc("customer_dash_request_cashout",{p_user_id:user.id});
@@ -89,6 +89,38 @@ Deno.serve(async(req:Request)=>{
    if(!/^[0-9a-f-]{36}$/i.test(id)||!["approve","reject"].includes(decision))return reply(400,{error:"invalid_round_review"});
    const {data,error}=await db.rpc("customer_dash_review_round",{p_round_id:id,p_admin_id:user.id,p_decision:decision,p_note:note});
    if(error)return reply(400,{error:"round_review_failed"});
+   return reply(200,{ok:true,result:data});
+  }
+  if(action==="list_pending_voucher_claims"){
+   if(!admin)return reply(403,{error:"administrator_access_required"});
+   const {data,error}=await db.from("customer_dash_milestones").select("id,user_id,cycle_number,milestone_points,reward_cents,claim_status,claim_requested_at").eq("claim_status","pending").order("claim_requested_at",{ascending:true}).limit(200);
+   if(error)throw error;
+   const enriched=await Promise.all((data??[]).map(async row=>{
+    const [{data:customer},{data:authUser}]=await Promise.all([
+     db.from("user_profiles").select("full_name").eq("id",row.user_id).maybeSingle(),
+     db.auth.admin.getUserById(row.user_id)
+    ]);
+    return {...row,customer_name:customer?.full_name||authUser?.user?.email||"Customer",customer_email:authUser?.user?.email||""};
+   }));
+   return reply(200,{pending_voucher_claims:enriched});
+  }
+  if(action==="review_voucher_claim"){
+   if(!admin)return reply(403,{error:"administrator_access_required"});
+   const id=String(body.milestone_id??""),decision=String(body.decision??""),note=String(body.note??"").slice(0,500);
+   if(!/^[0-9a-f-]{36}$/i.test(id)||!["approve","reject"].includes(decision))return reply(400,{error:"invalid_voucher_claim_review"});
+   const {data,error}=await db.rpc("customer_dash_review_voucher_claim",{p_milestone_id:id,p_admin_id:user.id,p_decision:decision,p_note:note});
+   if(error){
+    console.error("voucher claim review RPC failed",JSON.stringify({message:error.message,code:error.code,details:error.details,hint:error.hint}));
+    const known:Record<string,{status:number;code:string}>={
+     claim_not_pending:{status:409,code:"claim_not_pending"},
+     active_administrator_required:{status:403,code:"active_administrator_required"},
+     insufficient_available_points:{status:409,code:"insufficient_available_points"},
+     cashout_pending:{status:409,code:"cashout_pending"},
+     invalid_decision:{status:400,code:"invalid_decision"}
+    };
+    const mapped=known[String(error.message??"")];
+    return reply(mapped?.status??500,{error:mapped?.code??"voucher_claim_review_failed"});
+   }
    return reply(200,{ok:true,result:data});
   }
   if(action==="list_admin_notifications"){
