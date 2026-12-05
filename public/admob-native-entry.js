@@ -1,0 +1,70 @@
+import { Capacitor } from '@capacitor/core';
+import { AdMob, AdmobConsentStatus } from '@capacitor-community/admob';
+const PRODUCTION_REWARDED_UNIT='ca-app-pub-3147406245010207/3903796306';
+const GOOGLE_TEST_REWARDED_UNIT='ca-app-pub-3940256099942544/5224354917';
+const TEST_BUILD=__SWIFTHAUL_AD_TEST_MODE__;
+let adsReady=false, initializing=null, active=false;
+const nativeAndroid=()=>Capacitor.isNativePlatform()&&Capacitor.getPlatform()==='android';
+const setStatus=(node,message)=>{if(node)node.textContent=message;};
+async function initializeAds(){
+ if(!nativeAndroid())throw new Error('Rewarded ads are available in the Android app only.');
+ if(adsReady)return true;
+ if(initializing)return initializing;
+ initializing=(async()=>{
+  let consent=await AdMob.requestConsentInfo();
+  if(consent.isConsentFormAvailable&&consent.status===AdmobConsentStatus.REQUIRED)consent=await AdMob.showConsentForm();
+  if(!consent.canRequestAds)throw new Error('Ad consent is required before ads can be loaded.');
+  await AdMob.initialize();adsReady=true;return true;
+ })();
+ try{return await initializing;}finally{initializing=null;}
+}
+async function invoke(action,payload={}){
+ const client=window.swiftHaulSupabase;
+ if(!client||document.body.dataset.authState!=='authenticated'||document.body.dataset.guestPreview==='true')throw new Error('Sign in to your customer account before earning Dash points.');
+ const {data,error}=await client.functions.invoke('customer-dash-rewards',{method:'POST',body:{action,...payload}});
+ if(error)throw error;if(data?.error)throw new Error(data.error);return data;
+}
+async function verifyReward(sessionId,statusNode,button){
+ const deadline=Date.now()+45000;
+ while(Date.now()<deadline){
+  const result=await invoke('check_ad_reward',{session_id:sessionId});
+  if(result.credited){setStatus(statusNode,'Verified! 300 Dash points have been added to your account.');button.disabled=false;button.textContent='Watch another ad · 300 points';document.dispatchEvent(new CustomEvent('swifthaul:refresh-dash-rewards'));return true;}
+  if(result.status==='expired'||result.status==='rejected')throw new Error('The reward could not be verified. No points were added.');
+  await new Promise(resolve=>setTimeout(resolve,2000));
+ }
+ setStatus(statusNode,'Your ad finished. Google is still confirming the reward; check Dash Rewards again shortly.');
+ button.disabled=false;button.textContent='Check reward status';button.dataset.sessionId=sessionId;return false;
+}
+async function watchReward(button,statusNode){
+ if(active)return;active=true;button.disabled=true;
+ try{
+  setStatus(statusNode,'Checking ad consent and preparing a rewarded video…');await initializeAds();
+  let sessionId=null;
+  if(!TEST_BUILD){const session=await invoke('start_ad_reward');sessionId=session.session_id||session.ad_reward_session_id;if(!sessionId)throw new Error('The reward session could not be created. Please try again.');}
+  try{
+   await AdMob.prepareRewardVideoAd({adId:TEST_BUILD?GOOGLE_TEST_REWARDED_UNIT:PRODUCTION_REWARDED_UNIT,isTesting:TEST_BUILD,immersiveMode:true,...(sessionId?{ssv:{customData:sessionId}}:{})});
+   const reward=await AdMob.showRewardVideoAd();if(!reward)throw new Error('The ad did not return a completed reward.');
+   if(TEST_BUILD){setStatus(statusNode,'Test ad completed successfully. Preview builds do not credit points; production ads award 300 points after Google verifies the callback.');button.textContent='Watch test ad again';button.disabled=false;}
+   else{setStatus(statusNode,'Ad completed. Waiting for Google’s secure reward verification…');await verifyReward(sessionId,statusNode,button);}
+  }catch(error){
+   if(sessionId)await invoke('cancel_ad_reward',{session_id:sessionId}).catch(()=>{});
+   const message=String(error?.code||error?.message||error);
+   setStatus(statusNode,message.includes('REWARDED_AD_CANCELLED')?'Ad closed before completion. No points were awarded, and the daily ad slot has been released.':'Ad unavailable: '+message+'. Your Dash game remains playable.');
+   button.disabled=false;
+  }
+ }catch(error){setStatus(statusNode,error?.message||'Rewarded ads are temporarily unavailable.');button.disabled=false;}
+ finally{active=false;}
+}
+function mountRewardButton(panel){
+ if(!nativeAndroid()||panel.querySelector('[data-admob-reward-button]'))return;
+ const section=document.createElement('section');section.className='driver-dash-ad-reward';
+ section.style.cssText='margin:14px 0;padding:14px;border:1px solid rgba(192,192,192,.28);border-radius:16px;background:linear-gradient(135deg,rgba(192,192,192,.12),rgba(255,255,255,.035));display:grid;gap:8px';
+ const title=document.createElement('strong');title.textContent=TEST_BUILD?'Try a rewarded ad (preview)':'Earn extra Dash points';
+ const copy=document.createElement('p');copy.textContent=TEST_BUILD?'Preview test ad · No points are credited in test builds.':'Watch a complete rewarded video to earn 300 Dash points. Maximum 3 ads per day (900 points).';copy.style.cssText='margin:0;font-size:.88rem;opacity:.82';
+ const button=document.createElement('button');button.type='button';button.dataset.admobRewardButton='true';button.textContent=TEST_BUILD?'Watch test ad':'Watch ad · Earn 300 points';button.style.cssText='border:0;border-radius:12px;padding:12px 16px;font-weight:800;background:linear-gradient(135deg,#d9dde2,#9ba3ad);color:#111;cursor:pointer';
+ const status=document.createElement('p');status.setAttribute('role','status');status.setAttribute('aria-live','polite');status.style.cssText='margin:0;font-size:.82rem;opacity:.85';
+ button.addEventListener('click',()=>{if(button.dataset.sessionId){const id=button.dataset.sessionId;button.dataset.sessionId='';button.disabled=true;verifyReward(id,status,button).catch(error=>{setStatus(status,error?.message||'Unable to check reward status.');button.disabled=false;});return;}watchReward(button,status);});
+ section.append(title,copy,button,status);const history=panel.querySelector('[data-reward-history]');if(history)history.insertAdjacentElement('afterend',section);else panel.append(section);
+}
+function observeRewards(){const observer=new MutationObserver(()=>{const panel=document.querySelector('[data-dash-rewards]');if(panel)mountRewardButton(panel);});observer.observe(document.body,{childList:true,subtree:true});const panel=document.querySelector('[data-dash-rewards]');if(panel)mountRewardButton(panel);}
+if(nativeAndroid()){if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',observeRewards,{once:true});else observeRewards();}
