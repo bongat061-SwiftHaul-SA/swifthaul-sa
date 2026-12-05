@@ -112,3 +112,9 @@ body.driver-dash-open{overflow:hidden}
 .driver-dash-cashout-details .driver-dash-cashout-remaining{color:#fff;font-weight:850}
 .driver-dash-cashout-details small{color:#bdc9d5;font-size:10px;line-height:1.5}
 @media(max-width:480px){.driver-dash-cashout-showcase{grid-template-columns:1fr;gap:8px;padding:16px}.driver-dash-cashout-visual{min-height:126px}.driver-dash-cashout-vault{width:96px;height:96px}.driver-dash-cashout-coins{left:calc(50% - 72px);bottom:2px}}
+
+/* Clear customer-facing outcomes for R150 cash-out requests. */
+.driver-dash-cashout-history{display:grid;gap:5px;padding:11px 12px;border:1px solid rgba(190,198,208,.28);border-radius:12px;background:rgba(255,255,255,.055);text-align:left}
+.driver-dash-cashout-history strong{color:#eef2f6;font-size:12px}
+.driver-dash-cashout-history p{margin:0;color:#c5ced8;font-size:11px;line-height:1.5}
+.driver-dash-cashout-history small{color:#9eabb8;font-size:10px;line-height:1.45}
