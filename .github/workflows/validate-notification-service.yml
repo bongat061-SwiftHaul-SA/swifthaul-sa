@@ -33,6 +33,14 @@ on:
       - "apps/company/public/index.html"
       - "apps/company/public/section-pages.js"
       - "tests/notification-service-static-check.cjs"
+      - "apps/company/public/customer-admin.js"
+      - "apps/company/public/customer-admin.css"
+      - "apps/company/public/notification-admin.js"
+      - "apps/company/public/sw.js"
+      - "public/push-notifications.js"
+      - "supabase/functions/company-customer-directory/**"
+      - "supabase/functions/signup-notifications-admin/**"
+      - "supabase/migrations/20261205000200_admin_customer_directory_signup_push.sql"
       - ".github/workflows/validate-notification-service.yml"
   push:
     branches:
