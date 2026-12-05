@@ -101,6 +101,8 @@ jobs:
       - name: Check dashboard interface syntax
         run: |
           node --check apps/company/public/notification-admin.js
+          node --check apps/company/public/customer-admin.js
+          node --input-type=module --check < public/push-notifications.js
           node --check apps/company/public/operations.js
           node --check apps/driver/public/operations.js
           node --check apps/driver/public/sos.js
