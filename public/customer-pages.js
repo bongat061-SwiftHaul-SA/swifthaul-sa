@@ -99,6 +99,11 @@
     }
     window.scrollTo({ top:0, behavior:'instant' });
   }
+  const homeBrandLink = workspace.querySelector('.topbar .wordmark');
+  homeBrandLink?.addEventListener('click', event => {
+    event.preventDefault();
+    render('home', true);
+  });
   root.addEventListener('click', event => {
     const link = event.target.closest('a[data-page]');
     if (!link || !root.contains(link)) return;
