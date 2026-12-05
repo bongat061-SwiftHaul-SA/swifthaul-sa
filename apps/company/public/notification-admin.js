@@ -26,7 +26,7 @@
         const title=document.createElement('strong');title.textContent=row.label||'New sign-up';
         const badge=document.createElement('span');badge.className='notification-status';badge.textContent=row.type==='driver_application'?'Driver':'Customer';
         heading.append(title,badge);
-        const detail=document.createElement('p');detail.textContent=[row.user_name,row.account_status,'Registered '+new Date(row.created_at).toLocaleString()].join(' · ');
+        const detail=document.createElement('p');detail.textContent=[row.user_name||'Name not supplied',row.email||'Email not available',row.phone?'Phone '+row.phone:'Phone not supplied',row.account_status||'registered','Registered '+(row.created_at?new Date(row.created_at).toLocaleString():'date unavailable')].join(' · ');
         const delivery=document.createElement('p');delivery.className='notification-fallback';
         delivery.textContent='Email to user: '+(row.welcome_email_sent?'sent':'not sent')+' · Admin email: '+(row.admin_email_sent?'sent':'not sent')+(row.whatsapp_sent===null?'':' · WhatsApp: '+(row.whatsapp_sent?'sent':'not sent'));
         card.append(heading,detail,delivery);signupList.append(card);

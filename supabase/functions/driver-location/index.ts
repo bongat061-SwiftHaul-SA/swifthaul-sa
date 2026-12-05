@@ -11,6 +11,17 @@ const cors = {
 const reply = (status: number, body: Record<string, unknown>) =>
   new Response(JSON.stringify(body), { status, headers: cors });
 const activeStatuses = ["accepted", "picked_up", "in_transit"];
+const validCoordinate = (lat: unknown, lng: unknown) =>
+  typeof lat === "number" && Number.isFinite(lat) && Math.abs(lat) <= 90 &&
+  typeof lng === "number" && Number.isFinite(lng) && Math.abs(lng) <= 180 &&
+  !(lat === 0 && lng === 0);
+const distanceMeters = (lat1: number, lng1: number, lat2: number, lng2: number) => {
+  const rad = (value: number) => value * Math.PI / 180;
+  const dLat = rad(lat2 - lat1), dLng = rad(lng2 - lng1);
+  const a = Math.sin(dLat / 2) ** 2 +
+    Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return 6371000 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+};
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -42,38 +53,10 @@ Deno.serve(async (req: Request) => {
     if (raw.length > 2048) return reply(413, { error: "request_too_large" });
     let body: Record<string, unknown>;
     try { body = JSON.parse(raw); } catch { return reply(400, { error: "invalid_json" }); }
-    if (body.action === "online_presence") {
-      const { data: currentDriver, error: currentDriverError } = await admin.from("driver_profiles")
-        .select("is_online,verification_status").eq("user_id", actorId).maybeSingle();
-      if (currentDriverError) return reply(500, { error: "driver_status_lookup_failed" });
-      if (!currentDriver || currentDriver.verification_status !== "approved" || currentDriver.is_online !== true)
-        return reply(409, { error: "driver_must_be_approved_and_online" });
-      if (body.sharing === false) {
-        const { error } = await admin.from("driver_online_locations").delete().eq("driver_user_id", actorId);
-        if (error) return reply(500, { error: "online_location_clear_failed" });
-        return reply(200, { sharing: false });
-      }
-      const lat = body.latitude, lng = body.longitude, accuracy = body.accuracy_m;
-      if (typeof lat !== "number" || !Number.isFinite(lat) || Math.abs(lat) > 90 ||
-          typeof lng !== "number" || !Number.isFinite(lng) || Math.abs(lng) > 180 ||
-          (accuracy !== undefined && (typeof accuracy !== "number" || !Number.isFinite(accuracy) || accuracy < 0 || accuracy > 100000)))
-        return reply(400, { error: "invalid_location" });
-      const { data: previous, error: previousError } = await admin.from("driver_online_locations")
-        .select("updated_at").eq("driver_user_id", actorId).maybeSingle();
-      if (previousError) return reply(500, { error: "online_location_rate_check_failed" });
-      if (previous && Date.now() - Date.parse(previous.updated_at) < 5000)
-        return reply(429, { error: "location_update_too_frequent" });
-      const updatedAt = new Date().toISOString();
-      const { error } = await admin.from("driver_online_locations").upsert({
-        driver_user_id: actorId, latitude: lat, longitude: lng, accuracy_m: accuracy ?? null, updated_at: updatedAt
-      }, { onConflict: "driver_user_id" });
-      if (error) return reply(500, { error: "online_location_update_failed" });
-      return reply(200, { sharing: true, updated_at: updatedAt });
-    }
     if (typeof body.waybill !== "string" || !body.waybill.trim() || body.waybill.length > 100)
       return reply(400, { error: "invalid_waybill" });
     const { data: booking, error: bookingError } = await admin.from("customer_bookings")
-      .select("waybill,status,driver_user_id,refunded_at").eq("waybill", body.waybill).maybeSingle();
+      .select("waybill,status,driver_user_id,refunded_at,pickup_latitude,pickup_longitude,dropoff_latitude,dropoff_longitude").eq("waybill", body.waybill).maybeSingle();
     if (bookingError) return reply(500, { error: "delivery_lookup_failed" });
     if (!booking || booking.driver_user_id !== actorId) return reply(404, { error: "delivery_not_found" });
     if (booking.refunded_at || !activeStatuses.includes(booking.status))
@@ -101,6 +84,36 @@ Deno.serve(async (req: Request) => {
       accuracy_m: accuracy ?? null, updated_at: updatedAt,
     }, { onConflict: "waybill" });
     if (error) return reply(500, { error: "location_update_failed" });
+
+    // Journey milestones are derived from the driver's already-enabled GPS sharing.
+    // Queue once per waybill/milestone; do not call any provider from this endpoint.
+    if (accuracy === undefined || (typeof accuracy === "number" && accuracy <= 100)) {
+      const queueMilestone = async (eventType: string, distance: number | null) => {
+        const { error: queueError } = await admin.rpc("queue_driver_journey_notification", {
+          p_waybill: booking.waybill,
+          p_event_type: eventType,
+          p_distance_m: distance === null ? null : Math.round(distance),
+        });
+        if (queueError) console.error("Journey notification queue failed", eventType, queueError.message);
+      };
+
+      if (booking.status === "accepted") {
+        await queueMilestone("driver_en_route_pickup", null);
+        if (validCoordinate(booking.pickup_latitude, booking.pickup_longitude)) {
+          const pickupDistance = distanceMeters(lat, lng, booking.pickup_latitude, booking.pickup_longitude);
+          if (pickupDistance <= 250) await queueMilestone("driver_arrived_pickup", pickupDistance);
+        }
+      }
+
+      if (booking.status === "in_transit") {
+        await queueMilestone("driver_en_route_dropoff", null);
+        if (validCoordinate(booking.dropoff_latitude, booking.dropoff_longitude)) {
+          const dropoffDistance = distanceMeters(lat, lng, booking.dropoff_latitude, booking.dropoff_longitude);
+          if (dropoffDistance <= 250) await queueMilestone("driver_arrived_dropoff", dropoffDistance);
+        }
+      }
+    }
+
     const { data: insurancePolicy, error: insurancePolicyError } = await admin.from("driver_insurance_policies")
       .select("id").eq("driver_user_id", actorId).eq("status", "active")
       .lte("coverage_starts_at", updatedAt).gt("coverage_ends_at", updatedAt).maybeSingle();

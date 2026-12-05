@@ -16,20 +16,25 @@
     return data;
   }
   function mount(){
-    if(document.body.dataset.guestPreview==='true'||!supported())return;
+    if(document.body.dataset.guestPreview==='true')return;
     const account=document.querySelector('.topbar .account');
     if(!account)return;
     if(!button){
       button=document.createElement('button');
       button.type='button';button.className='quiet push-alert-toggle';
-      button.textContent='Enable alerts';
+      button.textContent=supported()?'Enable alerts':'Alerts unavailable';
       button.style.cssText='margin-right:8px;white-space:nowrap';
+      if(!supported()){button.disabled=true;button.title='This browser does not support web push notifications. Open the Company Admin app in the latest Google Chrome on Android.';}
       status=document.createElement('span');status.className='push-alert-status';status.setAttribute('role','status');status.setAttribute('aria-live','polite');
       button.addEventListener('click',enable);
       account.insertBefore(button,account.querySelector('#sign-out')||account.firstChild);
       account.append(status);
     }
     button.hidden=false;
+    if(!supported()){
+      status.textContent='This browser cannot receive push alerts. Open Company Admin in the latest Google Chrome on Android, then sign in again.';
+      return;
+    }
     if(Notification.permission==='granted')button.textContent='Turn on delivery alerts';
     if(/iPhone|iPad|iPod/i.test(navigator.userAgent)&&!standalone()){
       button.title='On iPhone or iPad, add SwiftHaul to your Home Screen before enabling web push.';
@@ -57,6 +62,7 @@
     }finally{busy=false;button.disabled=false;}
   }
   document.addEventListener('account-ready',mount);
+  document.addEventListener('DOMContentLoaded',mount);
   document.addEventListener('account-cleared',async()=>{
     if(button){button.hidden=true;}
     try{

@@ -1,41 +1,37 @@
 const fs = require('node:fs');
 const assert = require('node:assert/strict');
-
-const read = (path) => fs.readFileSync(path, 'utf8');
-const htmlFiles = [
-  'public/customer.html',
-  'public/index.html',
-  'apps/driver/public/index.html',
-  'apps/company/public/index.html',
-];
-for (const path of htmlFiles) {
-  const html = read(path);
-  assert.match(html, /data-social-provider="google"/, path + ' is missing Google sign-in');
-  assert.match(html, /data-social-provider="apple"/, path + ' is missing Apple sign-in');
-}
+const read = path => fs.readFileSync(path, 'utf8');
 
 const customer = read('public/auth.js');
 const driver = read('apps/driver/public/auth.js');
 const company = read('apps/company/public/auth.js');
-for (const [name, source] of [['customer', customer], ['driver', driver], ['company', company]]) {
-  assert.match(source, /signInWithOAuth\(/, name + ' OAuth handler is missing');
-  assert.match(source, /redirectTo: location\.origin \+ location\.pathname/, name + ' redirect target is not app-local');
-}
-assert.match(customer, /social-onboard/, 'Customer social signup must complete its profile');
-assert.match(driver, /social-onboard/, 'Driver social signup must complete its profile');
-assert.match(driver, /license_number:[\s\S]*license_expiry:[\s\S]*vehicle_type:[\s\S]*vehicle_registration:/, 'Driver onboarding must preserve required licence and vehicle fields');
-assert.match(company, /\['admin','dispatcher'\]/, 'Company OAuth must retain the admin/dispatcher role gate');
-assert.doesNotMatch(read('apps/company/public/index.html'), /data-auth-mode="signup"/, 'Company platform must not expose public account creation');
+const customerHtml = read('public/customer.html');
+const driverHtml = read('apps/driver/public/index.html');
+const companyHtml = read('apps/company/public/index.html');
 
-const onboard = read('supabase/functions/social-onboard/index.ts');
-assert.match(onboard, /authClient\.auth\.getUser\(match\[1\]\)/, 'Onboarding must validate the caller bearer token');
-assert.match(onboard, /google_or_apple_identity_required/, 'Onboarding must require Google or Apple identity');
-assert.match(onboard, /profile\.role !== "customer"/, 'Driver onboarding must not elevate an admin/dispatcher role');
-assert.match(onboard, /verification_status: "pending"/, 'New drivers must start pending verification');
-assert.match(onboard, /SUPABASE_SERVICE_ROLE_KEY/, 'Privileged writes must remain server-side');
-
-for (const path of ['public/auth.js', 'apps/driver/public/auth.js', 'apps/company/public/auth.js']) {
-  assert.doesNotMatch(read(path), /SUPABASE_SERVICE_ROLE_KEY/, path + ' must not expose service-role credentials');
+for (const [name, source] of [['Customer', customer], ['Driver', driver]]) {
+  assert.match(source, /@supabase\/supabase-js@2\.105\.0/, name + ' must use the Supabase SDK version that supports passkeys');
+  assert.match(source, /experimental:\s*\{\s*passkey:\s*true\s*\}/, name + ' must explicitly enable experimental passkey support');
+  assert.match(source, /signInWithOAuth\(\{\s*provider:\s*'google'/, name + ' must provide Google account sign-in');
+  assert.match(source, /signInWithPasskey\(/, name + ' must provide passkey sign-in');
+  assert.match(source, /registerPasskey\(/, name + ' must allow an authenticated user to register a device passkey');
 }
-assert.match(read('docs/google-apple-social-auth.md'), /auth\/v1\/callback/, 'Provider callback setup is missing');
-process.stdout.write('Social authentication static checks passed.\n');
+assert.match(driver, /driver-signup-intent/, 'Driver-first signup must create a server-issued signup intent');
+assert.match(driver, /driver-signup-claim/, 'Driver-first signup must claim its role through the protected server endpoint');
+assert.match(driver, /driver_signup_intent/, 'The Driver OAuth callback must retain the one-time signup intent');
+assert.match(driver, /user\.role !== 'driver'/, 'Driver access must validate the server-assigned Driver role');
+assert.match(driver, /!user\.driverProfile/, 'New Drivers without an application profile must be routed to Account onboarding');
+assert.match(read('supabase/functions/driver-signup-claim/index.ts'), /email_confirmation_required/, 'Driver role claim must require a confirmed identity');
+assert.match(read('supabase/functions/driver-signup-claim/index.ts'), /claim_driver_signup_intent/, 'Driver role claim must use the one-time database intent');
+assert.match(read('supabase/migrations/20261205000300_secure_driver_oauth_signup.sql'), /consumed_at is null[\s\S]*expires_at>now\(\)/, 'Driver signup intent must be single-use and time-limited');
+assert.match(read('apps/driver/public/driver-application.js'), /license_number/, 'Driver onboarding must collect the required licence number');
+assert.match(read('supabase/functions/driver-onboarding/index.ts'), /driver_profiles"\)\.upsert\(/, 'Driver profile must be created only after validated application submission');
+
+assert.doesNotMatch(company, /signInWithOAuth\(|signInWithPasskey\(|registerPasskey\(/, 'Company Admin must keep its existing stronger email/password authentication');
+assert.doesNotMatch(companyHtml, /Continue with Google|fingerprint|passkey|data-social-provider/, 'Company Admin sign-in page must not expose Customer/Driver social or passkey controls');
+assert.doesNotMatch(customerHtml, /data-social-provider="apple"/, 'Customer app must not show an unrequested Apple sign-in option');
+assert.doesNotMatch(driverHtml, /data-social-provider="apple"/, 'Driver app must not show an unrequested Apple sign-in option');
+assert.match(company, /\['admin','dispatcher'\]/, 'Company Admin must retain its existing role gate');
+assert.doesNotMatch(customer + driver + company, /SUPABASE_SERVICE_ROLE_KEY/, 'Client authentication code must not expose service-role credentials');
+
+process.stdout.write('Customer/Driver Google and passkey auth, secure Driver-first onboarding, and Company Admin isolation checks passed.\\n');

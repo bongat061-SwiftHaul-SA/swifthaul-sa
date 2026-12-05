@@ -1,0 +1,20 @@
+/* SwiftHaul depth layer — decorative only; preserves each app's approved colours and layout. */
+:where(.panel,.card,.booking-wizard,.customer-alert-banner,.driver-application-card) {
+  box-shadow: 0 16px 42px rgba(0,0,0,.22);
+}
+:where(button,a,[role="button"],input,select,textarea) {
+  transition: box-shadow .18s ease, border-color .18s ease, transform .18s ease;
+}
+:where(button,a,[role="button"]):focus-visible,
+:where(input,select,textarea):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+@media (hover:hover) {
+  :where(.panel,.card,.booking-wizard):hover {
+    box-shadow: 0 20px 48px rgba(0,0,0,.25);
+  }
+}
+@media (prefers-reduced-motion:reduce) {
+  :where(button,a,[role="button"],input,select,textarea) { transition:none; }
+}

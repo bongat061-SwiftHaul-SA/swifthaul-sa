@@ -18,9 +18,10 @@ Deno.serve(async(req:Request)=>{
  let user:any=null;
  if(token){
   const auth=createClient(url,anon,{auth:{persistSession:false,autoRefreshToken:false}});
-  const {data:a,error:ae}=await auth.auth.getUser(token);if(ae||!user)return reply(401,{error:"invalid_or_expired_session"});
-  user=user;
- }else{
+  const {data:a,error:ae}=await auth.auth.getUser(token);
+  if(!ae&&a.user)user=a.user;
+ }
+ if(!user){
   const userId=typeof body?.user_id==="string"?body.user_id:"";
   if(!userId)return reply(401,{error:"missing_bearer_token"});
   const {data:lookup,error:lookupError}=await admin.auth.admin.getUserById(userId);

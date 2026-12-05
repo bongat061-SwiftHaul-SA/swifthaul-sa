@@ -1,8 +1,8 @@
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.105.0';
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './supabase-config.js';
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
-  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, experimental: { passkey: true } }
 });
 window.swiftHaulSupabase = supabase;
 const authScreen = document.getElementById('auth-screen');
@@ -203,6 +203,15 @@ async function validateAccount(session) {
       else if (welcomeResult?.success !== true) console.warn('Customer welcome email was not delivered yet.');
     }).catch(error => console.warn('Customer welcome email pending:', error?.message || error));
   }
+  // Record a recent new Customer once, after the server has confirmed the Customer role.
+  const signupAge = Date.now() - Date.parse(session?.user?.created_at || '');
+  if (session?.user?.id && Number.isFinite(signupAge) && signupAge >= 0 && signupAge < 7 * 24 * 60 * 60 * 1000) {
+    void supabase.functions.invoke('signup-notifications-admin', { body: { user_id: session.user.id } })
+      .then(({ data: signupResult, error: signupError }) => {
+        if (signupError) console.warn('Company Admin Customer signup alert pending:', signupError.message);
+        else if (signupResult?.success !== true) console.warn('Company Admin Customer signup alert was not recorded.');
+      }).catch(error => console.warn('Company Admin Customer signup alert pending:', error?.message || error));
+  }
   await refreshPinPanel(session);
 }
 async function openWorkspace() {
@@ -211,6 +220,50 @@ async function openWorkspace() {
   if (error || !session) throw new Error('Please sign in to continue.');
   await validateAccount(session);
 }
+const authOptions = document.createElement('div');
+authOptions.className = 'social-auth-options';
+const googleButton = document.createElement('button');
+googleButton.type = 'button'; googleButton.className = 'secondary'; googleButton.textContent = 'Continue with Google';
+const passkeyButton = document.createElement('button');
+passkeyButton.type = 'button'; passkeyButton.className = 'secondary'; passkeyButton.textContent = 'Sign in with fingerprint / passkey';
+authOptions.append(googleButton, passkeyButton); form.insertAdjacentElement('afterend', authOptions);
+googleButton.addEventListener('click', async () => {
+  googleButton.disabled = true; status.textContent = 'Connecting to Google…';
+  try {
+    const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.href.split('#')[0], queryParams: { prompt: 'select_account' } } });
+    if (error) throw error;
+  } catch (error) { status.textContent = error?.message || 'Google sign-in is unavailable.'; googleButton.disabled = false; }
+});
+passkeyButton.addEventListener('click', async () => {
+  if (!window.PublicKeyCredential || !navigator.credentials) { status.textContent = 'This device or browser does not support passkeys. Use Google or password sign-in.'; return; }
+  passkeyButton.disabled = true; status.textContent = 'Waiting for your device authenticator…';
+  try {
+    const { data, error } = await supabase.auth.signInWithPasskey();
+    if (error) throw error;
+    await validateAccount(data.session);
+  } catch (error) { status.textContent = error?.message || 'Passkey sign-in failed. Try another sign-in method.'; }
+  finally { passkeyButton.disabled = false; }
+});
+function mountPasskeySetup() {
+  const account = document.querySelector('.topbar .account');
+  if (!account || account.querySelector('[data-passkey-setup]')) return;
+  const button = document.createElement('button'); button.type = 'button'; button.className = 'quiet'; button.dataset.passkeySetup = 'true'; button.textContent = 'Set up fingerprint / passkey';
+  button.addEventListener('click', async () => {
+    button.disabled = true;
+    try {
+      const { data: current } = await supabase.auth.getSession();
+      if (!current.session?.user?.email_confirmed_at) throw new Error('Confirm your email before registering a passkey.');
+      const { error } = await supabase.auth.registerPasskey();
+      if (error) throw error;
+      button.textContent = 'Passkey added';
+      status.textContent = 'Your device passkey has been registered. You can use it next time you sign in.';
+    } catch (error) { status.textContent = error?.message || 'Could not register a passkey. Password sign-in remains available.'; }
+    finally { button.disabled = false; }
+  });
+  account.insertBefore(button, account.querySelector('#sign-out') || account.firstChild);
+}
+document.addEventListener('account-ready', mountPasskeySetup);
+
 form.addEventListener('submit', async event => {
   event.preventDefault();
   if (mode === 'signup' && !form.elements.acceptTerms.checked) {
@@ -270,6 +323,8 @@ form.addEventListener('submit', async event => {
             body: { user_id: data.user.id }
           });
           if (signupNoticeError) console.warn('Customer signup notifications are pending:', signupNoticeError.message);
+          const { error: adminPushError } = await supabase.functions.invoke('signup-notifications-admin', { body: { user_id: data.user.id } });
+          if (adminPushError) console.warn('Company Admin signup push is pending:', adminPushError.message);
         }
         setMode('login');
         status.textContent = 'Customer account created. Check your email to confirm it, then sign in.';

@@ -202,6 +202,17 @@
     }
     return true;
   };
+  document.addEventListener('swift-haul:locations-confirmed', () => {
+    if (active !== 0) return;
+    const routeReady = ['pickup','dropoff'].every(key => {
+      const address = form.querySelector('[name="'+key+'"]')?.value.trim();
+      const lat = form.querySelector('[name="'+key+'_latitude"]')?.value;
+      const lng = form.querySelector('[name="'+key+'_longitude"]')?.value;
+      return Boolean(address && lat && lng);
+    });
+    if (!routeReady) { announce('Choose both pickup and drop-off addresses before continuing.'); return; }
+    show(1);
+  });
   next.addEventListener('click',()=>{
     if(!validateStep())return;
     show(active+1);
