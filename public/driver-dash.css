@@ -91,3 +91,24 @@ body.driver-dash-open{overflow:hidden}
 .driver-dash-milestone-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:5px}
 .driver-dash-milestone-actions button{min-height:46px;padding:10px;border:1px solid #8793a0;border-radius:12px;background:#e8edf2;color:#17202a;font-size:13px;font-weight:800}
 .driver-dash-milestone-actions button+button{background:#26313d;color:#f5f6f8}
+
+
+/* Premium 3D-style R150 cash-out progress showcase */
+.driver-dash-cashout-showcase{display:grid;grid-template-columns:minmax(112px, .72fr) minmax(0,1.5fr);align-items:center;gap:18px;width:min(100%,720px);box-sizing:border-box;margin:18px auto;padding:20px;border:1px solid #788795;border-radius:20px;background:radial-gradient(ellipse at 20% 15%,#536273 0%,#273441 36%,#151d27 78%);color:#f6f8fb;box-shadow:inset 0 1px 0 #ffffff24,0 14px 35px #0006;overflow:hidden}
+.driver-dash-cashout-visual{position:relative;min-height:150px;display:grid;place-items:center;perspective:650px}
+.driver-dash-cashout-vault{position:relative;z-index:2;width:112px;height:112px;display:grid;place-items:center;border-radius:50%;background:radial-gradient(circle at 30% 24%,#f7fbff,#aeb9c5 28%,#536273 52%,#1b2632 72%);box-shadow:inset -9px -10px 18px #0a111b99,inset 7px 6px 12px #fff9,0 15px 20px #0009;transform:rotateX(13deg) rotateY(-16deg)}
+.driver-dash-vault-ring{position:absolute;inset:12px;border:5px ridge #dce3eb;border-radius:50%;box-shadow:0 0 0 3px #536171,inset 0 0 10px #111a}
+.driver-dash-vault-core{position:relative;padding:11px 9px;border:1px solid #f8fbff;border-radius:10px;background:linear-gradient(145deg,#f8fbff,#9daab8 48%,#536171);color:#1b2632;font-size:22px;font-weight:950;text-shadow:0 1px #fff;box-shadow:0 5px 9px #0008}
+.driver-dash-cashout-coins{position:absolute;z-index:3;left:0;bottom:8px;display:flex;transform:rotate(-15deg)}
+.driver-dash-cashout-coin{display:grid;place-items:center;width:31px;height:31px;margin-left:-7px;border:2px solid #f1f5fa;border-radius:50%;background:linear-gradient(145deg,#fff,#b8c4d0 48%,#68798a);color:#273441;font-size:13px;font-weight:950;box-shadow:2px 4px 5px #0008,inset 1px 1px 2px #fff}
+.driver-dash-cashout-details{min-width:0;display:grid;gap:8px}
+.driver-dash-cashout-tag{color:#d5dee8;font-size:10px;font-weight:900;letter-spacing:2px}
+.driver-dash-cashout-details h4{margin:0;color:#fff;font-size:clamp(19px,4vw,25px);line-height:1.15}
+.driver-dash-cashout-details>p{margin:0;color:#d7e0e9;font-size:13px;line-height:1.5}
+.driver-dash-cashout-progress-label{display:flex;justify-content:space-between;gap:8px;margin-top:5px;color:#f7f9fc;font-size:12px}
+.driver-dash-cashout-progress-label span{color:#dce5ed;font-weight:800}
+.driver-dash-cashout-track{height:12px;overflow:hidden;border:1px solid #9eacba;border-radius:99px;background:#0c141e;box-shadow:inset 0 2px 5px #000a}
+.driver-dash-cashout-track span{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#7d8fa2,#e7edf3,#a8b7c5);box-shadow:0 0 12px #dce7f4aa;transition:width .45s ease}
+.driver-dash-cashout-details .driver-dash-cashout-remaining{color:#fff;font-weight:850}
+.driver-dash-cashout-details small{color:#bdc9d5;font-size:10px;line-height:1.5}
+@media(max-width:480px){.driver-dash-cashout-showcase{grid-template-columns:1fr;gap:8px;padding:16px}.driver-dash-cashout-visual{min-height:126px}.driver-dash-cashout-vault{width:96px;height:96px}.driver-dash-cashout-coins{left:calc(50% - 72px);bottom:2px}}
