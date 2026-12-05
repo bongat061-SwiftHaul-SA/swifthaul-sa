@@ -1,76 +1,61 @@
-# Google and Apple sign-in setup
+# Customer and Driver Google sign-in and passkeys
 
-This change adds Supabase OAuth entry points to the Customer, Driver and Company web apps. It does not enable providers or publish the change by itself.
+This staging build adds Google sign-in and optional passkey authentication to the Customer and Driver apps only. Company Admin is deliberately excluded and retains its existing email/password sign-in and role checks. Driver six-digit PIN sign-in also remains available.
 
-## Platform behaviour
+## Account behaviour
 
-- **Customer:** Google/Apple can sign in existing customer accounts or create a customer account. During social registration, the customer supplies their name and accepts the current terms. Referral-code attribution remains on the email/password registration path.
-- **Driver:** existing driver accounts can sign in with a linked Google/Apple identity. New social registrations collect the same required phone, licence and vehicle details as the regular Driver application. The `social-onboard` Edge Function creates a pending driver profile and sets the role to `driver`; it cannot grant admin or dispatcher roles.
-- **Company:** Google/Apple are sign-in options only. Company access remains invitation-only and the existing `account-me` role check must return `admin` or `dispatcher`. An OAuth identity by itself never grants Company access.
-- Email/password sign-in and password recovery remain available.
+- **Customer:** Continue with Google signs in to an existing Customer account or creates a new Customer account. Email/password remains available.
+- **Driver:** Continue with Google starts a short-lived, one-time Driver signup intent before the OAuth redirect. After Google confirms the identity, the server claims the Driver role. The new Driver enters the account page and completes the existing application and document upload workflow. No Driver profile is created until the application has passed server-side validation. The account stays offline and cannot accept deliveries until Company Admin approval.
+- **Passkeys:** A signed-in, email-confirmed Customer or Driver may register a passkey. Future sign-in uses the device authenticator: fingerprint, face, device PIN/screen lock or a security key. SwiftHaul never receives or stores biometric data. Unsupported devices can continue with Google, email/password or Driver PIN.
+- **Company Admin:** No Google or passkey controls are added to the Company Admin app. Its existing email/password and admin/dispatcher role validation remain unchanged.
 
-Driver social registration temporarily keeps the completed application fields in the current browser tab's `sessionStorage` during the provider redirect. The app removes that entry after onboarding succeeds. A driver created this way remains **pending verification** and cannot receive delivery offers until approved by Company Admin.
+## Staging Supabase project
 
-## Supabase Auth URL configuration
+All setup and testing must use the staging Supabase project:
 
-In the Supabase dashboard for project `jikstpnvsdjhcibtjilp`:
+- Project ref: `tagkbropgzthsbjlhyvz`
+- Supabase URL: `https://tagkbropgzthsbjlhyvz.supabase.co`
+- Google OAuth callback: `https://tagkbropgzthsbjlhyvz.supabase.co/auth/v1/callback`
 
-1. Open **Authentication → URL Configuration**.
-2. Set the Site URL to the Customer page:
-   `https://bongat061-swifthaul-sa.github.io/swifthaul-sa/public/customer.html`
-3. Add the exact app callback pages below to **Redirect URLs**. Include both directory and explicit-file forms because GitHub Pages may be opened either way.
+Do not configure or deploy these changes to the production project `jikstpnvsdjhcibtjilp`.
 
-```text
-https://bongat061-swifthaul-sa.github.io/swifthaul-sa/public/customer.html
-https://bongat061-swifthaul-sa.github.io/swifthaul-sa/public/
-https://bongat061-swifthaul-sa.github.io/swifthaul-sa/public/index.html
-https://bongat061-swifthaul-sa.github.io/swifthaul-sa/apps/driver/public/
-https://bongat061-swifthaul-sa.github.io/swifthaul-sa/apps/driver/public/index.html
-https://bongat061-swifthaul-sa.github.io/swifthaul-sa/apps/company/public/
-https://bongat061-swifthaul-sa.github.io/swifthaul-sa/apps/company/public/index.html
-```
-
-Use these exact GitHub Pages URLs in the Supabase allow-list. Do not use a broad wildcard when exact paths are available.
-
-## Google provider
+## Google provider setup
 
 1. In Google Cloud Console, create an OAuth Client ID with application type **Web application**.
-2. Add this Authorized JavaScript origin:
-   `https://bongat061-swifthaul-sa.github.io`
-3. Add this Authorized redirect URI:
-   `https://jikstpnvsdjhcibtjilp.supabase.co/auth/v1/callback`
-4. In Supabase **Authentication → Providers → Google**, enable Google and enter the Client ID and Client Secret.
-5. Save the settings. Keep the Client Secret in Supabase only; never commit it to GitHub or place it in browser code.
+2. Add the exact JavaScript origins used by the Customer and Driver staging preview pages. Do not add Company Admin as a sign-in surface.
+3. Add the staging callback URI shown above as an Authorized redirect URI.
+4. In the staging Supabase dashboard, open **Authentication → Providers → Google**, enable Google and enter the OAuth Client ID and Client Secret.
+5. In **Authentication → URL Configuration**, add the exact Customer and Driver staging callback URLs to the redirect allow-list.
+6. Keep the Google Client Secret in Supabase only. Never commit it to GitHub or paste it into chat.
 
-## Apple provider
+When the final Namhost routes are ready, the production redirect allow-list will need the exact URLs:
+- `https://swifthaul-sa.co.za/customer/`
+- `https://swifthaul-sa.co.za/driver/`
 
-1. An active Apple Developer Program account is required.
-2. Create a Sign in with Apple **Services ID** associated with a primary Apple App ID that has the Sign in with Apple capability enabled.
-3. In the Services ID's **Website URLs**, register the Supabase project domain `jikstpnvsdjhcibtjilp.supabase.co` (not the GitHub Pages hostname).
-4. Register this Return URL:
-   `https://jikstpnvsdjhcibtjilp.supabase.co/auth/v1/callback`
-5. Create the Sign in with Apple key and note the Services ID, Team ID and Key ID.
-6. In Supabase **Authentication → Providers → Apple**, enable Apple and enter the Services ID, Team ID, Key ID and private key.
-7. Keep the Apple private key in the Supabase dashboard only. Do not commit it or paste it into chat.
+Those production URLs must be configured in the production Supabase project only after the separate production release is approved.
 
-Apple's web OAuth flow may not return a person's name. SwiftHaul collects the name in the Customer or Driver registration form instead.
+## Passkey setup
 
-## Deploying the onboarding function
+1. In the staging Supabase dashboard, open **Authentication → Passkeys** and enable the feature.
+2. Set the relying-party ID to `swifthaul-sa.co.za` only when the passkey flow is served from that final domain. For staging preview testing, use the exact registrable domain of the staging host instead.
+3. Add the exact Customer and Driver origins to the passkey origin allow-list.
+4. Keep Company Admin excluded.
 
-The repository change adds `supabase/functions/social-onboard/index.ts`. It must be deployed to the Supabase project before testing first-time social registration:
+The app uses Supabase JS 2.105.0 with the experimental passkey option enabled. The feature remains unavailable until the staging Supabase Passkeys settings are configured.
 
-```bash
-supabase functions deploy social-onboard --project-ref jikstpnvsdjhcibtjilp
-```
+## Driver-first security
 
-The function validates the caller's bearer token and uses the server-side service-role key only inside the Edge Function. It never accepts a user ID or role from the browser. Customer onboarding can only update a new customer profile; Driver onboarding can only turn a newly-created customer profile into a pending driver profile. It explicitly rejects admin/dispatcher role changes.
+The Driver signup intent is generated server-side, expires after ten minutes and can be consumed once. The server requires a confirmed Auth identity and an eligible new Customer profile before changing its role to Driver. The browser cannot set its own role. Driver application validation remains server-side, and the profile is created offline/pending only after the required fields and documents pass validation.
 
-**Do not deploy this function to the live project until the pull request has been reviewed and you approve the deployment.**
+## Admin signup alerts
 
-## Test checklist after provider configuration and approved deployment
+Customer and Driver registration events are recorded once in the staging database. Push delivery is sent to active Company Admin accounts that have subscribed their device. On Android, sign in to Company Admin and choose **Enable alerts**, then allow notifications in Chrome. Web Push can arrive while the browser/app is in the background, subject to Android and browser notification settings. A device must subscribe before it can receive push alerts.
 
-1. Customer: new Google sign-up, new Apple sign-up, existing email/password sign-in, existing Google/Apple sign-in.
-2. Driver: new Google/Apple application includes all required fields and creates a pending/offline driver profile; existing linked driver can sign in; expired licence, missing terms and invalid vehicle data are rejected.
-3. Company: authorised existing admin and dispatcher can sign in; a normal customer account and a new unapproved Google/Apple identity cannot enter the Company workspace.
-4. Confirm that no social flow creates or changes an admin/dispatcher role.
-5. Confirm email/password recovery still works after custom SMTP is configured. Social login does not remove the need for email delivery for password recovery and other account notices.
+## Test checklist
+
+1. Customer: Google sign-in creates or restores a Customer account; email/password and PIN flows still work; passkey can be registered and used on a supported device.
+2. Driver: Google-first signup claims Driver role, opens Account onboarding, and stays offline until application approval; email/password and six-digit PIN remain available.
+3. Company Admin: Google and passkey controls are absent; existing email/password login and role gate remain unchanged.
+4. New Customer and Driver registrations create one Admin notification event and send push alerts to subscribed Company Admin devices.
+5. Confirm an unapproved Driver cannot go online or accept deliveries.
+6. Keep production auth configuration, database and deployment unchanged until staging tests pass and a separate production release is approved.
