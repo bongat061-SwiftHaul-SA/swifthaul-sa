@@ -67,13 +67,13 @@
   });
  }
  async function load(){
-  queue.textContent='Loading submitted game rounds…';status.textContent='';
+  queue.textContent='Checking for any legacy game rounds…';status.textContent='';
   try{
    const client=window.swiftHaulSupabase;if(!client)throw new Error('Admin sign-in is still loading.');
    const {data,error}=await client.functions.invoke('customer-dash-rewards',{body:{action:'list_pending'}});
    if(error)throw error;
    const rows=data?.pending||[];queue.replaceChildren();
-   if(!rows.length)empty(queue,'No submitted game rounds are waiting for verification.');
+   if(!rows.length)empty(queue,'All valid signed-in game rounds are credited automatically. No Admin approval is required.');
    rows.forEach(row=>{
     const card=document.createElement('article');card.className='panel';card.style.margin='12px 0';
     const title=document.createElement('h3');title.textContent=(row.customer_name||'Customer')+' · '+Number(row.score||0).toLocaleString()+' game points';card.append(title);
