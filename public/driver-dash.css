@@ -27,3 +27,12 @@ body.driver-dash-open{overflow:hidden}
 .driver-dash-terms-actions button{min-height:44px;padding:10px;border:1px solid #667383;border-radius:11px;background:#252f3b;color:#fff;font-size:12px;font-weight:700}
 .driver-dash-terms-actions [data-terms-accept]{background:#f2f4f6;color:#151a20}
 .driver-dash-terms-actions [data-terms-accept]:disabled{opacity:.42;cursor:not-allowed}
+
+/* Immersive Driver Dash: occupy the complete available screen while the game is open. */
+.driver-dash-overlay.driver-dash-immersive{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;min-height:100%;padding:0;display:grid;place-items:stretch;background:#080b10;backdrop-filter:none;-webkit-backdrop-filter:none;overflow:hidden;}
+.driver-dash-overlay.driver-dash-immersive .driver-dash-panel{width:100%;height:100%;max-width:none;max-height:none;min-height:0;box-sizing:border-box;overflow:auto;border:0;border-radius:0;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));display:flex;flex-direction:column;justify-content:center;}
+.driver-dash-overlay.driver-dash-immersive .driver-dash-canvas{width:auto;height:min(56dvh,560px);max-width:100%;max-height:56dvh;aspect-ratio:3/4;object-fit:contain;}
+.driver-dash-overlay.driver-dash-immersive .driver-dash-header{flex:0 0 auto;}
+.driver-dash-overlay.driver-dash-immersive .driver-dash-controls{flex:0 0 auto;}
+.driver-dash-overlay.driver-dash-immersive .driver-dash-close{flex:0 0 38px;}
+@media(max-height:620px){.driver-dash-overlay.driver-dash-immersive .driver-dash-panel{justify-content:flex-start;padding-top:max(8px,env(safe-area-inset-top));}.driver-dash-overlay.driver-dash-immersive .driver-dash-header h2{font-size:20px}.driver-dash-overlay.driver-dash-immersive .driver-dash-header p:last-child{display:none}.driver-dash-overlay.driver-dash-immersive .driver-dash-rewards{max-height:20vh;overflow:auto;margin:6px 0;padding:8px}.driver-dash-overlay.driver-dash-immersive .driver-dash-canvas{height:min(42dvh,360px);max-height:42dvh}.driver-dash-overlay.driver-dash-immersive .driver-dash-stats{margin:7px 0;padding:7px}}
