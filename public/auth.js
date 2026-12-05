@@ -323,6 +323,8 @@ form.addEventListener('submit', async event => {
             body: { user_id: data.user.id }
           });
           if (signupNoticeError) console.warn('Customer signup notifications are pending:', signupNoticeError.message);
+          const { error: adminPushError } = await supabase.functions.invoke('signup-notifications-admin', { body: { user_id: data.user.id } });
+          if (adminPushError) console.warn('Company Admin signup push is pending:', adminPushError.message);
         }
         setMode('login');
         status.textContent = 'Customer account created. Check your email to confirm it, then sign in.';
