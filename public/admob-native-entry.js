@@ -53,6 +53,7 @@ async function watchReward(button,statusNode,counterNode){
    if(sessionId)await invoke('cancel_ad_reward',{session_id:sessionId}).catch(()=>{});
    const message=String(error?.code||error?.message||error);
    setStatus(statusNode,message.includes('REWARDED_AD_CANCELLED')?'Ad closed before completion. No points were awarded, and the daily ad slot has been released.':'Ad unavailable: '+message+'. Your Dash game remains playable.');
+   await refreshDailyCounter(counterNode);
    button.disabled=false;
   }
  }catch(error){setStatus(statusNode,error?.message||'Rewarded ads are temporarily unavailable.');button.disabled=false;}
