@@ -208,8 +208,13 @@
           ...(googleMapId ? {mapId:googleMapId} : {}),
           gestureHandling:'greedy',controlSize:32
         });
+        googleMap.addListener('click',event=>{
+          if(!event.latLng)return;
+          const lat=event.latLng.lat(),lng=event.latLng.lng(),target=activeField||pickup;
+          saveLocation(target,lat,lng,'Map pin placed. Check the exact entrance before continuing.');
+          void reverseLabel(target,lat,lng);
+        });
         mapLoaded=true;
-      // Address markers are read-only; the selected dropdown result controls their position.
         for(const key of ['pickup','dropoff']) if(state[key]) placeMarker(key,state[key].lat,state[key].lng);
         fitLocations();resizeMap();
         $('loc-status').textContent='Map ready. Select addresses from the dropdowns to place the locations.';
@@ -245,6 +250,11 @@
     if(map || !window.maplibregl) return;
     map=new maplibregl.Map({container:'global-location-map',style:mapStyle,center:[28.195352552065742,-26.32516865200042],zoom:13.5,attributionControl:true,dragRotate:false,pitchWithRotate:false,maxPitch:0});
     map.addControl(new maplibregl.NavigationControl({showCompass:false}),'top-right');
+    map.on('click',event=>{
+      const lat=event.lngLat.lat,lng=event.lngLat.lng,target=activeField||pickup;
+      saveLocation(target,lat,lng,'Map pin placed. Check the exact entrance before continuing.');
+      void reverseLabel(target,lat,lng);
+    });
     let fallbackUsed=false;
     let tileWatchdog;
     const armWatchdog=()=>{
@@ -282,13 +292,23 @@
     const addressLabel=input.value.trim() || (key==='pickup'?'Pickup location':'Drop-off location');
     if(googleMap){
       if(state[key].marker?.__swiftGoogleMarker){state[key].marker.setPosition({lat,lng});state[key].marker.setTitle(addressLabel);return;}
-      const marker=new google.maps.Marker({map:googleMap,position:{lat,lng},draggable:false,title:addressLabel,label:{text:key==='pickup'?'P':'D',color:'#ffffff',fontWeight:'800'}});
+      const marker=new google.maps.Marker({map:googleMap,position:{lat,lng},draggable:true,title:addressLabel,label:{text:key==='pickup'?'P':'D',color:'#ffffff',fontWeight:'800'}});
       marker.__swiftGoogleMarker=true;
+      marker.addListener('dragend',event=>{
+        const nextLat=event.latLng.lat(),nextLng=event.latLng.lng();
+        saveLocation(input,nextLat,nextLng,'Pin moved. Check the exact entrance before continuing.');
+        void reverseLabel(input,nextLat,nextLng);
+      });
       state[key].marker=marker;return;
     }
     if(state[key].marker){state[key].marker.setLngLat([lng,lat]);state[key].marker.setPopup(new maplibregl.Popup({offset:24}).setText(addressLabel));return;}
-    const marker=new maplibregl.Marker({element:markerNode(key),draggable:false,anchor:'bottom'})
+    const marker=new maplibregl.Marker({element:markerNode(key),draggable:true,anchor:'bottom'})
       .setLngLat([lng,lat]).setPopup(new maplibregl.Popup({offset:24}).setText(addressLabel)).addTo(map);
+    marker.on('dragend',()=>{
+      const point=marker.getLngLat();
+      saveLocation(input,point.lat,point.lng,'Pin moved. Check the exact entrance before continuing.');
+      void reverseLabel(input,point.lat,point.lng);
+    });
     state[key].marker=marker;
   }
   function removeMarker(marker){if(!marker)return;if(marker.__swiftGoogleMarker)marker.setMap(null);else marker.remove();}
