@@ -145,7 +145,30 @@
         const label=document.createElement('span');label.textContent=m.milestone_points.toLocaleString()+' points · '+(m.voucher_code||'Approved voucher');item.append(label);
         const redeem=document.createElement('button');redeem.type='button';redeem.textContent='Redeem '+m.milestone_points.toLocaleString()+' pts';redeem.addEventListener('click',async()=>{redeem.disabled=true;try{const accepted=await confirmRewardTerms('voucher');if(!accepted){redeem.disabled=false;return;}const {data,error}=await window.swiftHaulSupabase.functions.invoke('customer-dash-rewards',{body:{action:'redeem_coupon',milestone_id:m.id,terms_accepted:true,terms_version:REWARD_TERMS_VERSION}});if(error)throw error;const code=data?.result?.voucher_code;if(code)message.textContent='Voucher '+code+' issued successfully. Copy it below or enter it at booking checkout.';await refreshRewards();}catch{redeem.disabled=false;message.textContent='This voucher cannot be redeemed right now. Check your available points and terms acceptance.';}});item.append(redeem);rewardWallet.append(item);
       });
-      (data.cashouts||[]).slice(0,3).forEach(c=>{const line=document.createElement('small');line.textContent='Cash-out · '+c.status+' · '+new Date(c.requested_at).toLocaleDateString('en-ZA');rewardWallet.append(line)});}catch{rewardProgress.textContent='Rewards need an internet connection. You can still play for fun.';rewardFill.style.width='0%';rewardBest.textContent='Account best score temporarily unavailable';rewardHistory.textContent='Reconnect to load your reward history.';}
+      (data.cashouts||[]).slice(0,3).forEach(c=>{
+        const card=document.createElement('section');card.className='driver-dash-cashout-history';
+        const heading=document.createElement('strong');
+        const detail=document.createElement('p');
+        const date=document.createElement('small');
+        const status=String(c.status||'').toLowerCase();
+        if(status==='pending'){
+          heading.textContent='R150 cash-out request under Admin review';
+          detail.textContent='Your available points are held while the request is reviewed. They have not been deducted.';
+        }else if(status==='paid'){
+          heading.textContent='R150 cash-out marked paid';
+          detail.textContent='Your unused points were forfeited and your cash-out cycle has reset.';
+        }else if(status==='rejected'){
+          heading.textContent='R150 cash-out request not approved';
+          detail.textContent='Your unused points remain available. You can request again when eligible.';
+        }else{
+          heading.textContent='R150 cash-out update';
+          detail.textContent='Check back for the latest status of your request.';
+        }
+        date.textContent='Requested '+new Date(c.requested_at).toLocaleDateString('en-ZA');
+        card.append(heading,detail,date);
+        if(c.admin_note){const note=document.createElement('small');note.textContent='Admin note: '+c.admin_note;card.append(note);}
+        rewardWallet.append(card);
+      });}catch{rewardProgress.textContent='Rewards need an internet connection. You can still play for fun.';rewardFill.style.width='0%';rewardBest.textContent='Account best score temporarily unavailable';rewardHistory.textContent='Reconnect to load your reward history.';}
   }
   refreshRewards();
   document.addEventListener('account-ready',refreshRewards);document.addEventListener('account-cleared',refreshRewards);
