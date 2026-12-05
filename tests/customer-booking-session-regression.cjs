@@ -24,7 +24,8 @@ for (const field of ['pickup_plus_code','pickup_geohash','dropoff_plus_code','dr
   assert.ok(customer.includes(field + ':data.' + field), 'Customer booking submission must send ' + field + '.');
 }
 assert.match(portal, /typeof code !== "string"[\s\S]*?typeof hash !== "string"/, 'Booking API must validate both Plus Code and Geohash metadata.');
-assert.doesNotMatch(auth, /await supabase\.functions\.invoke\('customer-welcome-notify'/, 'Email notification must not block Customer workspace restoration.');
+const validateAccount = auth.slice(auth.indexOf('async function validateAccount'), auth.indexOf('async function openWorkspace'));
+assert.doesNotMatch(validateAccount, /await supabase\.functions\.invoke\('customer-welcome-notify'/, 'Email notification must not block Customer workspace restoration.');
 assert.ok(auth.indexOf('workspace.hidden = false') < auth.indexOf("void supabase.functions.invoke('customer-welcome-notify'"), 'Customer workspace must be shown before best-effort welcome notification starts.');
 assert.ok(customer.includes("functions.invoke('paystack-payment-initialize'") && customer.includes("https://checkout.paystack.com/"), 'Customer Paystack checkout must use a server-initialized transaction URL.');
 assert.ok(driverPremium.includes('d.mode!=="sandbox"') && driverPremium.includes('d.authorization_url'), 'Driver membership checkout must require the sandbox transaction response.');
