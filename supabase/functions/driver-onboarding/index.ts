@@ -139,11 +139,13 @@ if(!["sa_citizen","foreign_national"].includes(identityType))return reply(400,{e
   const bankDetailsCipher=bankCipher;
   if(bankDetailsCipher.error)throw new Error("secure_profile_pii_encryption_failed");
   const {error:profileSaveError}=await db.from("driver_profiles").upsert({
-   user_id:u.user.id,license_number:licenseNumber,"pending",onboarding_status:"pending_review",can_go_online:false,is_online:false,availability_status:"offline",
-   phone,license_expiry:licenceExpiry,
+   user_id:u.user.id,license_number:licenseNumber,license_expiry:licenceExpiry,
    vehicle_type:vehicleType==="motorbike"?"bike":vehicleType==="truck"?"truck":vehicleType==="hatchback_sedan"?"car":"van",
-   vehicle_registration:plate.toUpperCase(),identity_type:identityType,identity_number_encrypted:null,
-   passport_number_encrypted:null,sa_id_number_aesgcm:idCipher,passport_number_aesgcm:passportCipher,account_number_aesgcm:accountCipher,sa_id_hash:saIdHash,identity_last4:identityType==="sa_citizen"?idNumber.slice(-4):passport.slice(-4),
+   vehicle_registration:plate.toUpperCase(),phone,
+   verification_status:"pending",onboarding_status:"pending_review",can_go_online:false,is_online:false,availability_status:"offline",
+   identity_type:identityType,identity_number_encrypted:null,passport_number_encrypted:null,
+   sa_id_number_aesgcm:idCipher,passport_number_aesgcm:passportCipher,account_number_aesgcm:accountCipher,
+   sa_id_hash:saIdHash,identity_last4:identityType==="sa_citizen"?idNumber.slice(-4):passport.slice(-4),
    licence_code:licenceCode,prdp_holder:prdp,prdp_category:prdp?prdpCategory:null,prdp_expiry:prdp?prdpExpiry:null,
    vehicle_make:vehicle.make,vehicle_model:vehicle.model,vehicle_year:year,vehicle_gvm_kg:gvm||null,
    bank_name:null,bank_account_holder:null,bank_account_encrypted:null,bank_details_encrypted:bankDetailsCipher.data,universal_branch_code:null
