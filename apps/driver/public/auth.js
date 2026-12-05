@@ -265,6 +265,14 @@ async function validateAccount(session) {
     else if (notificationResult?.success !== true) console.warn('Driver onboarding notifications were not completed.');
   }
   showWorkspace(user);
+  if (app === 'driver' && session?.access_token) {
+    void supabase.functions.invoke('signup-notifications-admin', {
+      body: {}, headers: { Authorization: 'Bearer ' + session.access_token }
+    }).then(({ data: signupResult, error: signupError }) => {
+      if (signupError) console.warn('Company Admin Driver signup alert pending:', signupError.message);
+      else if (signupResult?.success !== true) console.warn('Company Admin Driver signup alert was not recorded.');
+    }).catch(error => console.warn('Company Admin Driver signup alert pending:', error?.message || error));
+  }
   await refreshPinPanel(session);
 }
 
