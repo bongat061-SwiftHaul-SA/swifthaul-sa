@@ -53,6 +53,20 @@ Deno.serve(async(req:Request)=>{
    if(error)throw error;
    return reply(201,{round_id:round.id,started_at:round.started_at,expires_at:round.expires_at});
   }
+  if(action==="start_ad_reward"){
+   if(admin)return reply(403,{error:"customer_account_required"});
+   const {data,error}=await db.rpc("customer_dash_start_ad_reward_session",{
+    p_user_id:user.id,
+    p_ad_unit_id:"ca-app-pub-3147406245010207/3903796306"
+   });
+   if(error){
+    const code=String(error.message??"");
+    if(code==="daily_ad_reward_limit_reached")return reply(429,{error:"daily_ad_reward_limit_reached",daily_limit:3});
+    if(code==="cashout_pending")return reply(409,{error:"cashout_pending"});
+    return reply(400,{error:"ad_reward_session_unavailable"});
+   }
+   return reply(201,{ok:true,...data});
+  }
   if(action==="submit_round"){
    if(admin)return reply(403,{error:"customer_account_required"});
    const roundId=String(body.round_id??""),score=Number(body.score);
