@@ -103,6 +103,25 @@
       rewardWallet.replaceChildren();
       if(newMilestones.length)showMilestoneCongratulations(newMilestones);
       const balance=document.createElement('p');balance.textContent='Available points: '+Number(s.available_points||0).toLocaleString()+' · Points used: '+Number(s.points_spent||0).toLocaleString();rewardWallet.append(balance);
+      const availablePoints=Number(s.available_points||0);
+      const cashoutSection=document.createElement('section');cashoutSection.className='driver-dash-cashout-showcase';cashoutSection.setAttribute('aria-label','R150 cash-out challenge');
+      const visual=document.createElement('div');visual.className='driver-dash-cashout-visual';visual.setAttribute('aria-hidden','true');
+      const coinStack=document.createElement('div');coinStack.className='driver-dash-cashout-coins';
+      for(let i=0;i<4;i++){const coin=document.createElement('span');coin.className='driver-dash-cashout-coin';coin.textContent='R';coinStack.append(coin);}
+      const vault=document.createElement('div');vault.className='driver-dash-cashout-vault';vault.innerHTML='<span class="driver-dash-vault-ring"></span><span class="driver-dash-vault-core">R150</span>';
+      visual.append(coinStack,vault);
+      const details=document.createElement('div');details.className='driver-dash-cashout-details';
+      const tag=document.createElement('span');tag.className='driver-dash-cashout-tag';tag.textContent='THE BIG REWARD';
+      const heading=document.createElement('h4');heading.textContent='Unlock your R150 cash-out';
+      const intro=document.createElement('p');intro.textContent='Build up 25,000 available, unused points and turn your Dash progress into a cash-out request.';
+      const progressLabel=document.createElement('div');progressLabel.className='driver-dash-cashout-progress-label';
+      const progressText=document.createElement('strong');progressText.textContent=availablePoints.toLocaleString()+' / 25,000 points';
+      const percent=document.createElement('span');percent.textContent=Math.min(100,availablePoints/250)+'%';progressLabel.append(progressText,percent);
+      const track=document.createElement('div');track.className='driver-dash-cashout-track';track.setAttribute('role','progressbar');track.setAttribute('aria-label','Progress towards R150 cash-out');track.setAttribute('aria-valuemin','0');track.setAttribute('aria-valuemax','25000');track.setAttribute('aria-valuenow',String(Math.min(25000,availablePoints)));
+      const fill=document.createElement('span');fill.style.width=Math.min(100,availablePoints/250)+'%';track.append(fill);
+      const remaining=document.createElement('p');remaining.className='driver-dash-cashout-remaining';remaining.textContent=availablePoints>=25000?'Milestone unlocked! Your R150 cash-out request is available, subject to Admin review.':(25000-availablePoints).toLocaleString()+' more available points to go.';
+      const foot=document.createElement('small');foot.textContent='Cash-out is separate from R10, R20 and R40 vouchers. Redeemed voucher points do not count. Requesting R150 forfeits your unused points after approval/payment.';
+      details.append(tag,heading,intro,progressLabel,track,remaining,foot);cashoutSection.append(visual,details);rewardWallet.append(cashoutSection);
       const activeCashout=(data.cashouts||[]).some(c=>c.status==='pending');
       const latestRejectedCashout=(data.cashouts||[]).find(c=>c.status==='rejected');
       const cashoutPromptKey=String(s.cycle_number||1)+':'+String(latestRejectedCashout?.id||'none');
