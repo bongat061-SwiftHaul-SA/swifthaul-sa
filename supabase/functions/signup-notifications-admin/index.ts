@@ -54,8 +54,24 @@ Deno.serve(async(req:Request)=>{
   }
 
   if(!["admin","company_admin"].includes(profile.role))return reply(403,{error:"company_admin_required"});
-  const {data:events,error}=await admin.from("signup_notification_events").select("user_id,account_type,user_name,email,created_at").order("created_at",{ascending:false}).limit(100);
+  // Read registered Customer and Driver profiles directly so existing accounts
+  // remain visible even if they pre-date the signup-event notification feature.
+  const {data:profiles,error}=await admin.from("user_profiles")
+    .select("id,role,account_status,full_name,phone,created_at")
+    .in("role",["customer","driver"]).order("created_at",{ascending:false}).limit(100);
   if(error)return reply(500,{error:"signup_notifications_unavailable"});
-  const notifications=(events||[]).map(row=>({id:row.user_id,type:row.account_type==="driver"?"driver_application":"customer_signup",label:row.account_type==="driver"?"New Driver registration":"New Customer registration",user_name:row.user_name,email:row.email,account_status:"registered",created_at:row.created_at,welcome_email_sent:false,admin_email_sent:false,whatsapp_sent:null}));
+  const {data:userData,error:userError}=await admin.auth.admin.listUsers({page:1,perPage:1000});
+  if(userError)return reply(500,{error:"signup_contact_lookup_unavailable"});
+  const users=new Map((userData?.users||[]).map(u=>[u.id,u]));
+  const notifications=(profiles||[]).map(row=>{
+    const account=users.get(row.id);
+    return {id:row.id,type:row.role==="driver"?"driver_application":"customer_signup",
+      label:row.role==="driver"?"Driver account":"Customer account",
+      user_name:row.full_name||account?.user_metadata?.full_name||"",
+      email:account?.email||"",phone:row.phone||"",
+      account_status:row.account_status||"registered",created_at:row.created_at,
+      email_confirmed:!!account?.email_confirmed_at,
+      welcome_email_sent:false,admin_email_sent:false,whatsapp_sent:null};
+  });
   return reply(200,{success:true,notifications});
 });
