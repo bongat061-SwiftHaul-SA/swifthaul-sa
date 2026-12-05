@@ -80,3 +80,14 @@ body.driver-dash-open{overflow:hidden}
 .driver-dash-overlay.driver-dash-immersive .driver-dash-info .driver-dash-rules li{margin:8px 0;}
 /* Minimise now removes the game overlay completely and returns to the customer app. */
 .driver-dash-overlay.driver-dash-immersive.driver-dash-minimized{display:none!important;}
+
+/* Dash Rewards milestone celebration */
+.driver-dash-milestone-overlay{position:fixed;z-index:10080;inset:0;display:grid;place-items:center;padding:18px;background:#05080ddc;backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px)}
+.driver-dash-milestone-card{position:relative;display:grid;gap:12px;width:min(100%,440px);padding:28px 22px 22px;border:1px solid #aeb8c3;border-radius:22px;background:linear-gradient(155deg,#293542,#151b23 72%);color:#f5f6f8;text-align:center;box-shadow:0 24px 90px #000b}
+.driver-dash-milestone-card h3{margin:0;font-size:clamp(25px,7vw,34px)}
+.driver-dash-milestone-card p:not(.driver-dash-kicker){margin:0;color:#eef2f6;font-size:15px;line-height:1.55}
+.driver-dash-milestone-card small{color:#c3ccd5;font-size:12px;line-height:1.6}
+.driver-dash-milestone-close{position:absolute;top:10px;right:10px;width:38px;height:38px;border:1px solid #758292;border-radius:50%;background:#202a35;color:#fff;font-size:25px;line-height:1}
+.driver-dash-milestone-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:5px}
+.driver-dash-milestone-actions button{min-height:46px;padding:10px;border:1px solid #8793a0;border-radius:12px;background:#e8edf2;color:#17202a;font-size:13px;font-weight:800}
+.driver-dash-milestone-actions button+button{background:#26313d;color:#f5f6f8}
