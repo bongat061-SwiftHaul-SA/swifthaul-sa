@@ -64,7 +64,18 @@ jobs:
       # Package the current customer website, not the legacy root entry point.
       - name: Use current customer website as APK entry point
         if: matrix.label == 'Customer'
-        run: cp public/customer.html public/index.html
+        run: |
+          cp public/customer.html public/index.html
+          npx esbuild public/admob-native-entry.js --bundle --platform=browser --format=iife --outfile=public/admob-native.bundle.js
+          python3 - <<'PY'
+          from pathlib import Path
+          page = Path('public/index.html')
+          html = page.read_text()
+          tag = '<script defer src="admob-native.bundle.js"></script>'
+          if tag not in html:
+              html = html.replace('</body>', f'{tag}</body>')
+              page.write_text(html)
+          PY
 
       # PR/feature APKs must target the isolated staging backend. Main-branch
       # release APKs retain the production configuration.
@@ -120,37 +131,10 @@ jobs:
 
           gradle = Path('android/app/build.gradle')
           source = gradle.read_text()
-          if 'com.google.android.gms:play-services-ads' not in source:
-              match = re.search(r'dependencies\s*\{', source)
-              if not match:
-                  raise SystemExit('Could not find Android app dependencies block')
-              depth = 1
-              i = match.end()
-              while i < len(source) and depth:
-                  if source[i] == '{': depth += 1
-                  elif source[i] == '}': depth -= 1
-                  i += 1
-              source = source[:i-1] + "\n    implementation 'com.google.android.gms:play-services-ads:25.5.0'\n" + source[i-1:]
-          source = re.sub(r'minSdkVersion\s+(?:rootProject\.ext\.minSdkVersion|[0-9]+)', 'minSdkVersion 24', source)
+          source = re.sub(r'minSdkVersion\\s+(?:rootProject\\.ext\\.minSdkVersion|[0-9]+)', 'minSdkVersion 24', source)
           gradle.write_text(source)
 
-          activity = next(Path('android/app/src/main/java').rglob('MainActivity.java'))
-          source = activity.read_text()
-          if 'import com.google.android.gms.ads.MobileAds;' not in source:
-              source = source.replace('import com.getcapacitor.BridgeActivity;', 'import com.getcapacitor.BridgeActivity;\nimport com.google.android.gms.ads.MobileAds;')
-          if 'MobileAds.initialize(this' not in source:
-              if 'import android.os.Bundle;' not in source:
-                  source = source.replace('package ', 'package ', 1)
-                  package_end = source.find('\n')
-                  source = source[:package_end+1] + 'import android.os.Bundle;\n' + source[package_end+1:]
-              if re.search(r'class MainActivity extends BridgeActivity\s*\{\s*\}', source):
-                  source = re.sub(r'class MainActivity extends BridgeActivity\s*\{\s*\}', 'class MainActivity extends BridgeActivity {\n    @Override\n    public void onCreate(Bundle savedInstanceState) {\n        super.onCreate(savedInstanceState);\n        MobileAds.initialize(this, initializationStatus -> {});\n    }\n}', source)
-              elif 'super.onCreate(savedInstanceState);' in source:
-                  source = source.replace('super.onCreate(savedInstanceState);', 'super.onCreate(savedInstanceState);\n        MobileAds.initialize(this, initializationStatus -> {});')
-              else:
-                  raise SystemExit('Could not add AdMob initialization to MainActivity')
-          activity.write_text(source)
-          print('Configured AdMob App ID and initialized Google Mobile Ads SDK.')
+          print('Configured AdMob App ID; native SDK is supplied and registered by the Capacitor plugin.')
           PY
 
       - name: Build debug APK
