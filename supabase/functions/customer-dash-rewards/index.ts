@@ -58,9 +58,9 @@ Deno.serve(async(req:Request)=>{
    const date=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Johannesburg",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
    const dayStart=new Date(date+"T00:00:00+02:00").toISOString();
    const dayEnd=new Date(new Date(dayStart).getTime()+24*60*60*1000).toISOString();
-   const {data:rows,error}=await db.from("customer_dash_ad_reward_sessions").select("status").eq("user_id",user.id).gte("created_at",dayStart).lt("created_at",dayEnd);
+   const {data:rows,error}=await db.from("customer_dash_ad_reward_sessions").select("status,expires_at").eq("user_id",user.id).gte("created_at",dayStart).lt("created_at",dayEnd);
    if(error)throw error;
-   const active=(rows??[]).filter(row=>row.status==="verified"||row.status==="pending").length;
+   const active=(rows??[]).filter(row=>row.status==="verified"||(row.status==="pending"&&new Date(row.expires_at).getTime()>Date.now())).length;
    const verified=(rows??[]).filter(row=>row.status==="verified").length;
    return reply(200,{daily_limit:3,used_today:active,verified_today:verified,remaining_today:Math.max(0,3-active),points_earned_today:verified*300});
   }
