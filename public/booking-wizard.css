@@ -262,3 +262,36 @@ body[data-app="customer"] #booking-form .booking-step #delivery-map-stage .swift
 body[data-app="customer"] #booking-form .booking-wizard-controls{position:sticky;bottom:8px;z-index:30;padding:12px;background:rgba(5,19,38,.97);border:1px solid #285276;border-radius:16px;box-shadow:0 10px 30px #020b18aa}
 body[data-app="customer"] #booking-form .booking-wizard-controls .booking-next{min-height:48px;padding:12px 22px}
 @media(max-width:600px){body[data-app="customer"] #booking-form .booking-step #delivery-map-stage #global-location-map{height:250px!important;min-height:220px!important;max-height:280px!important}body[data-app="customer"] #booking-form .booking-step #delivery-map-stage .swift-location-sheet{padding:13px!important}body[data-app="customer"] #booking-form .booking-wizard-controls{bottom:5px;padding:9px}}
+
+
+/* Customer booking vehicle selection: unmistakable silver-blue selected-card state. */
+body[data-app="customer"] #booking-form .booking-step .vehicles > label.vehicle:has(input[type="radio"][name="vehicle"]:checked) {
+  position: relative !important;
+  border: 2px solid #a9c9e8 !important;
+  background: linear-gradient(145deg, #203b58 0%, #132b43 100%) !important;
+  color: #f7fbff !important;
+  box-shadow: 0 0 0 2px rgba(169,201,232,.24), 0 0 22px rgba(111,169,220,.42), inset 0 0 0 1px rgba(255,255,255,.10) !important;
+}
+body[data-app="customer"] #booking-form .booking-step .vehicles > label.vehicle:has(input[type="radio"][name="vehicle"]:checked)::after {
+  content: "SELECTED";
+  position: absolute;
+  top: 8px;
+  right: 9px;
+  padding: 3px 7px;
+  border: 1px solid rgba(197,220,244,.65);
+  border-radius: 999px;
+  background: #31577b;
+  color: #f7fbff;
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: .08em;
+}
+body[data-app="customer"] #booking-form .booking-step .vehicles > label.vehicle:has(input[type="radio"]:checked) strong,
+body[data-app="customer"] #booking-form .booking-step .vehicles > label.vehicle:has(input[type="radio"]:checked) small {
+  color: #f7fbff !important;
+}
+@media (hover:hover) {
+  body[data-app="customer"] #booking-form .booking-step .vehicles > label.vehicle:not(.vehicle-unavailable):hover {
+    border-color: #789cbe !important;
+  }
+}
