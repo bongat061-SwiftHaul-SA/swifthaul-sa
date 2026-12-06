@@ -88,10 +88,9 @@ async function resumeDashBanner(){
 }
 function observeDashBanner(){
  document.addEventListener('swifthaul:dash-game-state',event=>{
-  const playing=event.detail?.active===true;document.body.dataset.dashGameActive=String(playing);
-  if(playing)void hideDashBanner();else void resumeDashBanner();
+  const playing=event.detail?.active===true,visible=event.detail?.visible===true;document.body.dataset.dashGameActive=String(playing);
+  if(playing||!visible)void hideDashBanner();else void resumeDashBanner();
  });
- void showDashBanner();
 }
 function mountRewardButton(panel){
  if(!nativeAndroid()||panel.querySelector('[data-admob-reward-button]'))return;
