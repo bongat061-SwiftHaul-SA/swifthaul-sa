@@ -514,3 +514,99 @@ body[data-app="customer"] #booking-form .vehicle-copy em{color:#9fb4c9!important
 body[data-app="customer"] #booking-form .vehicle.vehicle-unavailable{opacity:.48!important;filter:grayscale(.65)!important}
 @media(max-width:560px){body[data-app="customer"] #booking-form .vehicles{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:9px!important}body[data-app="customer"] #booking-form .vehicle.vehicle-3d{padding:8px!important;gap:7px!important}body[data-app="customer"] #booking-form .vehicle-3d-art{height:94px!important;min-height:94px!important}body[data-app="customer"] #booking-form .vehicle-3d-art svg{height:90px!important}body[data-app="customer"] #booking-form .vehicle-copy strong{font-size:12px!important}body[data-app="customer"] #booking-form .vehicle-copy small{font-size:10px!important}}
 @media(max-width:350px){body[data-app="customer"] #booking-form .vehicles{grid-template-columns:1fr!important}}
+
+
+/* Customer booking theme alignment: match the graphite/silver app shell. */
+body[data-app="customer"] #booking-form{
+  background:linear-gradient(155deg,#1b222d,#121720)!important;
+  border:1px solid #303946!important;
+  color:#f4f6f8!important;
+  box-shadow:0 12px 30px #0005!important;
+}
+body[data-app="customer"] #booking-form .booking-step>.field,
+body[data-app="customer"] #booking-form .booking-step>fieldset,
+body[data-app="customer"] #booking-form .booking-review-card{
+  background:linear-gradient(155deg,#1b222d,#121720)!important;
+  border-color:#303946!important;
+  color:#f4f6f8!important;
+}
+body[data-app="customer"] #booking-form .booking-step input:not([type=checkbox]):not([type=radio]),
+body[data-app="customer"] #booking-form .booking-step select,
+body[data-app="customer"] #booking-form .booking-step textarea{
+  background:#0b1017!important;border-color:#3a4554!important;color:#f7f9fc!important;
+}
+body[data-app="customer"] #booking-form .booking-step .vehicle{
+  position:relative;display:flex;flex-direction:column;align-items:stretch;gap:0;
+  min-width:0;padding:10px;background:linear-gradient(155deg,#171e28,#10151d)!important;
+  border:1px solid #303946!important;border-radius:18px!important;color:#f4f6f8!important;
+  overflow:hidden;transition:border-color .18s ease,box-shadow .18s ease,background .18s ease;
+}
+body[data-app="customer"] #booking-form .booking-step .vehicle:has(input:checked){
+  border:1px solid #b9d7f5!important;
+  background:linear-gradient(155deg,#1d2b3b,#111a26)!important;
+  box-shadow:0 0 0 1px #8fc8ff88,0 0 16px #62b8ff55,0 0 30px #62b8ff2b!important;
+}
+body[data-app="customer"] #booking-form .booking-step .vehicle:has(input:focus-visible){
+  outline:2px solid #a9d4ff;outline-offset:3px;
+}
+body[data-app="customer"] #booking-form .booking-step .vehicle input{
+  position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;
+}
+body[data-app="customer"] #booking-form .booking-step .vehicle .vehicle-3d-art{
+  display:flex;align-items:center;justify-content:center;width:100%;min-height:126px;
+  padding:5px;background:transparent!important;border:0!important;border-radius:0!important;
+  box-shadow:none!important;overflow:hidden;
+}
+body[data-app="customer"] #booking-form .booking-step .vehicle .vehicle-3d-art svg{
+  display:block;width:100%;max-width:280px;height:126px;overflow:visible;
+}
+body[data-app="customer"] #booking-form .booking-step .vehicle .vehicle-copy{
+  display:block;width:100%;padding:9px 8px 8px;text-align:left;
+  background:transparent!important;border:0!important;border-radius:0!important;
+  color:#f4f6f8!important;box-shadow:none!important;
+}
+body[data-app="customer"] #booking-form .booking-step .vehicle .vehicle-copy strong{
+  display:block;color:#f4f6f8!important;font-size:13px;line-height:1.35;
+}
+body[data-app="customer"] #booking-form .booking-step .vehicle .vehicle-copy small{
+  display:block;margin-top:5px;color:#c0cad6!important;font-size:11px;line-height:1.45;
+}
+body[data-app="customer"] #booking-form .booking-step .vehicle .vehicle-copy em{
+  display:inline-flex;margin-top:8px;padding:5px 9px;border:1px solid #465363;
+  border-radius:999px;background:#202a36;color:#cbd6e2!important;
+  font-size:10px;font-style:normal;font-weight:800;letter-spacing:.02em;
+}
+body[data-app="customer"] #booking-form .booking-step .vehicle-unavailable{
+  opacity:.62;filter:saturate(.55);
+}
+body[data-app="customer"] #booking-form .booking-step .vehicle-unavailable .vehicle-copy em{
+  border-color:#8290a0;background:#313b48;color:#f0f3f6!important;
+}
+body[data-app="customer"] #booking-form .booking-step .payment-preference-button{
+  background:#171e28!important;border:1px solid #3a4554!important;color:#e9edf3!important;
+}
+body[data-app="customer"] #booking-form .booking-step .payment-preference-button.is-selected{
+  background:linear-gradient(155deg,#263547,#172333)!important;
+  border-color:#b9d7f5!important;box-shadow:0 0 0 1px #8fc8ff66,0 0 14px #62b8ff33!important;
+}
+body[data-app="customer"] #booking-form .booking-step .customer-terms-acknowledgement{
+  background:#151c26!important;border-color:#3a4554!important;
+}
+body[data-app="customer"] #booking-form .booking-step .customer-terms-acknowledgement p{
+  color:#aeb8c6!important;
+}
+body[data-app="customer"] #booking-form .booking-step .customer-terms-acknowledgement a{
+  color:#d6e7f8!important;
+}
+body[data-app="customer"] #booking-form .booking-wizard-controls{
+  background:#10151df2!important;border-color:#35404e!important;
+}
+@media(max-width:600px){
+  body[data-app="customer"] #booking-form .booking-step .vehicles{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:9px}
+  body[data-app="customer"] #booking-form .booking-step .vehicle{padding:7px;border-radius:15px!important}
+  body[data-app="customer"] #booking-form .booking-step .vehicle .vehicle-3d-art{min-height:94px}
+  body[data-app="customer"] #booking-form .booking-step .vehicle .vehicle-3d-art svg{height:94px}
+  body[data-app="customer"] #booking-form .booking-step .vehicle .vehicle-copy{padding:7px 5px 6px}
+  body[data-app="customer"] #booking-form .booking-step .vehicle .vehicle-copy strong{font-size:11px}
+  body[data-app="customer"] #booking-form .booking-step .vehicle .vehicle-copy small{font-size:10px}
+}
