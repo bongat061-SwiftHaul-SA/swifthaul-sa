@@ -31,6 +31,8 @@ on:
       - "supabase/migrations/*unified_sms_whatsapp_notification_queue*"
       - "apps/company/public/notification-admin.*"
       - "apps/company/public/index.html"
+      - "apps/company/public/push-notifications.js"
+      - "apps/company/public/sw.js"
       - "apps/company/public/section-pages.js"
       - "tests/notification-service-static-check.cjs"
       - ".github/workflows/validate-notification-service.yml"
@@ -79,6 +81,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Check dashboard interface syntax
+        run: |
+          node --check apps/company/public/notification-admin.js
+          node --check apps/company/public/push-notifications.js
+          node --check apps/company/public/sw.js
+          node --check apps/company/public/operations.js
+          node --check apps/driver/public/operations.js
+          node --check apps/driver/public/sos.js
+          node --check apps/company/public/sos-admin.js
+          node --check apps/company/public/driver-admin.js
+          node --check public/order-chat.js
+          node --input-type=module --check < public/track-page.js
       - name: Type-check Deno Edge Functions
         run: |
           deno check --node-modules-dir=auto supabase/functions/notification-dispatch/index.ts
@@ -90,16 +104,6 @@ jobs:
           deno check --node-modules-dir=auto supabase/functions/sos-operations/index.ts
           deno check --node-modules-dir=auto supabase/functions/order-chat/index.ts
           deno check --node-modules-dir=auto supabase/functions/order-rating/index.ts
-      - name: Check dashboard interface syntax
-        run: |
-          node --check apps/company/public/notification-admin.js
-          node --check apps/company/public/operations.js
-          node --check apps/driver/public/operations.js
-          node --check apps/driver/public/sos.js
-          node --check apps/company/public/sos-admin.js
-          node --check apps/company/public/driver-admin.js
-          node --check public/order-chat.js
-          node --input-type=module --check < public/track-page.js
       - name: Verify ratings and performance wiring
         run: node tests/ratings-performance-static-check.cjs
       - name: Verify chat and SOS security wiring

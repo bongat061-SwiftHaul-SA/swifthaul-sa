@@ -73,7 +73,7 @@ Deno.serve(async(req:Request)=>{
   if(body.action==="test"){
     if(!config.private_key)return reply(503,{error:"web_push_not_configured"});
     const {data:profile}=await admin.from("user_profiles").select("role").eq("id",userId).maybeSingle();
-    const testTarget=profile?.role==="driver"?"./index.html?page=deliveries":"./customer.html?page=activity";
+    const testTarget=profile?.role==="driver"?"./index.html?page=deliveries":(["admin","dispatcher","company_admin"].includes(profile?.role)?"./index.html":"./customer.html?page=activity");
     webpush.setVapidDetails("mailto:notifications@swifthaul-sa.co.za",config.public_key,config.private_key);
     const {data:subscriptions,error}=await admin.from("web_push_subscriptions").select("id,endpoint,p256dh,auth").eq("user_id",userId);
     if(error)return reply(500,{error:"push_subscription_lookup_failed"});
