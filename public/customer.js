@@ -8,6 +8,7 @@ let quoteMap;
 let accountEpoch = 0;
 let bookingBusy = false;
 let walletAvailableCents = 0;
+const cashPreferenceApplying = new Set();
 let knownCustomerOrderStates = new Map();
 let customerChatSeenByWaybill = new Map();
 let customerChatPollRunning = false;
@@ -157,8 +158,8 @@ function observeCustomerOrderUpdates(orders) {
   firstCustomerOrderLoad=false;
 }
 document.getElementById('customer-alert-banner')?.querySelector('[data-customer-alert-dismiss]')?.addEventListener('click',()=>{const banner=document.getElementById('customer-alert-banner');banner.hidden=true;banner.classList.remove('is-flashing');});
-form.addEventListener('input', event => {if(['pickup','dropoff'].includes(event.target.name)){for(const suffix of ['latitude','longitude']){const hidden=form.elements.namedItem(event.target.name+'_'+suffix);if(hidden)hidden.value='';}const picker=event.target.nextElementSibling;if(picker?.matches('button'))picker.textContent='Pick / copy pin';}if (['pickup','dropoff','weight','length','width','height'].includes(event.target.name)) resetQuote();});
-form.addEventListener('change', event => {if (['weight','length','width','height','vehicle'].includes(event.target.name)) resetQuote();});
+form.addEventListener('input', event => {if(['pickup','dropoff'].includes(event.target.name)){for(const suffix of ['latitude','longitude']){const hidden=form.elements.namedItem(event.target.name+'_'+suffix);if(hidden)hidden.value='';}const picker=event.target.nextElementSibling;if(picker?.matches('button'))picker.textContent='Pick / copy pin';}if (['pickup','dropoff'].includes(event.target.name)) resetQuote();});
+form.addEventListener('change', event => {if (event.target.name==='vehicle') resetQuote();});
 function whatsapp(order) {
   const text = `*SWIFTHAUL SA DISPATCH*
 *Order:* ${order.waybill}
@@ -273,20 +274,24 @@ function addOrder(order, prepend = false) {
   if(Number(order.voucher_discount_cents||0)>0){const discount=document.createElement('span');discount.textContent='Dash Rewards voucher '+String(order.voucher_code||'')+' · −'+money(Number(order.voucher_discount_cents)/100);meta.append(discount);const payable=document.createElement('strong');payable.textContent='Customer total: '+money(Number(order.customer_total_cents)/100);meta.append(payable);}
   if (order.distance_meters != null) {const distance=document.createElement('span');distance.textContent=`${km(order.distance_meters)} km`;meta.append(distance);}
   if(order.assistance_requested){const handling=document.createElement('p');handling.textContent='Optional handling assistance requested · '+(Number(order.assistance_minutes)||0)+' minutes · '+money((Number(order.assistance_fee_cents)||0)/100)+' · '+String(order.assistance_status||'pending dispatch confirmation').replaceAll('_',' ');infoDetails.append(handling);}
+  if(order.status==='accepted'&&!order.paid_at&&!order.refunded_at&&order.payment_method==='dispatch'&&order.load?.paymentPreference==='cash'&&!cashPreferenceApplying.has(order.waybill)){
+    cashPreferenceApplying.add(order.waybill);
+    customerApi('POST',{action:'select_cash',waybill:order.waybill}).then(()=>loadOrders()).catch(error=>report(error instanceof Error?error.message:'Unable to apply your saved cash preference.',true)).finally(()=>cashPreferenceApplying.delete(order.waybill));
+  }
   const paymentInfo=document.createElement('p');
   paymentInfo.textContent=order.paid_at?'Payment confirmed · '+order.payment_source
     :order.payment_source==='pay_later'?'Pay later · repayment due in 7 days'
     :order.payment_source==='wallet'?'Paid from SwiftHaul wallet · Refund '+money((order.wallet_refund_used||0)/100)+' + promotional '+money((order.wallet_promo_used||0)/100)
-    :order.status!=='accepted'?'Payment will be requested after your assigned driver accepts.'
+    :order.status!=='accepted'?'Preferred method saved: '+(order.load?.paymentPreference==='cash'?'Cash':'Paystack')+'. Payment is only actioned after booking approval and driver acceptance.'
     :order.payment_method==='cash'?'Cash selected · payment remains due and unconfirmed.'
     :order.payment_method==='card'?'Paystack selected · waiting for payment confirmation.'
     :'Your driver accepted · choose Paystack or cash to continue.';
   const paymentDetails=document.createElement('details');paymentDetails.className='customer-order-details';
   const paymentHeading=document.createElement('summary');paymentHeading.textContent='Payment information';
   paymentDetails.append(paymentHeading,paymentInfo);
-  if(order.counter_offer){const offer=document.createElement('p');offer.textContent=`Counteroffer: ${money(order.counter_offer)} · ${order.counter_offer_status}. ${order.counter_offer_status==='pending'?'Original fare '+money(order.price)+' remains until company approval.':order.counter_offer_status==='accepted'?'Accepted fare '+money(order.price)+'. Original fare '+money(order.original_price)+'.':'Original fare '+money(order.price)+'.'}`;infoDetails.append(offer);}
+  if(order.counter_offer){const offer=document.createElement('p');const preview=order.load?.counterOfferPreview;offer.textContent=`Counteroffer: ${money(order.counter_offer)} · ${order.counter_offer_status}.${preview?' Proposed total incl. platform fee and VAT: '+money(Number(preview.customerTotalCents||0)/100)+'.':''} ${order.counter_offer_status==='pending'?'Original fare remains until Admin approval.':order.counter_offer_status==='accepted'?'Offer accepted.':'Original fare remains in effect.'}`;infoDetails.append(offer);}
   if(order.load?.customer_description){const items=document.createElement('p');items.textContent='Customer item description: '+order.load.customer_description;infoDetails.append(items);}
-  if(order.load) {const weight=document.createElement('p');weight.textContent=order.load.freeMinutes!=null?`${order.load.truckClass || order.vehicle.toUpperCase()} · Estimated payload ${mass(order.load.chargeable)} kg · ${order.load.freeMinutes} minutes loading/offloading included`:`${order.load.truckClass || order.vehicle.toUpperCase()} · Original tariff booking · Estimated payload ${mass(order.load.chargeable)} kg`;infoDetails.append(weight);}
+  if(order.load) {const weight=document.createElement('p');weight.textContent=order.load.freeMinutes!=null?`${order.load.truckClass || order.vehicle.toUpperCase()} · ${order.load.freeMinutes} minutes loading/offloading included`:`${order.load.truckClass || order.vehicle.toUpperCase()} · Original tariff booking`;infoDetails.append(weight);}
   if(order.scheduled_at) {const time=document.createElement('p');time.textContent='Requested pickup: '+localTime(order.scheduled_at)+' · Awaiting dispatch confirmation';infoDetails.append(time);}
   if(order.return_address) {const ret=document.createElement('p');ret.textContent='Return requested: '+order.return_address+(order.return_at?' · '+localTime(order.return_at):'')+' · Separate quote pending';infoDetails.append(ret);}
   const actions = document.createElement('div'); actions.className = 'order-actions';
@@ -468,11 +473,21 @@ form.addEventListener('submit', async event => {
   const acceptedQuote=currentQuote;
   const termsAcknowledgement=document.getElementById('booking-terms-accepted');
   if(!termsAcknowledgement?.checked){termsAcknowledgement?.focus();report('Please acknowledge the customer protection and handling terms on the review step before booking.',true);return;}
+  const generalTerms=document.getElementById('terms-conditions-accepted');
+  if(!generalTerms?.checked){generalTerms?.focus();report('Please read and accept the SwiftHaul Terms and Conditions and pricing information before booking.',true);return;}
   const data = Object.fromEntries(new FormData(form));
   const counterSelected=document.getElementById('make-counter-offer').checked;
-  if(counterSelected && (data.payment_method!=='dispatch' || !data.counter_offer ||
+  if(counterSelected && (!data.counter_offer ||
       !Number.isFinite(Number(data.counter_offer)) || Number(data.counter_offer)<=0)) {
-    report('Choose Arrange payment with dispatch and enter a valid counteroffer amount.',true);
+    report('Enter a valid counter-offer amount in the calculator before booking.',true);
+    return;
+  }
+  if(!['paystack','cash'].includes(data.payment_preference)) {
+    report('Choose Paystack or cash as your preferred payment method.',true);
+    return;
+  }
+  if(data.payment_preference==='cash' && Number(acceptedQuote.route.distance)>=12000) {
+    report('Cash preference is only available for routes below 12 km. Please choose Paystack.',true);
     return;
   }
   const assistance=assistanceQuote();
@@ -480,7 +495,7 @@ form.addEventListener('submit', async event => {
   if (['pickup', 'dropoff', 'recipient'].some(key => !data[key].trim())) { report('Enter pickup, drop-off and recipient details.', true); return; }
   const submit = document.getElementById('submit'); bookingBusy=true; submit.disabled = true; report('Saving your booking…');
   try {
-    const result = await customerApi('POST', {action:'book',terms_accepted:true,terms_version:'2026-12-06-standard-vat-vehicle-tariffs',quote_id:acceptedQuote.id,voucher_code:data.voucher_code?.trim()||null,pickup_approach_approved:Number(acceptedQuote.pickupApproach?.fee||0)<=0 || document.getElementById('pickup-approach-approval')?.checked===true,assistance_requested:assistance.requested,assistance_minutes:assistance.minutes,assistance_fee_cents:Math.round(assistance.fee*100),recipient:data.recipient,payment_method:data.payment_method,counter_offer:data.counter_offer || null,scheduled_at:data.scheduled_at ? data.scheduled_at+':00+02:00' : null,return_address:data.return_address || null,return_at:data.return_at ? data.return_at+':00+02:00' : null,pickup_latitude:data.pickup_latitude?Number(data.pickup_latitude):null,pickup_longitude:data.pickup_longitude?Number(data.pickup_longitude):null,pickup_plus_code:data.pickup_plus_code||null,pickup_geohash:data.pickup_geohash||null,dropoff_latitude:data.dropoff_latitude?Number(data.dropoff_latitude):null,dropoff_longitude:data.dropoff_longitude?Number(data.dropoff_longitude):null,dropoff_plus_code:data.dropoff_plus_code||null,dropoff_geohash:data.dropoff_geohash||null});
+    const result = await customerApi('POST', {action:'book',terms_accepted:true,terms_conditions_accepted:true,terms_version:'2026-12-06-counteroffer-calculator-payment-preference-v2',quote_id:acceptedQuote.id,voucher_code:data.voucher_code?.trim()||null,pickup_approach_approved:Number(acceptedQuote.pickupApproach?.fee||0)<=0 || document.getElementById('pickup-approach-approval')?.checked===true,assistance_requested:assistance.requested,assistance_minutes:assistance.minutes,assistance_fee_cents:Math.round(assistance.fee*100),recipient:data.recipient,payment_method:'dispatch',payment_preference:data.payment_preference,counter_offer:data.counter_offer || null,scheduled_at:data.scheduled_at ? data.scheduled_at+':00+02:00' : null,return_address:data.return_address || null,return_at:data.return_at ? data.return_at+':00+02:00' : null,pickup_latitude:data.pickup_latitude?Number(data.pickup_latitude):null,pickup_longitude:data.pickup_longitude?Number(data.pickup_longitude):null,pickup_plus_code:data.pickup_plus_code||null,pickup_geohash:data.pickup_geohash||null,dropoff_latitude:data.dropoff_latitude?Number(data.dropoff_latitude):null,dropoff_longitude:data.dropoff_longitude?Number(data.dropoff_longitude):null,dropoff_plus_code:data.dropoff_plus_code||null,dropoff_geohash:data.dropoff_geohash||null});
     if (epoch !== accountEpoch) return;
     if (!result.order) throw new Error('Unable to save your booking. Please try again.');
     container.querySelector('.empty')?.remove(); addOrder(result.order, true);
@@ -516,7 +531,7 @@ function downloadPDF(order) {
     if(order.scheduled_at) line('Requested pickup: '+localTime(order.scheduled_at));
     if(order.return_address) line('Return request (separate quote, excluded from total): '+order.return_address+(order.return_at?' at '+localTime(order.return_at):''));
     line(`Acceptance PIN: ${order.pin}`); line(`Delivery fare: ${money(order.price)} ZAR`); if(Number(order.voucher_discount_cents||0)>0)line(`Dash Rewards voucher ${order.voucher_code}: −${money(Number(order.voucher_discount_cents)/100)} ZAR (funded by SwiftHaul)`); if(Number(order.load?.platformFeeCents||0)>0)line(`SwiftHaul platform fee: ${money(Number(order.load.platformFeeCents)/100)} ZAR`); if(Number(order.load?.vatCents||0)>0)line(`VAT (15%): ${money(Number(order.load.vatCents)/100)} ZAR`); line(`Customer total payable: ${money(order.customer_total_cents==null?order.price:Number(order.customer_total_cents)/100)} ZAR`, 13);
-    line('Payment option: '+(order.payment_method==='cash'?'Cash requested':'Arrange with dispatch'));
+    line('Payment preference: '+(order.load?.paymentPreference==='cash'?'Cash after driver acceptance':'Paystack after driver acceptance'));
     if(order.counter_offer)line('Counteroffer: '+money(order.counter_offer)+'; status: '+order.counter_offer_status+(order.counter_offer_status==='pending'?'. Original fare remains pending company approval.':'.'));
     line('Payment status: '+(order.paid_at?'Confirmed via '+order.payment_source:order.payment_source==='pay_later'?'Pay later; repayment due':'Not confirmed'));
     if(order.original_price)line('Original quoted fare before accepted counteroffer: '+money(order.original_price));
@@ -645,34 +660,20 @@ document.getElementById('request-return').addEventListener('change',toggleBookin
 toggleBookingOptions();
 
 function previewLoad(){
-  const values=['weight','length','width','height'].map(key=>Number(form.elements.namedItem(key).value));
-  let vehicle='',text='Choose your items to estimate the load and recommended vehicle.';
-  let chargeable=0,label='';
-  if(values.every(value=>Number.isFinite(value)&&value>0)){
-    const [estimatedWeight,length,width,height]=values,volumetric=length*width*height/5000;
-    chargeable=Math.max(estimatedWeight,volumetric);
-    if(chargeable>8000)text='Above 8,000 chargeable kg: contact dispatch for a manual quote.';
-    else{
-      const recommendation=chargeable<=600?'light_commercial':chargeable<=1000?'one_ton_bakkie':chargeable<=3000?'closed_truck':'freight_truck';
-      const labels={motorbike:'Motorbike',light_commercial:'Mini-Van / Light Commercial',one_ton_bakkie:'1-Ton Bakkie / Panel Van',closed_truck:'H1 Truck',freight_truck:'Freight Truck'};
-      const capacities={motorbike:0,light_commercial:600,one_ton_bakkie:1000,closed_truck:3000,freight_truck:8000};
-      const checked=form.querySelector('[name=vehicle]:checked')?.value;
-      vehicle=checked==='motorbike'?'motorbike':(checked && capacities[checked]>=chargeable ? checked : recommendation);
-      label=labels[vehicle];
-      text=label+' recommended · estimated payload '+mass(chargeable)+' kg. You may choose this class or a larger suitable vehicle; dispatch confirms physical fit and access.';
-    }
-  }
-  form.querySelectorAll('[name=vehicle]').forEach(input=>{input.checked=input.value===vehicle;input.disabled=input.value!=='motorbike' && chargeable>0 && ({light_commercial:600,one_ton_bakkie:1000,closed_truck:3000,freight_truck:8000})[input.value]<chargeable;});
   const summary=document.getElementById('load-summary');
-  if(summary)summary.textContent=text;
-  window.swiftHaulUpdateVehiclePreview?.(vehicle,chargeable,label);
+  if(summary)summary.textContent='Item descriptions and optional dimensions help dispatch assess safe loading and physical fit. They do not change your fare or restrict the vehicle you select.';
 }
-form.addEventListener('input',event=>{if(['weight','length','width','height'].includes(event.target.name))previewLoad();});
 previewLoad();
 
 function updatePaymentOptions(){
   const distance=currentQuote?.route.distance;
-  const counterEligible=Number.isFinite(distance)&&distance<24000&&form.elements.payment_method.value==='dispatch';
+  const counterEligible=Number.isFinite(distance)&&distance<24000;
+  const cashOption=document.getElementById('cash-payment-preference');
+  const cashEligible=Number.isFinite(distance)&&distance<12000;
+  if(cashOption){
+    cashOption.disabled=!cashEligible;
+    if(!cashEligible&&cashOption.checked)form.querySelector('[name=payment_preference][value=paystack]').checked=true;
+  }
   document.getElementById('cash-payment-option').disabled=true;
   document.getElementById('wallet-payment-option').disabled=true;
   form.elements.payment_method.value='dispatch';
@@ -681,21 +682,24 @@ function updatePaymentOptions(){
   if(!counterEligible)checkbox.checked=false;
   const show=counterEligible&&checkbox.checked;
   const counterButton=document.getElementById('customer-counteroffer-button');
-  if(counterButton){counterButton.disabled=false;counterButton.setAttribute('aria-pressed',String(checkbox.checked));counterButton.textContent=checkbox.checked?'Cancel counter-offer':'Make a counter-offer';}
-  document.getElementById('counter-offer-field').hidden=!show;
-  document.getElementById('counter-offer-note').hidden=!show;
-  form.elements.counter_offer.disabled=!show;form.elements.counter_offer.required=show;
+  if(counterButton){counterButton.disabled=!counterEligible;counterButton.setAttribute('aria-pressed',String(checkbox.checked));counterButton.textContent=checkbox.checked?'Edit counter-offer':'Make a counter-offer';}
+  const field=document.getElementById('counter-offer-field');
+  const note=document.getElementById('counter-offer-note');
+  if(field)field.hidden=false;
+  if(note)note.hidden=false;
+  form.elements.counter_offer.disabled=!counterEligible;
+  form.elements.counter_offer.required=show;
   if(!show)form.elements.counter_offer.value='';
   updateBookButton();
   document.getElementById('payment-eligibility').textContent=!currentQuote
-    ?'Payment is requested after your assigned driver accepts. You can then choose Paystack or cash (cash is available below 12 km).'
-    :'Payment is requested only after your driver accepts. Paystack is available for eligible bookings; cash is available below 12 km.'
-      +(Number.isFinite(distance)&&distance<24000?' Counter-offers are available before dispatch assignment.':'');
+    ?'Choose Paystack or cash. Payment is only actioned after the booking is approved and your driver accepts.'
+    :'Your selected payment preference is saved with the booking. No payment is taken now; Paystack or cash is actioned after driver acceptance.'
+      +(counterEligible?' Counter-offers can be submitted for routes below 24 km and require Admin approval.':'');
 }
-
 document.getElementById('make-counter-offer').addEventListener('change',updatePaymentOptions);
 form.elements.counter_offer.addEventListener('input',updateBookButton);
 form.elements.payment_method.addEventListener('change',updatePaymentOptions);
+form.querySelectorAll('[name=payment_preference]').forEach(node=>node.addEventListener('change',updatePaymentOptions));
 updatePaymentOptions();
 
 document.addEventListener('wallet-updated',loadOrders);
