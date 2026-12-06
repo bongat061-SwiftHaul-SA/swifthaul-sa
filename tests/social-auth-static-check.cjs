@@ -2,5 +2,5 @@ const fs=require('node:fs');const assert=require('node:assert/strict');
 const customer=fs.readFileSync('public/auth.js','utf8'),driver=fs.readFileSync('apps/driver/public/auth.js','utf8'),company=fs.readFileSync('apps/company/public/auth.js','utf8');
 for(const [name,src] of [['Customer',customer],['Driver',driver]]){assert.match(src,/@supabase\/supabase-js@2\.105\.0/,name+' SDK');assert.match(src,/experimental: \{ passkey: true \}/,name+' passkey opt-in');assert.match(src,/signInWithOAuth\(\{ provider: 'google'/,name+' Google sign-in');assert.match(src,/signInWithPasskey\(/,name+' passkey sign-in');assert.match(src,/registerPasskey\(/,name+' passkey registration');}
 assert.match(driver,/driver-signup-intent/);assert.match(driver,/driver-signup-claim/);assert.doesNotMatch(company,/signInWithOAuth\(|signInWithPasskey\(|registerPasskey\(/);
-assert.match(fs.readFileSync('supabase/migrations/20261205000300_secure_driver_oauth_signup.sql','utf8'),/consumed_at is null[\s\S]*expires_at>now\(\)/);
+assert.match(fs.readFileSync('supabase/migrations/20261205183217_secure_driver_oauth_signup.sql','utf8'),/consumed_at is null[\s\S]*expires_at>now\(\)/);
 console.log('Customer/Driver Google and passkey static checks passed.');
