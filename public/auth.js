@@ -370,9 +370,20 @@ function showPasswordRecovery() {
   document.body.dataset.authState = 'anonymous';
 }
 
+function readOAuthCallbackError() {
+  const query = new URLSearchParams(window.location.search);
+  const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+  const code = query.get('error_code') || hash.get('error_code') || query.get('error') || hash.get('error');
+  const description = query.get('error_description') || hash.get('error_description');
+  if (code || description) return 'Google sign-in was not completed: ' + (description || code);
+  if (query.has('code')) return 'Google returned to SwiftHaul, but the sign-in session was not established. Please retry; if it repeats, contact support.';
+  return '';
+}
+
 async function init() {
   // Capture before getSession(): Supabase may consume the recovery URL fragment.
   const passwordRecoveryCallback = hasPasswordRecoveryCallback();
+  const oauthCallbackError = readOAuthCallbackError();
   if (restoreTimer) clearTimeout(restoreTimer);
   // Keep the sign-in form hidden while checking the saved session.
   // Showing it first caused a brief sign-in flash before authenticated pages appeared.
@@ -380,6 +391,7 @@ async function init() {
   try {
     setMode('login');
     submit.disabled = true;
+    if (oauthCallbackError) { showSignIn(oauthCallbackError); return; }
     const result = await withTimeout(
       supabase.auth.getSession(),
       12000,
