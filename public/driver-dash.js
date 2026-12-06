@@ -25,127 +25,124 @@
   overlay.innerHTML = `
     <div class="driver-dash-panel">
       <header class="driver-dash-header">
-        <div><p class="driver-dash-kicker">SWIFTHAUL MINI GAME</p><h2 id="driver-dash-title">Driver Dash</h2></div>
-        <div class="driver-dash-header-actions"><button type="button" class="driver-dash-sound" data-dash-sound aria-pressed="false">Sound: Off</button><button type="button" class="driver-dash-close" aria-label="Close game">×</button></div>
+        <div class="driver-dash-heading"><p class="driver-dash-kicker">SWIFTHAUL MINI GAME</p><h2 id="driver-dash-title">Driver Dash</h2><p>Collect parcels. Avoid traffic, cars and trees. Beat your best score.</p></div>
+        <div class="driver-dash-top-actions">
+          <button type="button" class="driver-dash-menu-toggle" aria-expanded="false" aria-controls="driver-dash-info">Points &amp; rules <span aria-hidden="true">⌄</span></button>
+          <button type="button" class="driver-dash-minimize" aria-label="Minimise game" title="Minimise">−</button>
+          <button type="button" class="driver-dash-close" aria-label="Close game" title="Close">×</button>
+        </div>
       </header>
-      <details class="driver-dash-drawer"><summary>Points &amp; rewards <span>View balance and rules</span></summary><div class="driver-dash-drawer-content">
-        <section class="driver-dash-rewards" data-dash-rewards hidden><div class="driver-dash-rewards-top"><strong>Dash Rewards</strong><span class="driver-dash-cashout-goal">25,000 pts = R150</span></div><p data-reward-progress>Sign in to earn reward points.</p><div class="driver-dash-reward-track"><span data-reward-fill></span></div><small data-reward-best>Account best score: —</small><p data-reward-history class="driver-dash-reward-history">Your reward milestones will appear here.</p><div data-reward-wallet style="display:grid;gap:8px;margin-top:12px"></div></section>
-        <details class="driver-dash-how"><summary>Rewards rules and conditions <span>Read more</span></summary><div class="driver-dash-how-content"><p><strong>Play and earn:</strong> Each 30-second run can earn reward points when you are signed in. Guest and offline games are for fun only. Every submitted round is checked by SwiftHaul Admin before points are credited.</p><p><strong>Voucher stages:</strong> Reach 1,000 points for R10, 2,500 points for R20, or 5,000 points for R40. You can choose to claim a stage when it becomes available. A voucher is only usable after Admin approval and reduces a delivery quote of R200 or more. SwiftHaul absorbs the discount; driver earnings are not reduced.</p><p><strong>Save towards R150:</strong> Instead of claiming voucher stages, you can keep your unused points and work towards 25,000 unused points. At 25,000, you may choose to keep your points or request the optional R150 cash-out. The request is reviewed by Admin.</p><p><strong>Cash-out conditions:</strong> If Admin rejects the cash-out, your points remain intact. While a cash-out is pending, reward earning and voucher actions are paused. After Admin confirms the R150 payment, all remaining unused points and unredeemed milestone rewards are forfeited. Reaching 25,000 points does not automatically submit a request.</p><p><strong>Fair play:</strong> Game rewards never change delivery prices, driver matching or driver earnings. Admin verification applies to every game round and reward claim.</p></div></details>
-      </div></details>
+      <div class="driver-dash-info" id="driver-dash-info" hidden>
+        <div class="driver-dash-info-header"><div><p class="driver-dash-kicker">SWIFTHAUL DRIVER DASH</p><h3>Points &amp; rules</h3></div><button type="button" class="driver-dash-info-close" aria-label="Close points and rules" title="Close">×</button></div>
+      <section class="driver-dash-rewards" data-dash-rewards hidden><strong>SwiftHaul Dash Rewards</strong><p data-reward-progress>Sign in to earn reward points.</p><div class="driver-dash-reward-track"><span data-reward-fill></span></div><small data-reward-best>Account best score: —</small><p data-reward-history class="driver-dash-reward-history">Your reward milestones will appear here.</p><div data-reward-wallet style="display:grid;gap:8px;margin-top:12px"></div><p class="driver-dash-reward-note">Milestone vouchers: 1,000 pts = R10 · 2,500 pts = R20 · 5,000 pts = R40. Separate cash-out: 25,000 available, unused points = R150 (Admin review). Daily play bonus: +50 once per day; +25 extra on every 5th consecutive day. At 15,000 lifetime points, Challenge Stage unlocks.</p><p class="driver-dash-ad-daily-status" data-ad-reward-counter role="status" aria-live="polite">Loading today’s rewarded-ad allowance…</p></section>
+      <section class="driver-dash-rules"><strong>How to play &amp; rules</strong><ul><li>Tap Start to begin a 30-second delivery run.</li><li>Use the left and right arrows, or swipe on the road, to steer.</li><li>Collect parcels for +10 points. Avoid obstacles; collisions cost points and time.</li><li>Personal best scores are saved on this device. Reward points are saved to your account only for eligible signed-in online rounds.</li><li>Offline play remains available, but offline rounds do not submit reward points or load account rewards.</li><li>At 15,000 lifetime points, Challenge Stage unlocks with faster traffic and additional cars and trees.</li><li>Voucher milestones and the 25,000-point R150 cash-out are separate rewards. Claiming a voucher spends its milestone points; cash-out requires 25,000 available, unspent points.</li><li>Game points never affect delivery prices, driver matching or driver earnings.</li></ul></section>
+      </div>
       <div class="driver-dash-stats"><span>Score <strong data-dash-score>0</strong></span><span>Time <strong data-dash-time>30</strong>s</span><span>Best <strong data-dash-best>0</strong></span></div>
-      <section class="driver-dash-notice" data-dash-notice hidden role="alertdialog" aria-live="assertive" aria-labelledby="dash-notice-title">
-        <div class="driver-dash-notice-top"><span>SWIFTHAUL UPDATE</span><button type="button" data-dash-notice-x aria-label="Save for later">×</button></div>
-        <h3 id="dash-notice-title" data-dash-notice-title>New update</h3>
-        <p data-dash-notice-body></p>
-        <div class="driver-dash-notice-actions"><button type="button" data-dash-notice-open>Open</button><button type="button" data-dash-notice-minimise>Minimise</button><button type="button" data-dash-notice-later>Later</button></div>
-      </section>
-      <button type="button" class="driver-dash-saved-updates" data-dash-saved hidden>Saved updates <span data-dash-saved-count>0</span></button>
       <canvas class="driver-dash-canvas" width="360" height="480" aria-label="Delivery van game. Use the left and right controls to collect parcels and avoid traffic obstacles."></canvas>
       <p class="driver-dash-message" role="status" aria-live="polite">Tap Start, then steer left and right to collect parcels.</p>
       <div class="driver-dash-controls"><button type="button" data-dash-left aria-label="Steer left">←</button><button type="button" data-dash-start>Start game</button><button type="button" data-dash-right aria-label="Steer right">→</button></div>
-      <p class="driver-dash-footnote">Game rewards never affect delivery prices or driver earnings.</p>
+      <p class="driver-dash-footnote">Game points can earn customer rewards, but never affect delivery prices, driver matching or driver earnings.</p>
     </div>`;
   document.body.append(overlay);
   const canvas=overlay.querySelector('canvas'), ctx=canvas.getContext('2d');
   const scoreEl=overlay.querySelector('[data-dash-score]'), timeEl=overlay.querySelector('[data-dash-time]'), bestEl=overlay.querySelector('[data-dash-best]');
   const startBtn=overlay.querySelector('[data-dash-start]'), message=overlay.querySelector('.driver-dash-message');
-  const soundBtn=overlay.querySelector('[data-dash-sound]');
-  const notice=overlay.querySelector('[data-dash-notice]'), noticeTitle=overlay.querySelector('[data-dash-notice-title]'), noticeBody=overlay.querySelector('[data-dash-notice-body]');
-  const savedButton=overlay.querySelector('[data-dash-saved]'), savedCount=overlay.querySelector('[data-dash-saved-count]');
-  let activeNotice=null, gamePaused=false, audioContext=null, soundEnabled=false;
-  try{soundEnabled=localStorage.getItem('swifthaul-driver-dash-sound')==='on'}catch{}
-  function updateSoundButton(){soundBtn.textContent=soundEnabled?'Sound: On':'Sound: Off';soundBtn.setAttribute('aria-pressed',String(soundEnabled));}
-  function playSound(kind){
-    if(!soundEnabled)return;
-    const AudioCtor=window.AudioContext||window.webkitAudioContext;if(!AudioCtor)return;
-    try{
-      audioContext=audioContext||new AudioCtor();
-      if(audioContext.state==='suspended')void audioContext.resume();
-      const patterns={
-        pickup:[[660,0.07],[880,0.11]],
-        obstacle:[[190,0.16],[130,0.12]],
-        start:[[392,0.08],[523,0.12]],
-        level:[[523,0.08],[659,0.08],[784,0.16]],
-        over:[[440,0.10],[330,0.12],[220,0.18]]
-      };
-      let offset=0;
-      for(const [frequency,duration] of (patterns[kind]||patterns.pickup)){
-        const oscillator=audioContext.createOscillator(),gain=audioContext.createGain(),at=audioContext.currentTime+offset;
-        oscillator.type=kind==='obstacle'?'square':'sine';
-        oscillator.frequency.setValueAtTime(frequency,at);
-        gain.gain.setValueAtTime(0.0001,at);
-        gain.gain.exponentialRampToValueAtTime(kind==='obstacle'?0.045:0.055,at+0.012);
-        gain.gain.exponentialRampToValueAtTime(0.0001,at+duration);
-        oscillator.connect(gain);gain.connect(audioContext.destination);oscillator.start(at);oscillator.stop(at+duration+0.02);
-        offset+=duration*0.78;
-      }
-    }catch{}
-  }
-  updateSoundButton();
-  soundBtn.addEventListener('click',()=>{
-    soundEnabled=!soundEnabled;
-    try{localStorage.setItem('swifthaul-driver-dash-sound',soundEnabled?'on':'off')}catch{}
-    updateSoundButton();if(soundEnabled)playSound('pickup');
-  });
-  const savedKey='swifthaul-driver-dash-saved-updates';
-  function readSaved(){try{return JSON.parse(localStorage.getItem(savedKey)||'[]').filter(x=>x&&x.title);}catch{return [];}}
-  function writeSaved(items){try{localStorage.setItem(savedKey,JSON.stringify(items.slice(-20)));}catch{}updateSavedButton();}
-  function updateSavedButton(){const n=readSaved().length;savedButton.hidden=!n;savedCount.textContent=String(n);}
-  function pauseGame(){if(!running||gamePaused)return;gamePaused=true;cancelAnimationFrame(raf);draw();}
-  function resumeGame(){if(!running||!gamePaused)return;gamePaused=false;lastTime=0;raf=requestAnimationFrame(tick);}
-  function saveNotice(item){const list=readSaved();list.push({...item,savedAt:new Date().toISOString()});writeSaved(list);}
-  function dismissNotice(mode){if(!activeNotice)return;const item=activeNotice;activeNotice=null;notice.hidden=true;if(mode==='later'&&!item.saved)saveNotice(item);if(mode==='open'&&item.saved){const list=readSaved();const index=list.findIndex(x=>x.savedAt===item.savedAt);if(index>=0){list.splice(index,1);writeSaved(list);}}if(mode==='minimise'||mode==='later')resumeGame();}
-  let bannerNotice=null;
-  function openNotice(item){
-    if(!item)return;
-    if(item.waybill){window.dispatchEvent(new CustomEvent('swifthaul:open-booking',{detail:{waybill:String(item.waybill)}}));return;}
-    const target=String(item.url||'');
-    if(target.startsWith('http'))window.location.assign(target);
-    else if(target.startsWith('#')){const node=document.querySelector(target);if(node)node.scrollIntoView({behavior:'smooth',block:'start'});}
-  }
-  const alertBanner=document.getElementById('customer-alert-banner');
-  const alertLabel=alertBanner?.querySelector('[data-customer-alert-text]');
-  if(alertLabel){alertLabel.style.cursor='pointer';alertLabel.setAttribute('role','button');alertLabel.setAttribute('tabindex','0');alertLabel.addEventListener('click',()=>openNotice(bannerNotice));alertLabel.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();openNotice(bannerNotice);}});}
-  function showNotice(item){if(!item||!item.title)return;if(!overlay.hidden&&running){activeNotice={...item,title:String(item.title).slice(0,100),body:String(item.body||'').slice(0,240),url:item.url||'#ordersContainer',kind:item.kind||'update'};noticeTitle.textContent=activeNotice.title;noticeBody.textContent=activeNotice.body;notice.hidden=false;pauseGame();}else{const banner=document.getElementById('customer-alert-banner');const label=banner&&banner.querySelector('[data-customer-alert-text]');if(banner&&label){bannerNotice={...item};label.textContent=String(item.title)+(item.body?' · '+String(item.body):'');banner.hidden=false;}}}
-  window.SwiftHaulDashNotify=showNotice;
-  overlay.querySelector('[data-dash-notice-open]').addEventListener('click',()=>{const item=activeNotice;dismissNotice('open');close();openNotice(item);});
-  overlay.querySelector('[data-dash-notice-minimise]').addEventListener('click',()=>dismissNotice('minimise'));
-  overlay.querySelector('[data-dash-notice-later]').addEventListener('click',()=>dismissNotice('later'));
-  overlay.querySelector('[data-dash-notice-x]').addEventListener('click',()=>dismissNotice('later'));
-  savedButton.addEventListener('click',()=>{const list=readSaved();if(!list.length)return;const next=list[0];noticeTitle.textContent='Saved update';noticeBody.textContent=next.title+(next.body?' · '+next.body:'');notice.hidden=false;activeNotice={...next,saved:true,url:next.url||'#ordersContainer'};savedButton.hidden=true;pauseGame();});
-  updateSavedButton();
   const rewardsPanel=overlay.querySelector('[data-dash-rewards]'), rewardProgress=overlay.querySelector('[data-reward-progress]'), rewardFill=overlay.querySelector('[data-reward-fill]'), rewardBest=overlay.querySelector('[data-reward-best]'), rewardHistory=overlay.querySelector('[data-reward-history]'), rewardWallet=overlay.querySelector('[data-reward-wallet]');
   let rewardRoundId=null, rewardEligible=false, rewardSubmitting=false, rewardSummary=null, lifetimeRewardPoints=0, hardMode=false;
-  function signedInCustomer(){return document.body.dataset.authState==='authenticated'&&document.body.dataset.guestPreview!=='true'&&!!window.swiftHaulSupabase;}
-  const REWARD_TERMS_VERSION='2026-11-28-v2';
+  const REWARD_TERMS_VERSION='2026-12-05-v1';
   function confirmRewardTerms(action){
     return new Promise(resolve=>{
-      const dialog=document.createElement('dialog');
-      dialog.className='driver-dash-terms-dialog';
-      dialog.innerHTML='<form method="dialog" class="driver-dash-terms-card"><button type="button" class="driver-dash-terms-close" aria-label="Close">×</button><p class="driver-dash-kicker">SWIFTHAUL DASH REWARDS · TERMS v2</p><h2>Rewards and R150 cash-out terms</h2><div class="driver-dash-terms-copy"><h3>Voucher stages</h3><p>1,000 points = R10; 2,500 points = R20; 5,000 points = R40. You may choose to claim a milestone voucher. It is only usable after Admin approval and applies to a delivery quote of R200 or more. SwiftHaul absorbs the discount; it does not reduce driver earnings.</p><h3>Optional R150 cash-out</h3><p>Instead of claiming voucher stages, you may keep your unused points and work towards 25,000 unused points. At 25,000 unused points, you may choose to keep saving or request the optional R150 cash-out. Reaching the threshold does not automatically submit a request.</p><h3>Admin review and points</h3><p>Every game round is reviewed by Admin before points are credited. Voucher claims and cash-out requests are also reviewed. If a cash-out request is rejected, your points remain intact. While a cash-out is pending, reward earning and voucher actions are paused.</p><p><strong>After Admin confirms payment of the R150 cash-out, all remaining unused points and unredeemed milestone rewards are forfeited.</strong> Already redeemed vouchers remain subject to their stated use conditions.</p><h3>Game rules</h3><p>Only signed-in customers earn reward points; guest and offline play earns no points. Game rewards do not affect delivery prices, driver matching or driver earnings.</p></div><label class="driver-dash-terms-check"><input type="checkbox" required><span>I have read and agree to these Dash Rewards terms, including the optional R150 cash-out conditions.</span></label><div class="driver-dash-terms-actions"><button type="button" data-terms-cancel>Cancel</button><button type="submit" class="primary">Accept and continue</button></div></form>';
-      const form=dialog.querySelector('form');
-      const finish=value=>{try{dialog.close()}catch{}dialog.remove();resolve(value)};
-      dialog.querySelector('.driver-dash-terms-close').addEventListener('click',()=>finish(false));
-      dialog.querySelector('[data-terms-cancel]').addEventListener('click',()=>finish(false));
-      form.addEventListener('submit',event=>{event.preventDefault();const checkbox=dialog.querySelector('input[type=checkbox]');if(!checkbox.checked)return;finish(true)});
-      dialog.addEventListener('cancel',event=>{event.preventDefault();finish(false)});
-      document.body.append(dialog);
-      if(typeof dialog.showModal==='function')dialog.showModal();else{dialog.setAttribute('open','');dialog.style.display='block';}
+      const voucher=action==='voucher';
+      const modal=document.createElement('section');
+      modal.className='driver-dash-terms-overlay';
+      modal.setAttribute('role','dialog');
+      modal.setAttribute('aria-modal','true');
+      modal.setAttribute('aria-labelledby','driver-dash-terms-title');
+      const heading=voucher?'Dash Rewards voucher Terms and Conditions':'Dash Rewards cash-out Terms and Conditions';
+      const details=voucher
+        ? '<p>Before a voucher is issued, please review how Dash Rewards works:</p><ul><li>Points are earned only from completed, eligible Driver Dash rounds while you are signed in. Guest and offline games do not earn account rewards.</li><li>Voucher milestones are 1,000 points for R10, 2,500 points for R20 and 5,000 points for R40. The 5,000-point cycle then restarts; lifetime points remain.</li><li>Earn +50 daily bonus points once per day, plus +25 extra on every fifth consecutive day you complete an eligible round.</li><li>A separate cash-out is available at 25,000 available, unspent points for R150, subject to Admin review. Paid cash-out forfeits unused points and resets the cycle.</li><li>Claiming a voucher deducts the milestone points from your available balance. The voucher code is issued immediately after you accept these terms; no Admin approval is needed.</li><li>Use the code in the SwiftHaul booking checkout. It applies to one delivery booking with a quoted delivery total of at least R200.</li><li>The discount cannot exceed the voucher value or reduce the amount payable below R1. Each voucher can be used once and is not a cash payout.</li></ul>'
+        : '<p>Please review the cash-out rules before requesting payment:</p><ul><li>A cash-out request requires at least 25,000 unused points and pays R150.</li><li>If the cash-out is paid, unused points and unredeemed milestones are forfeited and the points cycle resets.</li><li>Cash-out requests are reviewed and paid by SwiftHaul Admin. Your points remain held while a request is pending.</li><li>Rejecting a cash-out request leaves your points available.</li></ul>';
+      modal.innerHTML='<div class="driver-dash-terms-dialog"><div class="driver-dash-terms-heading"><p class="driver-dash-kicker">PLEASE READ BEFORE CONTINUING</p><h3 id="driver-dash-terms-title">'+heading+'</h3></div><div class="driver-dash-terms-copy">'+details+'</div><label class="driver-dash-terms-check"><input type="checkbox" data-reward-terms-check><span>I have read and agree to the Terms and Conditions above.</span></label><div class="driver-dash-terms-actions"><button type="button" data-terms-cancel>Cancel</button><button type="button" data-terms-accept disabled>'+(voucher?'Accept & issue voucher':'Accept & request cash-out')+'</button></div></div>';
+      const check=modal.querySelector('[data-reward-terms-check]');
+      const accept=modal.querySelector('[data-terms-accept]');
+      const finish=value=>{modal.remove();resolve(value);};
+      check.addEventListener('change',()=>{accept.disabled=!check.checked;});
+      modal.querySelector('[data-terms-cancel]').addEventListener('click',()=>finish(false));
+      accept.addEventListener('click',()=>{if(check.checked)finish(true);});
+      modal.addEventListener('click',event=>{if(event.target===modal)finish(false);});
+      modal.addEventListener('keydown',event=>{if(event.key==='Escape')finish(false);});
+      document.body.append(modal);
+      check.focus();
     });
   }
-  async function refreshRewards(){
+  function playMilestoneChime(){
+    try{const AudioCtx=window.AudioContext||window.webkitAudioContext;if(!AudioCtx)return;const audio=new AudioCtx();const now=audio.currentTime;[659.25,783.99,987.77].forEach((hz,i)=>{const osc=audio.createOscillator(),gain=audio.createGain();osc.type='sine';osc.frequency.value=hz;gain.gain.setValueAtTime(.0001,now+i*.13);gain.gain.exponentialRampToValueAtTime(.12,now+i*.13+.025);gain.gain.exponentialRampToValueAtTime(.0001,now+i*.13+.22);osc.connect(gain);gain.connect(audio.destination);osc.start(now+i*.13);osc.stop(now+i*.13+.24);});setTimeout(()=>audio.close().catch(()=>{}),900);}catch{}
+  }
+  function showMilestoneCongratulations(milestones){
+    if(!milestones.length)return;
+    const m=milestones.sort((a,b)=>Number(a.milestone_points)-Number(b.milestone_points))[0];
+    const points=Number(m.milestone_points),value=Number(m.reward_cents||0)/100;
+    const banner=document.createElement('section');banner.className='driver-dash-milestone-overlay';banner.setAttribute('role','dialog');banner.setAttribute('aria-modal','true');banner.setAttribute('aria-labelledby','driver-dash-milestone-title');
+    const card=document.createElement('div');card.className='driver-dash-milestone-card';
+    const close=document.createElement('button');close.type='button';close.className='driver-dash-milestone-close';close.setAttribute('aria-label','Close congratulations');close.textContent='×';
+    const kicker=document.createElement('p');kicker.className='driver-dash-kicker';kicker.textContent='SWIFTHAUL DASH REWARDS';
+    const title=document.createElement('h3');title.id='driver-dash-milestone-title';title.textContent='🎉 Congratulations!';
+    const copy=document.createElement('p');copy.textContent='You have reached the '+points.toLocaleString()+'-point milestone and unlocked a R'+value.toFixed(0)+' delivery voucher.';
+    const note=document.createElement('small');note.textContent='Your milestone is ready in Points & rules. Choose Redeem when you want to issue your voucher. Closing this message does not use or remove your points.';
+    const actions=document.createElement('div');actions.className='driver-dash-milestone-actions';
+    const view=document.createElement('button');view.type='button';view.textContent='View reward';view.addEventListener('click',()=>{banner.remove();infoPanel.hidden=false;menuToggle.setAttribute('aria-expanded','true');menuToggle.querySelector('span').textContent='⌃';overlay.querySelector('.driver-dash-info-close').focus();});
+    const dismiss=document.createElement('button');dismiss.type='button';dismiss.textContent='Close';dismiss.addEventListener('click',()=>banner.remove());
+    close.addEventListener('click',()=>banner.remove());banner.addEventListener('click',e=>{if(e.target===banner)banner.remove();});banner.addEventListener('keydown',e=>{if(e.key==='Escape')banner.remove();});
+    actions.append(view,dismiss);card.append(close,kicker,title,copy,note,actions);banner.append(card);overlay.append(banner);close.focus();playMilestoneChime();
+  }
+  function signedInCustomer(){return document.body.dataset.authState==='authenticated'&&document.body.dataset.guestPreview!=='true'&&!!window.swiftHaulSupabase;}
+  async function refreshAdRewardDailyStatus(){
+    const counter=overlay.querySelector('[data-ad-reward-counter]');
+    if(!counter)return;
+    if(!signedInCustomer()){counter.textContent='Sign in to view your daily rewarded-ad allowance.';return;}
+    counter.textContent='Loading today’s rewarded-ad allowance…';
+    try{
+      const {data,error}=await window.swiftHaulSupabase.functions.invoke('customer-dash-rewards',{method:'POST',body:{action:'ad_reward_daily_status'}});
+      if(error)throw error;
+      counter.textContent=Number(data.used_today||0)+' of 3 rewarded ads used today · '+Number(data.remaining_today||0)+' remaining · '+Number(data.points_earned_today||0)+' ad-earned points today. Rewarded video playback is available in the Android app.';
+    }catch{
+      counter.textContent='Daily ad counter is temporarily unavailable. Reconnect and open Points & rules again.';
+    }
+  }
+  async function refreshRewards(options={}){
+    void refreshAdRewardDailyStatus();
     rewardsPanel.hidden=false;
-    if(!signedInCustomer()){rewardProgress.textContent='Sign in to earn reward points. Guest and offline games are for fun only.';rewardFill.style.width='0%';rewardBest.textContent='Account best score: sign in to view';rewardHistory.textContent='Sign in to see approved vouchers and milestone reviews.';rewardWallet.replaceChildren();return;}
-    try{const {data,error}=await window.swiftHaulSupabase.functions.invoke('customer-dash-rewards',{method:'GET'});if(error)throw error;rewardSummary=data;const s=data.summary||{};lifetimeRewardPoints=Number(s.lifetime_points||0);const pts=Number(s.cycle_points||0);rewardProgress.textContent='Cycle '+(s.cycle_number||1)+': '+pts.toLocaleString()+' / 5,000 points · Lifetime '+Number(s.lifetime_points||0).toLocaleString();rewardFill.style.width=Math.min(100,pts/50)+'%';rewardBest.textContent='Account best score: '+Number(s.best_score||0).toLocaleString()+' · All-time personal best';const pending=(data.milestones||[]).filter(m=>m.status==='pending');if(pending.length)rewardProgress.textContent+=' · '+pending.length+' milestone(s) awaiting Admin verification';rewardHistory.textContent=(data.milestones||[]).slice(0,6).map(m=>m.milestone_points.toLocaleString()+' points: '+(m.claim_status==='pending'?'Voucher claim awaiting Admin approval':m.claim_status==='rejected'?'Voucher claim rejected · points retained':m.status==='approved'?'Milestone approved · voucher ready to claim':m.status==='pending'?'Awaiting Admin verification':m.status==='rejected'?'Not approved':m.status==='forfeited'?'Forfeited after cash-out':m.status==='redeemed'?'Voucher issued':'In progress')).join('  |  ')||'No reward milestones reached yet.';
+    if(!signedInCustomer()){rewardProgress.textContent='Sign in to earn reward points. Guest and offline games are for fun only.';rewardFill.style.width='0%';rewardBest.textContent='Account best score: sign in to view';rewardHistory.textContent='Sign in to see your saved points and available vouchers.';rewardWallet.replaceChildren();return;}
+    try{const {data,error}=await window.swiftHaulSupabase.functions.invoke('customer-dash-rewards',{method:'GET'});if(error)throw error;const previousMilestoneIds=options.previousMilestoneIds||new Set();const newMilestones=options.announceNew?(data.milestones||[]).filter(m=>!previousMilestoneIds.has(m.id)&&[1000,2500,5000].includes(Number(m.milestone_points))):[];rewardSummary=data;const s=data.summary||{};lifetimeRewardPoints=Number(s.lifetime_points||0);const pts=Number(s.cycle_points||0);rewardProgress.textContent='Voucher cycle '+(s.cycle_number||1)+': '+pts.toLocaleString()+' / 5,000 pts · Lifetime '+Number(s.lifetime_points||0).toLocaleString()+' pts · Cash-out: '+Number(s.available_points||0).toLocaleString()+' / 25,000 unused pts';rewardFill.style.width=Math.min(100,pts/50)+'%';rewardBest.textContent='Account best score: '+Number(s.best_score||0).toLocaleString()+' · All-time personal best';const pending=(data.milestones||[]).filter(m=>m.status==='pending');if(pending.length)rewardProgress.textContent+=' · '+pending.length+' earlier milestone(s) under review';rewardHistory.textContent=(data.milestones||[]).slice(0,6).map(m=>m.milestone_points.toLocaleString()+' points: '+(m.status==='approved'?'Ready to claim':m.status==='pending'?'Under review':m.status==='rejected'?'Not approved':m.status==='forfeited'?'Forfeited after cash-out':'Voucher issued')).join('  |  ')||'No reward milestones reached yet.';
       rewardWallet.replaceChildren();
+      if(newMilestones.length)showMilestoneCongratulations(newMilestones);
       const balance=document.createElement('p');balance.textContent='Available points: '+Number(s.available_points||0).toLocaleString()+' · Points used: '+Number(s.points_spent||0).toLocaleString();rewardWallet.append(balance);
+      const availablePoints=Number(s.available_points||0);
+      const cashoutSection=document.createElement('section');cashoutSection.className='driver-dash-cashout-showcase';cashoutSection.setAttribute('aria-label','R150 cash-out challenge');
+      const visual=document.createElement('div');visual.className='driver-dash-cashout-visual';visual.setAttribute('aria-hidden','true');
+      const coinStack=document.createElement('div');coinStack.className='driver-dash-cashout-coins';
+      for(let i=0;i<4;i++){const coin=document.createElement('span');coin.className='driver-dash-cashout-coin';coin.textContent='R';coinStack.append(coin);}
+      const vault=document.createElement('div');vault.className='driver-dash-cashout-vault';vault.innerHTML='<span class="driver-dash-vault-ring"></span><span class="driver-dash-vault-core">R150</span>';
+      visual.append(coinStack,vault);
+      const details=document.createElement('div');details.className='driver-dash-cashout-details';
+      const tag=document.createElement('span');tag.className='driver-dash-cashout-tag';tag.textContent='THE BIG REWARD';
+      const heading=document.createElement('h4');heading.textContent='Unlock your R150 cash-out';
+      const intro=document.createElement('p');intro.textContent='Build up 25,000 available, unused points and turn your Dash progress into a cash-out request.';
+      const progressLabel=document.createElement('div');progressLabel.className='driver-dash-cashout-progress-label';
+      const progressText=document.createElement('strong');progressText.textContent=availablePoints.toLocaleString()+' / 25,000 points';
+      const percent=document.createElement('span');percent.textContent=Math.min(100,availablePoints/250)+'%';progressLabel.append(progressText,percent);
+      const track=document.createElement('div');track.className='driver-dash-cashout-track';track.setAttribute('role','progressbar');track.setAttribute('aria-label','Progress towards R150 cash-out');track.setAttribute('aria-valuemin','0');track.setAttribute('aria-valuemax','25000');track.setAttribute('aria-valuenow',String(Math.min(25000,availablePoints)));
+      const fill=document.createElement('span');fill.style.width=Math.min(100,availablePoints/250)+'%';track.append(fill);
+      const remaining=document.createElement('p');remaining.className='driver-dash-cashout-remaining';remaining.textContent=availablePoints>=25000?'Milestone unlocked! Your R150 cash-out request is available, subject to Admin review.':(25000-availablePoints).toLocaleString()+' more available points to go.';
+      const foot=document.createElement('small');foot.textContent='Cash-out is separate from R10, R20 and R40 vouchers. Redeemed voucher points do not count. Requesting R150 forfeits your unused points after approval/payment.';
+      details.append(tag,heading,intro,progressLabel,track,remaining,foot);cashoutSection.append(visual,details);rewardWallet.append(cashoutSection);
       const activeCashout=(data.cashouts||[]).some(c=>c.status==='pending');
       const latestRejectedCashout=(data.cashouts||[]).find(c=>c.status==='rejected');
       const cashoutPromptKey=String(s.cycle_number||1)+':'+String(latestRejectedCashout?.id||'none');
       let cashoutPromptDismissed=false;try{cashoutPromptDismissed=localStorage.getItem('swifthaul-dash-cashout-dismissed')===cashoutPromptKey;}catch{}
       if(Number(s.available_points||0)>=25000&&!activeCashout&&!cashoutPromptDismissed){
         const prompt=document.createElement('div');prompt.style.cssText='padding:12px;border:1px solid #8b929b;border-radius:12px;display:grid;gap:8px';
-        const promptText=document.createElement('strong');promptText.textContent='You have reached 25,000 unused points. Choose to keep saving or request the optional R150 cash-out. Admin must review and confirm payment.';prompt.append(promptText);
+        const promptText=document.createElement('strong');promptText.textContent='You have reached 25,000 unused (unspent) points. This is a points balance, not voucher claims. Keep your points or request the R150 cash-out.';prompt.append(promptText);
         const keep=document.createElement('button');keep.type='button';keep.textContent='Keep my points';keep.addEventListener('click',()=>{try{localStorage.setItem('swifthaul-dash-cashout-dismissed',cashoutPromptKey);}catch{}prompt.remove();const n=document.createElement('small');n.textContent='Your points remain available. You can request a cash-out later.';rewardWallet.append(n)});prompt.append(keep);
         const cash=document.createElement('button');cash.type='button';cash.className='primary';cash.textContent='Request R150 cash-out';cash.addEventListener('click',async()=>{cash.disabled=true;try{const accepted=await confirmRewardTerms('cashout');if(!accepted){cash.disabled=false;return;}const {error}=await window.swiftHaulSupabase.functions.invoke('customer-dash-rewards',{body:{action:'request_cashout',terms_accepted:true,terms_version:REWARD_TERMS_VERSION}});if(error)throw error;await refreshRewards();}catch{cash.disabled=false;message.textContent='Cash-out request could not be submitted. Your points have not been deducted.';}});prompt.append(cash);rewardWallet.append(prompt);
       } else if(activeCashout){const pending=document.createElement('p');pending.textContent='R150 cash-out request submitted. Your points are held while Admin reviews it.';rewardWallet.append(pending);}
@@ -157,16 +154,38 @@
         rewardWallet.append(ready);
       });
       (data.milestones||[]).filter(m=>m.voucher_applied_booking_waybill).forEach(m=>{const used=document.createElement('small');used.textContent='Voucher '+m.voucher_code+' applied to booking '+m.voucher_applied_booking_waybill;rewardWallet.append(used)});
-      (data.milestones||[]).filter(m=>m.claim_status==='pending').forEach(m=>{const pendingClaim=document.createElement('small');pendingClaim.textContent='Voucher request submitted for '+m.milestone_points.toLocaleString()+' points · Awaiting Admin approval. Points are not deducted until approval.';rewardWallet.append(pendingClaim);});
-      (data.milestones||[]).filter(m=>m.status==='approved'&&m.claim_status!=='pending'&&m.claim_status!=='approved').forEach(m=>{
+      (data.milestones||[]).filter(m=>m.status==='approved').forEach(m=>{
         const item=document.createElement('div');item.style.cssText='display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap';
-        const label=document.createElement('span');label.textContent=m.milestone_points.toLocaleString()+' points · '+(m.claim_status==='rejected'?'Claim rejected · points retained — you can try again':(m.voucher_code||'Approved voucher'));item.append(label);
-        const redeem=document.createElement('button');redeem.type='button';redeem.textContent='Redeem '+m.milestone_points.toLocaleString()+' pts';redeem.addEventListener('click',async()=>{redeem.disabled=true;try{const accepted=await confirmRewardTerms('voucher');if(!accepted){redeem.disabled=false;return;}const {error}=await window.swiftHaulSupabase.functions.invoke('customer-dash-rewards',{body:{action:'redeem_coupon',milestone_id:m.id,terms_accepted:true,terms_version:REWARD_TERMS_VERSION}});if(error)throw error;await refreshRewards();}catch{redeem.disabled=false;message.textContent='This voucher cannot be redeemed right now. Check your available points and terms acceptance.';}});item.append(redeem);rewardWallet.append(item);
+        const label=document.createElement('span');label.textContent=m.milestone_points.toLocaleString()+' points · '+(m.voucher_code||'Approved voucher');item.append(label);
+        const redeem=document.createElement('button');redeem.type='button';redeem.textContent='Redeem '+m.milestone_points.toLocaleString()+' pts';redeem.addEventListener('click',async()=>{redeem.disabled=true;try{const accepted=await confirmRewardTerms('voucher');if(!accepted){redeem.disabled=false;return;}const {data,error}=await window.swiftHaulSupabase.functions.invoke('customer-dash-rewards',{body:{action:'redeem_coupon',milestone_id:m.id,terms_accepted:true,terms_version:REWARD_TERMS_VERSION}});if(error)throw error;const code=data?.result?.voucher_code;if(code)message.textContent='Voucher '+code+' issued successfully. Copy it below or enter it at booking checkout.';await refreshRewards();}catch{redeem.disabled=false;message.textContent='This voucher cannot be redeemed right now. Check your available points and terms acceptance.';}});item.append(redeem);rewardWallet.append(item);
       });
-      (data.cashouts||[]).slice(0,3).forEach(c=>{const line=document.createElement('small');line.textContent='Cash-out · '+c.status+' · '+new Date(c.requested_at).toLocaleDateString('en-ZA');rewardWallet.append(line)});}catch{rewardProgress.textContent='Rewards need an internet connection. You can still play for fun.';rewardFill.style.width='0%';rewardBest.textContent='Account best score temporarily unavailable';rewardHistory.textContent='Reconnect to load your reward history.';}
+      (data.cashouts||[]).slice(0,3).forEach(c=>{
+        const card=document.createElement('section');card.className='driver-dash-cashout-history';
+        const heading=document.createElement('strong');
+        const detail=document.createElement('p');
+        const date=document.createElement('small');
+        const status=String(c.status||'').toLowerCase();
+        if(status==='pending'){
+          heading.textContent='R150 cash-out request under Admin review';
+          detail.textContent='Your available points are held while the request is reviewed. They have not been deducted.';
+        }else if(status==='paid'){
+          heading.textContent='R150 cash-out marked paid';
+          detail.textContent='Your unused points were forfeited and your cash-out cycle has reset.';
+        }else if(status==='rejected'){
+          heading.textContent='R150 cash-out request not approved';
+          detail.textContent='Your unused points remain available. You can request again when eligible.';
+        }else{
+          heading.textContent='R150 cash-out update';
+          detail.textContent='Check back for the latest status of your request.';
+        }
+        date.textContent='Requested '+new Date(c.requested_at).toLocaleDateString('en-ZA');
+        card.append(heading,detail,date);
+        if(c.admin_note){const note=document.createElement('small');note.textContent='Admin note: '+c.admin_note;card.append(note);}
+        rewardWallet.append(card);
+      });}catch{rewardProgress.textContent='Rewards need an internet connection. You can still play for fun.';rewardFill.style.width='0%';rewardBest.textContent='Account best score temporarily unavailable';rewardHistory.textContent='Reconnect to load your reward history.';}
   }
   refreshRewards();
-  document.addEventListener('account-ready',refreshRewards);document.addEventListener('account-cleared',refreshRewards);
+  document.addEventListener('account-ready',refreshRewards);document.addEventListener('account-cleared',refreshRewards);document.addEventListener('swifthaul:refresh-dash-rewards',refreshRewards);
   const lanes=[76,180,284]; let lane=1, score=0, seconds=30, running=false, items=[], lastSpawn=0, frame=0, raf=0, lastTime=0;
   let best=0; try{best=Number(localStorage.getItem('swifthaul-driver-dash-best')||0)}catch{}
   bestEl.textContent=best;
@@ -186,7 +205,7 @@
     ctx.fillStyle='#f4f6f8';ctx.font='12px system-ui';ctx.fillText('SWIFTHAUL DELIVERY RUN',180,24);
   }
   async function endGame(){
-    running=false;cancelAnimationFrame(raf);playSound('over');startBtn.textContent='Play again';
+    running=false;cancelAnimationFrame(raf);startBtn.textContent='Play again';
     message.textContent='Run complete! You collected '+score+' parcel points.'+(score>best?' New personal best!':'');
     saveBestIfNeeded();
     if(rewardEligible&&rewardRoundId&&!rewardSubmitting){
@@ -194,8 +213,9 @@
       try{
         const {data,error}=await window.swiftHaulSupabase.functions.invoke('customer-dash-rewards',{body:{action:'submit_round',round_id:rewardRoundId,score}});
         if(error)throw error;
-        message.textContent+=' Reward points submitted for Admin verification.';
-        await refreshRewards();
+        message.textContent+=' Your reward points have been saved automatically to your account.';
+        const previousMilestoneIds=new Set((rewardSummary?.milestones||[]).map(m=>m.id));
+        await refreshRewards({announceNew:true,previousMilestoneIds});
       }catch{message.textContent+=' Reward points could not be submitted; this run will not count.';}
       finally{rewardSubmitting=false;rewardRoundId=null;rewardEligible=false;}
     }
@@ -203,25 +223,32 @@
   }
   function tick(now){
     if(!running)return;
-    if(gamePaused)return;
     const dt=Math.min(40,now-lastTime||16);lastTime=now;frame+=dt;
     if(frame-lastSpawn>(hardMode?500:650)){items.push({lane:Math.floor(Math.random()*3),y:-20,type:hardMode?(Math.random()<.56?'parcel':Math.random()<.37?'cone':Math.random()<.5?'car':'tree'):(Math.random()<.68?'parcel':'cone')});lastSpawn=frame}
     items.forEach(o=>o.y+=dt*(hardMode?.29:.23));
     const hit=items.find(o=>o.y>375&&o.y<445&&o.lane===lane);
-    if(hit){if(hit.type==='parcel'){playSound('pickup');score+=10;scoreEl.textContent=score;saveBestIfNeeded();items=items.filter(x=>x!==hit)}else{playSound('obstacle');score=Math.max(0,score-20);scoreEl.textContent=score;seconds=Math.max(0,seconds-3);timeEl.textContent=seconds;items=items.filter(x=>x!==hit);message.textContent='You hit an obstacle! −20 points and 3 seconds.'}}
+    if(hit){if(hit.type==='parcel'){score+=10;scoreEl.textContent=score;saveBestIfNeeded();items=items.filter(x=>x!==hit)}else{score=Math.max(0,score-20);scoreEl.textContent=score;seconds=Math.max(0,seconds-3);timeEl.textContent=seconds;items=items.filter(x=>x!==hit);message.textContent='You hit an obstacle! −20 points and 3 seconds.'}}
     items=items.filter(o=>o.y<510);
     if(frame>=30000){endGame();return}
     timeEl.textContent=Math.max(0,Math.ceil((30000-frame)/1000));
     draw();raf=requestAnimationFrame(tick);
   }
-  async function start(){cancelAnimationFrame(raf);rewardRoundId=null;rewardEligible=false;if(signedInCustomer()){if(!rewardSummary)await refreshRewards();try{const {data,error}=await window.swiftHaulSupabase.functions.invoke('customer-dash-rewards',{body:{action:'start_round'}});if(error)throw error;rewardRoundId=data.round_id;rewardEligible=true;}catch{message.textContent='Rewards connection unavailable — this run is for fun only.';}}hardMode=lifetimeRewardPoints>=15000;lane=1;score=0;seconds=30;frame=0;lastSpawn=0;lastTime=0;items=[];scoreEl.textContent='0';timeEl.textContent='30';running=true;playSound(hardMode?'level':'start');startBtn.textContent='Restart';message.textContent=hardMode?'Challenge stage unlocked! Faster traffic, cars and trees are on the road. Collect parcels and avoid collisions.':'Collect the parcels and avoid the cones!';raf=requestAnimationFrame(tick)}
+  async function start(){cancelAnimationFrame(raf);rewardRoundId=null;rewardEligible=false;if(signedInCustomer()){if(!rewardSummary)await refreshRewards();try{const {data,error}=await window.swiftHaulSupabase.functions.invoke('customer-dash-rewards',{body:{action:'start_round'}});if(error)throw error;rewardRoundId=data.round_id;rewardEligible=true;}catch{message.textContent='Rewards connection unavailable — this run is for fun only.';}}hardMode=lifetimeRewardPoints>=15000;lane=1;score=0;seconds=30;frame=0;lastSpawn=0;lastTime=0;items=[];scoreEl.textContent='0';timeEl.textContent='30';running=true;startBtn.textContent='Restart';message.textContent=hardMode?'Challenge stage unlocked! Faster traffic, cars and trees are on the road. Collect parcels and avoid collisions.':'Collect the parcels and avoid the cones!';raf=requestAnimationFrame(tick)}
   function move(dir){if(running)lane=Math.max(0,Math.min(2,lane+dir))}
   overlay.querySelector('[data-dash-left]').addEventListener('click',()=>move(-1));
   overlay.querySelector('[data-dash-right]').addEventListener('click',()=>move(1));
   startBtn.addEventListener('click',()=>{void start()});
-  function close(){running=false;gamePaused=false;activeNotice=null;notice.hidden=true;cancelAnimationFrame(raf);overlay.hidden=true;document.body.classList.remove('driver-dash-open');launch.focus()}
+  function close(){running=false;cancelAnimationFrame(raf);overlay.hidden=true;overlay.classList.remove('driver-dash-immersive','driver-dash-minimized');infoPanel.hidden=true;menuToggle.setAttribute('aria-expanded','false');menuToggle.querySelector('span').textContent='⌄';document.body.classList.remove('driver-dash-open');if(document.fullscreenElement===overlay&&document.exitFullscreen){document.exitFullscreen().catch(()=>{});}launch.focus()}
   overlay.querySelector('.driver-dash-close').addEventListener('click',close);
-  launch.addEventListener('click',()=>{overlay.hidden=false;document.body.classList.add('driver-dash-open');draw();overlay.querySelector('.driver-dash-close').focus()});
+  const infoPanel=overlay.querySelector('#driver-dash-info');
+  const menuToggle=overlay.querySelector('.driver-dash-menu-toggle');
+  menuToggle.addEventListener('click',()=>{const open=infoPanel.hidden;infoPanel.hidden=!open;menuToggle.setAttribute('aria-expanded',String(open));menuToggle.querySelector('span').textContent=open?'⌃':'⌄';if(open)overlay.querySelector('.driver-dash-info-close').focus();});
+  const minimizeButton=overlay.querySelector('.driver-dash-minimize');
+  function leaveGameVisible(){overlay.hidden=true;overlay.classList.remove('driver-dash-immersive','driver-dash-minimized');infoPanel.hidden=true;menuToggle.setAttribute('aria-expanded','false');menuToggle.querySelector('span').textContent='⌄';document.body.classList.remove('driver-dash-open');if(document.fullscreenElement&&document.exitFullscreen){document.exitFullscreen().catch(()=>{});}launch.focus();}
+  minimizeButton.addEventListener('click',()=>{running=false;cancelAnimationFrame(raf);leaveGameVisible();});
+  overlay.querySelector('.driver-dash-info-close').addEventListener('click',()=>{infoPanel.hidden=true;menuToggle.setAttribute('aria-expanded','false');menuToggle.querySelector('span').textContent='⌄';menuToggle.focus();});
+  launch.addEventListener('click',()=>{overlay.hidden=false;overlay.classList.add('driver-dash-immersive');overlay.classList.remove('driver-dash-minimized');infoPanel.hidden=true;menuToggle.setAttribute('aria-expanded','false');menuToggle.querySelector('span').textContent='⌄';minimizeButton.textContent='−';document.body.classList.add('driver-dash-open');draw();overlay.querySelector('.driver-dash-close').focus();if(overlay.requestFullscreen){overlay.requestFullscreen().catch(()=>{});}});
+  document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&!overlay.hidden)overlay.classList.add('driver-dash-immersive');});
   overlay.addEventListener('click',e=>{if(e.target===overlay)close()});
   document.addEventListener('keydown',e=>{if(overlay.hidden)return;if(e.key==='Escape')close();if(e.key==='ArrowLeft')move(-1);if(e.key==='ArrowRight')move(1)});
   let startX=null;canvas.addEventListener('touchstart',e=>{startX=e.touches[0].clientX},{passive:true});
@@ -229,10 +256,6 @@
   const launchHint = launch.querySelector('small');
   window.addEventListener('swifthaul:no-drivers',()=>{launch.hidden=false;if(launchHint)launchHint.textContent='No drivers showing nearby? Play a quick delivery run while you wait.'});
   window.addEventListener('swifthaul:drivers-available',()=>{launch.hidden=false;if(launchHint)launchHint.textContent='Take a quick delivery run while you explore SwiftHaul.'});
-  let lastDriverNoticeAt=0;
-  window.addEventListener('swifthaul:drivers-available',event=>{const now=Date.now();if(now-lastDriverNoticeAt<120000)return;lastDriverNoticeAt=now;showNotice({kind:'driver_available',title:'A driver is available nearby',body:'There are '+Number(event.detail&&event.detail.count||1)+' online driver(s) showing in this area. Open your booking to continue.',url:'#ordersContainer'});});
-  window.addEventListener('swifthaul:dash-notification',event=>showNotice(event.detail||{}));
-  window.addEventListener('swifthaul:customer-message',event=>{const d=event.detail||{};showNotice({kind:'message',title:(d.sender||'SwiftHaul')+' sent you a message',body:d.preview||d.body||'You have a new message. Open to read and reply.',url:d.url||'#ordersContainer'});});
   return true;
   }
   if (!boot()) {
