@@ -31,13 +31,13 @@ Deno.serve(async(req:Request)=>{
  try{
   if(req.method==="GET"){
    if(admin)return reply(403,{error:"customer_account_required"});
-   const {data:summary,error:summaryError}=await db.from("customer_dash_rewards").select("lifetime_points,cycle_points,cycle_number,best_score,available_points,points_spent,updated_at").eq("user_id",user.id).maybeSingle();
+   const {data:summary,error:summaryError}=await db.from("customer_dash_rewards").select("lifetime_points,cycle_points,cycle_number,best_score,available_points,points_spent,game_boost_points,updated_at").eq("user_id",user.id).maybeSingle();
    if(summaryError)throw summaryError;
    const {data:cashouts,error:cashoutError}=await db.from("customer_dash_cashouts").select("id,points_snapshot,amount_cents,status,requested_at,reviewed_at,admin_note").eq("user_id",user.id).order("requested_at",{ascending:false}).limit(10);
    if(cashoutError)throw cashoutError;
    const {data:milestones,error:milestoneError}=await db.from("customer_dash_milestones").select("id,cycle_number,milestone_points,reward_cents,status,claim_status,claim_requested_at,claim_reviewed_at,claim_admin_note,voucher_code,voucher_applied_booking_waybill,voucher_applied_at,created_at,reviewed_at").eq("user_id",user.id).order("created_at",{ascending:false}).limit(30);
    if(milestoneError)throw milestoneError;
-   return reply(200,{summary:summary??{lifetime_points:0,cycle_points:0,cycle_number:1,best_score:0,available_points:0,points_spent:0},milestones:milestones??[],cashouts:cashouts??[]});
+   return reply(200,{summary:summary??{lifetime_points:0,cycle_points:0,cycle_number:1,best_score:0,available_points:0,points_spent:0,game_boost_points:0},milestones:milestones??[],cashouts:cashouts??[]});
   }
   const body=await req.json().catch(()=>null);
   if(!body||typeof body!=="object")return reply(400,{error:"invalid_json"});
