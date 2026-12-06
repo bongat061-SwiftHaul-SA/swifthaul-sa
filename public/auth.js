@@ -361,7 +361,9 @@ async function init() {
     console.error('Customer session initialization failed:', error);
     // A failed restore must still leave a usable sign-in route; never strand
     // the customer behind a permanent session-restoration interstitial.
-    showSignIn(error?.message || 'We could not verify your saved session. Please sign in again.');
+    // A temporary network/account validation failure is not proof that the user signed out.
+    // Keep the saved Supabase session intact and offer retry before asking for credentials.
+    showSessionRestore(error?.message || 'We could not verify your saved session. Check your connection and retry, or choose sign in.', true);
   } finally {
     if (restoreTimer) clearTimeout(restoreTimer);
     restoreTimer = null;
