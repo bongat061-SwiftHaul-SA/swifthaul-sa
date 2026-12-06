@@ -130,3 +130,7 @@ body.driver-dash-open{overflow:hidden}
 .driver-dash-banner-control button{border:1px solid #788391;border-radius:8px;padding:6px 9px;background:#303b47;color:#fff;font-size:11px;font-weight:800;cursor:pointer}
 
 .driver-dash-game-boost-balance{padding:10px 12px;border:1px solid rgba(191,199,208,.35);border-radius:12px;background:linear-gradient(110deg,rgba(185,194,204,.13),rgba(255,255,255,.035));font-weight:800;font-size:12px}
+
+.driver-dash-boost-strip{display:flex;align-items:center;gap:8px;margin:5px 0 8px;padding:9px 11px;border:1px solid rgba(191,199,208,.3);border-radius:11px;background:#202833;color:#e8edf2;font-size:11px}
+.driver-dash-boost-strip strong{margin-left:auto;color:#fff;font-size:15px;font-variant-numeric:tabular-nums}
+.driver-dash-boost-strip small{color:#aeb8c4;font-size:9px}
