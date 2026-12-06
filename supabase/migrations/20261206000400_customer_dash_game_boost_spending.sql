@@ -16,6 +16,7 @@ create index if not exists customer_dash_game_boost_spends_user_created_idx
   on public.customer_dash_game_boost_spends(user_id,created_at desc);
 alter table public.customer_dash_game_boost_spends enable row level security;
 revoke all on public.customer_dash_game_boost_spends from public,anon,authenticated;
+grant all on public.customer_dash_game_boost_spends to service_role;
 
 create or replace function public.customer_dash_spend_game_boost(
   p_user_id uuid,p_benefit text,p_points integer,p_request_id uuid
