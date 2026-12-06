@@ -81,17 +81,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Type-check Deno Edge Functions
-        run: |
-          deno check --node-modules-dir=auto supabase/functions/notification-dispatch/index.ts
-          deno check --node-modules-dir=auto supabase/functions/messaging-webhook/index.ts
-          deno check --node-modules-dir=auto supabase/functions/dispatch-offers/index.ts
-          deno check --node-modules-dir=auto supabase/functions/dispatch-operations/index.ts
-          deno check --node-modules-dir=auto supabase/functions/driver-settings/index.ts
-          deno check --node-modules-dir=auto supabase/functions/driver-sos/index.ts
-          deno check --node-modules-dir=auto supabase/functions/sos-operations/index.ts
-          deno check --node-modules-dir=auto supabase/functions/order-chat/index.ts
-          deno check --node-modules-dir=auto supabase/functions/order-rating/index.ts
       - name: Check dashboard interface syntax
         run: |
           node --check apps/company/public/notification-admin.js
@@ -104,6 +93,17 @@ jobs:
           node --check apps/company/public/driver-admin.js
           node --check public/order-chat.js
           node --input-type=module --check < public/track-page.js
+      - name: Type-check Deno Edge Functions
+        run: |
+          deno check --node-modules-dir=auto supabase/functions/notification-dispatch/index.ts
+          deno check --node-modules-dir=auto supabase/functions/messaging-webhook/index.ts
+          deno check --node-modules-dir=auto supabase/functions/dispatch-offers/index.ts
+          deno check --node-modules-dir=auto supabase/functions/dispatch-operations/index.ts
+          deno check --node-modules-dir=auto supabase/functions/driver-settings/index.ts
+          deno check --node-modules-dir=auto supabase/functions/driver-sos/index.ts
+          deno check --node-modules-dir=auto supabase/functions/sos-operations/index.ts
+          deno check --node-modules-dir=auto supabase/functions/order-chat/index.ts
+          deno check --node-modules-dir=auto supabase/functions/order-rating/index.ts
       - name: Verify ratings and performance wiring
         run: node tests/ratings-performance-static-check.cjs
       - name: Verify chat and SOS security wiring
