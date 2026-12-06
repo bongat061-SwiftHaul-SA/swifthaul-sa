@@ -609,9 +609,12 @@ document.addEventListener('guest-preview', () => {
 
 document.getElementById('wait-for-closer-driver')?.addEventListener('click',()=>{waitForCloserDriver=true;document.getElementById('pickup-approach-message').textContent='Checking for a suitable driver within 8 km…';calculateButton.click();});
 calculateButton.addEventListener('click', async () => {
-  if (document.body.dataset.guestPreview === 'true') return;
-  if (!form.elements.pickup.reportValidity() || !form.elements.dropoff.reportValidity()) return;
-  if(!form.querySelector('[name=vehicle]:checked')){quoteStatus.textContent='Choose the vehicle you want to use.';form.querySelector('[name=vehicle]')?.focus();return;}
+  if (document.body.dataset.guestPreview === 'true') {quoteStatus.textContent='Sign in to calculate a live delivery route and fare.';return;}
+  if (!form.elements.pickup.value.trim()) {quoteStatus.textContent='Enter a pickup address before calculating.';form.elements.pickup.focus();return;}
+  if (!form.elements.dropoff.value.trim()) {quoteStatus.textContent='Enter a drop-off address before calculating.';form.elements.dropoff.focus();return;}
+  if (!form.elements.pickup.reportValidity()) {quoteStatus.textContent='Please correct the pickup address before calculating.';return;}
+  if (!form.elements.dropoff.reportValidity()) {quoteStatus.textContent='Please correct the drop-off address before calculating.';return;}
+  if(!form.querySelector('[name=vehicle]:checked')){quoteStatus.textContent='Choose a vehicle before calculating your fare.';form.querySelector('[name=vehicle]')?.focus();return;}
   const data=Object.fromEntries(new FormData(form));
   if (!data.pickup.trim() || !data.dropoff.trim()) {quoteStatus.textContent='Enter both pickup and drop-off addresses.';return;}
   const requestedWait=waitForCloserDriver;resetQuote();waitForCloserDriver=requestedWait;const active=new AbortController();quoteRequest=active;calculateButton.disabled=true;
@@ -734,11 +737,12 @@ form.querySelectorAll('[name=payment_preference]').forEach(node=>node.addEventLi
 updatePaymentOptions();
 
 
-form.addEventListener('click',async event=>{
+document.addEventListener('click',async event=>{
   const button=event.target.closest('button');
-  if(!button)return;
+  if(!button || !form.contains(button))return;
   const open=(id)=>{const dialog=document.getElementById(id);if(dialog?.showModal)dialog.showModal();else dialog?.setAttribute('open','');};
   const close=(id)=>{const dialog=document.getElementById(id);dialog?.close?.();dialog?.removeAttribute('open');};
+  if(button.dataset.closeBookingDialog){close(button.dataset.closeBookingDialog);return;}
   if(button.id==='open-voucher-dialog'){open('booking-voucher-dialog');return;}
   if(button.id==='close-voucher-dialog'){close('booking-voucher-dialog');return;}
   if(button.id==='open-referral-dialog'){
