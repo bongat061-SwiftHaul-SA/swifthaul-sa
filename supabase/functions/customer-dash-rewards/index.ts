@@ -110,7 +110,7 @@ Deno.serve(async(req:Request)=>{
    const id=String(body.milestone_id??"");
    const termsVersion=String(body.terms_version??"");
    if(!/^[0-9a-f-]{36}$/i.test(id))return reply(400,{error:"invalid_milestone"});
-   if(body.terms_accepted!==true||termsVersion!=="2026-12-05-v1")return reply(400,{error:"reward_terms_acceptance_required"});
+   if(body.terms_accepted!==true||termsVersion!=="2026-12-06-v2")return reply(400,{error:"reward_terms_acceptance_required"});
    const {error:termsError}=await db.from("customer_dash_reward_terms_acceptances").insert({user_id:user.id,action:"voucher_claim",terms_version:termsVersion});
    if(termsError)throw termsError;
    const {data,error}=await db.rpc("customer_dash_request_voucher_claim",{p_user_id:user.id,p_milestone_id:id});
