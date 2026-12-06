@@ -486,14 +486,26 @@ function showPasswordRecovery() {
   document.body.dataset.authState = 'anonymous';
 }
 
+function readOAuthCallbackError() {
+  const query = new URLSearchParams(window.location.search);
+  const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+  const code = query.get('error_code') || hash.get('error_code') || query.get('error') || hash.get('error');
+  const description = query.get('error_description') || hash.get('error_description');
+  if (code || description) return 'Google sign-in was not completed: ' + (description || code);
+  if (query.has('code') && !query.has('driver_signup_intent')) return 'Google returned to Driver, but the secure signup step was missing. Please restart sign-in.';
+  return '';
+}
+
 async function init() {
   // Capture before getSession(): Supabase may consume the recovery URL fragment.
   const passwordRecoveryCallback = hasPasswordRecoveryCallback();
+  const oauthCallbackError = readOAuthCallbackError();
   setMode('login');
   if (restoreTimer) clearTimeout(restoreTimer);
   if (restoreScreen) restoreScreen.hidden = true;
   restoreTimer = setTimeout(() => { if (workspace.hidden) showSessionRestore(); }, 450);
   try {
+    if (oauthCallbackError) { showSignIn(oauthCallbackError); return; }
     const sessionCheck = supabase.auth.getSession();
     let sessionTimeout;
     const { data: { session }, error } = await Promise.race([
