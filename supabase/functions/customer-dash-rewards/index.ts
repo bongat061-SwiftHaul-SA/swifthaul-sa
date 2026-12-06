@@ -97,6 +97,15 @@ Deno.serve(async(req:Request)=>{
    }
    return reply(201,{ok:true,...data});
   }
+  if(action==="spend_game_boost"){
+   if(admin)return reply(403,{error:"customer_account_required"});
+   const benefit=String(body.benefit??""),requestId=String(body.request_id??"");
+   const costs:Record<string,number>={score_100:100,continue_20:150,skip_stage:300};
+   if(!(benefit in costs)||!/^[0-9a-f-]{36}$/i.test(requestId))return reply(400,{error:"invalid_game_boost_request"});
+   const {data,error}=await db.rpc("customer_dash_spend_game_boost",{p_user_id:user.id,p_benefit:benefit,p_points:costs[benefit],p_request_id:requestId});
+   if(error){const message=String(error.message??"");return reply(message==="insufficient_game_boost_points"?409:400,{error:message==="insufficient_game_boost_points"?"insufficient_game_boost_points":"game_boost_spend_failed"});}
+   return reply(200,{ok:true,...data});
+  }
   if(action==="submit_round"){
    if(admin)return reply(403,{error:"customer_account_required"});
    const roundId=String(body.round_id??""),score=Number(body.score);
