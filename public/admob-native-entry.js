@@ -111,9 +111,12 @@ function mountRewardButton(panel){
  section.append(title,copy,button,status);const history=panel.querySelector('[data-reward-history]');if(!panel.contains(counter)){if(history)history.insertAdjacentElement('afterend',counter);else panel.append(counter);}counter.insertAdjacentElement('afterend',section);refreshDailyCounter(counter);
 }
 
-function placementPrompt({eventName,format,title,copy,countdown=0}){
+let placementOpen=false, placementQueue=[];
+function placementPrompt(options){
+ const {format,title,copy,countdown=0}=options;
  if(!nativeAndroid())return;
- if(document.querySelector('[data-dash-ad-placement-prompt]'))return;
+ if(placementOpen){placementQueue.push(options);return;}
+ placementOpen=true;
  const panel=document.querySelector('[data-dash-rewards]');
  const counter=panel?.querySelector('[data-ad-reward-counter]')||document.createElement('p');
  const modal=document.createElement('section');modal.dataset.dashAdPlacementPrompt='true';
@@ -127,10 +130,11 @@ function placementPrompt({eventName,format,title,copy,countdown=0}){
  const watch=document.createElement('button');watch.type='button';watch.textContent=TEST_BUILD?'Watch test ad':'Watch full ad · Earn 300 Dash Rewards points';watch.style.cssText='grid-column:1/-1;border:0;border-radius:12px;padding:13px;font-weight:800;background:linear-gradient(135deg,#d9dde2,#9ba3ad);color:#111';
  const skip=document.createElement('button');skip.type='button';skip.textContent='Skip';skip.style.cssText='grid-column:1/-1;border:1px solid #87919d;border-radius:12px;padding:11px;background:transparent;color:#fff';
  const status=document.createElement('p');status.setAttribute('role','status');status.style.cssText='margin:0;font-size:.84rem;opacity:.85';
- watch.addEventListener('click',async()=>{if(promptTimer)clearInterval(promptTimer);watch.disabled=true;skip.disabled=true;await watchReward(watch,status,counter,{format});skip.disabled=false;});
- skip.addEventListener('click',()=>modal.remove());
+ const closePrompt=()=>{if(promptTimer)clearInterval(promptTimer);modal.remove();placementOpen=false;const next=placementQueue.shift();if(next)setTimeout(()=>placementPrompt(next),0);};
+ watch.addEventListener('click',async()=>{if(promptTimer)clearInterval(promptTimer);watch.disabled=true;skip.disabled=true;await watchReward(watch,status,counter,{format});if(status.textContent.startsWith('Verified!')||status.textContent.startsWith('Test ad completed successfully'))closePrompt();else skip.disabled=false;});
+ skip.addEventListener('click',closePrompt);
  actions.append(watch,skip);card.append(heading,description,timer,actions,status);modal.append(card);document.body.append(modal);
- if(countdown>0){let remaining=countdown;timer.textContent='You can skip · '+remaining+' seconds';promptTimer=setInterval(()=>{remaining-=1;if(!modal.isConnected){clearInterval(promptTimer);return;}timer.textContent=remaining>0?'You can skip · '+remaining+' seconds':'This optional offer has ended';if(remaining<=0){clearInterval(promptTimer);modal.remove();}},1000);}
+ if(countdown>0){let remaining=countdown;timer.textContent='You can skip · '+remaining+' seconds';promptTimer=setInterval(()=>{remaining-=1;if(!modal.isConnected){clearInterval(promptTimer);return;}timer.textContent=remaining>0?'You can skip · '+remaining+' seconds':'This optional offer has ended';if(remaining<=0){clearInterval(promptTimer);closePrompt();}},1000);}
  else timer.textContent='Optional · You can skip and continue playing';
  skip.focus();
 }
