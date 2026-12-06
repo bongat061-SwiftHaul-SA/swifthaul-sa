@@ -153,6 +153,13 @@
     };
     let googleSessionToken=null;
     async function googlePlacesSearch(query,signal){
+      // Customer loads the shared Maps helper, but autocomplete must explicitly
+      // initialise the Maps JavaScript API before importing the Places library.
+      if(!window.google?.maps?.importLibrary){
+        const loadMaps=window.SwiftHaulGoogleMaps?.load;
+        if(typeof loadMaps==='function') await loadMaps();
+      }
+      if(signal.aborted)throw new DOMException('Search cancelled','AbortError');
       if(!window.google?.maps?.importLibrary)return null;
       const places=await window.google.maps.importLibrary('places');
       if(signal.aborted)throw new DOMException('Search cancelled','AbortError');
@@ -183,7 +190,14 @@
       try{
         let features=resultCache.get(cacheKey);
         if(!features){
-          features=await googlePlacesSearch(query,activeController.signal);
+          let googleSearchError=null;
+          try{
+            features=await googlePlacesSearch(query,activeController.signal);
+          }catch(error){
+            if(error.name==='AbortError'||activeController.signal.aborted)throw error;
+            googleSearchError=error;
+            features=null;
+          }
           const fromGoogle=features!==null;
           if(features===null){
             const params=new URLSearchParams({q:query,limit:'8',lang:'en',bbox:'16,-35,33,-22',countrycode:'ZA'});
