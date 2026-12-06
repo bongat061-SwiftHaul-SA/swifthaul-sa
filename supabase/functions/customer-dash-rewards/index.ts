@@ -48,10 +48,14 @@ Deno.serve(async(req:Request)=>{
   }
   if(action==="start_round"){
    if(admin)return reply(403,{error:"customer_account_required"});
+   const {data:rewards,error:rewardsError}=await db.from("customer_dash_rewards").select("lifetime_points").eq("user_id",user.id).maybeSingle();
+   if(rewardsError)throw rewardsError;
+   const lifetime=Number(rewards?.lifetime_points||0);
+   const stage=lifetime>=15000?4:lifetime>=10000?3:lifetime>=5000?2:1;
    await db.from("customer_dash_rounds").update({status:"expired"}).eq("user_id",user.id).eq("status","started");
-   const {data:round,error}=await db.from("customer_dash_rounds").insert({user_id:user.id,expires_at:new Date(Date.now()+3*60*1000).toISOString()}).select("id,started_at,expires_at").single();
+   const {data:round,error}=await db.from("customer_dash_rounds").insert({user_id:user.id,stage,expires_at:new Date(Date.now()+3*60*1000).toISOString()}).select("id,stage,started_at,expires_at").single();
    if(error)throw error;
-   return reply(201,{round_id:round.id,started_at:round.started_at,expires_at:round.expires_at});
+   return reply(201,{round_id:round.id,stage:round.stage,started_at:round.started_at,expires_at:round.expires_at});
   }
   if(action==="ad_reward_daily_status"){
    if(admin)return reply(403,{error:"customer_account_required"});
