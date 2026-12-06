@@ -222,6 +222,11 @@
   // Show voucher and referral actions beside the live quote, not hidden until the final review step.
   const pricingPerks=review.querySelector('.booking-pricing-perks');
   if(pricingPerks) quote.append(pricingPerks);
+  // Keep the dialogs outside hidden wizard panes so they can open from the quote step.
+  const voucherDialog=review.querySelector('#booking-voucher-dialog');
+  const referralDialog=review.querySelector('#booking-referral-dialog');
+  if(voucherDialog)form.append(voucherDialog);
+  if(referralDialog)form.append(referralDialog);
   panes[3].append(review,submit,counterSubmit,message);
 
   let active = 0;
