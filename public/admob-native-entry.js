@@ -98,19 +98,6 @@ function observeDashBanner(){
   if(playing||!visible)void hideDashBanner();else void resumeDashBanner();
  });
 }
-function mountRewardButton(panel){
- if(!nativeAndroid()||panel.querySelector('[data-admob-reward-button]'))return;
- const section=document.createElement('section');section.className='driver-dash-ad-reward';
- section.style.cssText='margin:14px 0;padding:14px;border:1px solid rgba(192,192,192,.28);border-radius:16px;background:linear-gradient(135deg,rgba(192,192,192,.12),rgba(255,255,255,.035));display:grid;gap:8px';
- const title=document.createElement('strong');title.textContent=TEST_BUILD?'Try a rewarded ad (preview)':'Earn extra Dash points';
- const copy=document.createElement('p');copy.textContent=TEST_BUILD?'Preview test ad · No points are credited in test builds.':'Watch a complete rewarded video to earn 300 Dash Rewards points. Maximum 3 ads per day (900 points).';copy.style.cssText='margin:0;font-size:.88rem;opacity:.82';
- const button=document.createElement('button');button.type='button';button.dataset.admobRewardButton='true';button.textContent=TEST_BUILD?'Watch test ad':'Watch ad · Earn 300 Dash points';button.style.cssText='border:0;border-radius:12px;padding:12px 16px;font-weight:800;background:linear-gradient(135deg,#d9dde2,#9ba3ad);color:#111;cursor:pointer';
- const counter=panel.querySelector('[data-ad-reward-counter]')||document.createElement('p');counter.setAttribute('data-ad-reward-counter','');counter.setAttribute('aria-live','polite');counter.style.cssText='margin:0;font-size:.82rem;font-weight:700;opacity:.9';
- const status=document.createElement('p');status.setAttribute('role','status');status.setAttribute('aria-live','polite');status.style.cssText='margin:0;font-size:.82rem;opacity:.85';
- button.addEventListener('click',()=>{if(button.dataset.sessionId){const id=button.dataset.sessionId;button.dataset.sessionId='';button.disabled=true;verifyReward(id,status,button,counter).catch(error=>{setStatus(status,error?.message||'Unable to check reward status.');button.disabled=false;});return;}watchReward(button,status,counter);});
- section.append(title,copy,button,status);const history=panel.querySelector('[data-reward-history]');if(!panel.contains(counter)){if(history)history.insertAdjacentElement('afterend',counter);else panel.append(counter);}counter.insertAdjacentElement('afterend',section);refreshDailyCounter(counter);
-}
-
 let placementOpen=false, placementQueue=[];
 function placementPrompt(options){
  const {format,title,copy,countdown=0}=options;
