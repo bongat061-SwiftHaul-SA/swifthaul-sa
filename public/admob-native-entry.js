@@ -1,9 +1,11 @@
 import { Capacitor } from '@capacitor/core';
-import { AdMob, AdmobConsentStatus } from '@capacitor-community/admob';
+import { AdMob, AdmobConsentStatus, BannerAdPluginEvents, BannerAdPosition, BannerAdSize } from '@capacitor-community/admob';
 const PRODUCTION_REWARDED_UNIT='ca-app-pub-3147406245010207/3903796306';
 const GOOGLE_TEST_REWARDED_UNIT='ca-app-pub-3940256099942544/5224354917';
+const PRODUCTION_BANNER_UNIT='ca-app-pub-3147406245010207/4727978728';
+const GOOGLE_TEST_BANNER_UNIT='ca-app-pub-3940256099942544/6300978111';
 const TEST_BUILD=__SWIFTHAUL_AD_TEST_MODE__;
-let adsReady=false, initializing=null, active=false;
+let adsReady=false, initializing=null, active=false, bannerDismissed=false, bannerHeight=0, bannerClose=null, bannerShown=false, bannerListener=null;
 const nativeAndroid=()=>Capacitor.isNativePlatform()&&Capacitor.getPlatform()==='android';
 const setStatus=(node,message)=>{if(node)node.textContent=message;};
 async function initializeAds(){
@@ -59,6 +61,38 @@ async function watchReward(button,statusNode,counterNode){
  }catch(error){setStatus(statusNode,error?.message||'Rewarded ads are temporarily unavailable.');button.disabled=false;}
  finally{active=false;}
 }
+async function showDashBanner(){
+ if(!nativeAndroid()||bannerDismissed||bannerShown||document.body.dataset.dashGameActive==='true')return;
+ try{
+  await initializeAds();
+  if(!bannerListener)bannerListener=await AdMob.addListener(BannerAdPluginEvents.SizeChanged,size=>{bannerHeight=Number(size?.height||0);if(bannerClose)bannerClose.style.bottom=(bannerHeight+6)+'px';});
+  await AdMob.showBanner({adId:TEST_BUILD?GOOGLE_TEST_BANNER_UNIT:PRODUCTION_BANNER_UNIT,adSize:BannerAdSize.ADAPTIVE_BANNER,position:BannerAdPosition.BOTTOM_CENTER,margin:0,isTesting:TEST_BUILD});
+  bannerShown=true;
+  if(!bannerClose){
+   bannerClose=document.createElement('button');bannerClose.type='button';bannerClose.textContent='×';bannerClose.setAttribute('aria-label','Close banner ad');bannerClose.title='Close banner ad';
+   bannerClose.style.cssText='position:fixed;z-index:10040;right:8px;bottom:70px;width:30px;height:30px;border:1px solid #7b8794;border-radius:50%;background:#202a35;color:#fff;font-size:22px;line-height:1;box-shadow:0 2px 8px #0008';
+   bannerClose.addEventListener('click',async()=>{bannerDismissed=true;bannerShown=false;await AdMob.removeBanner().catch(()=>{});bannerClose?.remove();bannerClose=null;});
+   document.body.append(bannerClose);
+  }
+ }catch(error){setStatus(document.querySelector('[data-ad-reward-counter]'),'Banner ad unavailable. Driver Dash remains playable.');}
+}
+async function hideDashBanner(){
+ if(!nativeAndroid())return;
+ if(bannerShown)await AdMob.hideBanner().catch(()=>{});
+ bannerShown=false;if(bannerClose)bannerClose.hidden=true;
+}
+async function resumeDashBanner(){
+ if(!nativeAndroid()||bannerDismissed||document.body.dataset.dashGameActive==='true')return;
+ if(bannerShown){await AdMob.resumeBanner().catch(()=>{});if(bannerClose)bannerClose.hidden=false;return;}
+ await showDashBanner();
+}
+function observeDashBanner(){
+ document.addEventListener('swifthaul:dash-game-state',event=>{
+  const playing=event.detail?.active===true;document.body.dataset.dashGameActive=String(playing);
+  if(playing)void hideDashBanner();else void resumeDashBanner();
+ });
+ void showDashBanner();
+}
 function mountRewardButton(panel){
  if(!nativeAndroid()||panel.querySelector('[data-admob-reward-button]'))return;
  const section=document.createElement('section');section.className='driver-dash-ad-reward';
@@ -71,5 +105,5 @@ function mountRewardButton(panel){
  button.addEventListener('click',()=>{if(button.dataset.sessionId){const id=button.dataset.sessionId;button.dataset.sessionId='';button.disabled=true;verifyReward(id,status,button,counter).catch(error=>{setStatus(status,error?.message||'Unable to check reward status.');button.disabled=false;});return;}watchReward(button,status,counter);});
  section.append(title,copy,button,status);const history=panel.querySelector('[data-reward-history]');if(!panel.contains(counter)){if(history)history.insertAdjacentElement('afterend',counter);else panel.append(counter);}counter.insertAdjacentElement('afterend',section);refreshDailyCounter(counter);
 }
-function observeRewards(){const observer=new MutationObserver(()=>{const panel=document.querySelector('[data-dash-rewards]');if(panel)mountRewardButton(panel);});observer.observe(document.body,{childList:true,subtree:true});const panel=document.querySelector('[data-dash-rewards]');if(panel)mountRewardButton(panel);}
+function observeRewards(){observeDashBanner();const observer=new MutationObserver(()=>{const panel=document.querySelector('[data-dash-rewards]');if(panel)mountRewardButton(panel);});observer.observe(document.body,{childList:true,subtree:true});const panel=document.querySelector('[data-dash-rewards]');if(panel)mountRewardButton(panel);}
 if(nativeAndroid()){if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',observeRewards,{once:true});else observeRewards();}
