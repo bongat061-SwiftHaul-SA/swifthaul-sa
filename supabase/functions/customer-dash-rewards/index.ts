@@ -31,7 +31,7 @@ Deno.serve(async(req:Request)=>{
  try{
   if(req.method==="GET"){
    if(admin)return reply(403,{error:"customer_account_required"});
-   const {data:summary,error:summaryError}=await db.from("customer_dash_rewards").select("lifetime_points,cycle_points,cycle_number,best_score,available_points,points_spent,updated_at").eq("user_id",user.id).maybeSingle();
+   const {data:summary,error:summaryError}=await db.from("customer_dash_rewards").select("lifetime_points,cycle_points,cycle_number,best_score,available_points,points_spent,game_boost_points,updated_at").eq("user_id",user.id).maybeSingle();
    if(summaryError)throw summaryError;
    const {data:cashouts,error:cashoutError}=await db.from("customer_dash_cashouts").select("id,points_snapshot,amount_cents,status,requested_at,reviewed_at,admin_note").eq("user_id",user.id).order("requested_at",{ascending:false}).limit(10);
    if(cashoutError)throw cashoutError;
@@ -48,10 +48,17 @@ Deno.serve(async(req:Request)=>{
   }
   if(action==="start_round"){
    if(admin)return reply(403,{error:"customer_account_required"});
+   const stage=Number(body.stage??1);
+   if(!Number.isInteger(stage)||stage<1||stage>4)return reply(400,{error:"invalid_game_stage"});
+   const {data:progress,error:progressError}=await db.from("customer_dash_rewards").select("lifetime_points").eq("user_id",user.id).maybeSingle();
+   if(progressError)throw progressError;
+   const lifetime=Number(progress?.lifetime_points||0);
+   const maxStage=lifetime>=15000?4:lifetime>=10000?3:lifetime>=5000?2:1;
+   if(stage>maxStage)return reply(403,{error:"game_stage_locked",max_unlocked_stage:maxStage});
    await db.from("customer_dash_rounds").update({status:"expired"}).eq("user_id",user.id).eq("status","started");
-   const {data:round,error}=await db.from("customer_dash_rounds").insert({user_id:user.id,expires_at:new Date(Date.now()+3*60*1000).toISOString()}).select("id,started_at,expires_at").single();
+   const {data:round,error}=await db.from("customer_dash_rounds").insert({user_id:user.id,stage,expires_at:new Date(Date.now()+3*60*1000).toISOString()}).select("id,started_at,expires_at,stage").single();
    if(error)throw error;
-   return reply(201,{round_id:round.id,started_at:round.started_at,expires_at:round.expires_at});
+   return reply(201,{round_id:round.id,started_at:round.started_at,expires_at:round.expires_at,stage:round.stage,max_unlocked_stage:maxStage});
   }
   if(action==="ad_reward_daily_status"){
    if(admin)return reply(403,{error:"customer_account_required"});
@@ -100,7 +107,7 @@ Deno.serve(async(req:Request)=>{
   if(action==="submit_round"){
    if(admin)return reply(403,{error:"customer_account_required"});
    const roundId=String(body.round_id??""),score=Number(body.score);
-   if(!/^[0-9a-f-]{36}$/i.test(roundId)||!Number.isInteger(score)||score<0||score>460)return reply(400,{error:"invalid_round_score"});
+   if(!/^[0-9a-f-]{36}$/i.test(roundId)||!Number.isInteger(score)||score<0||score>1200)return reply(400,{error:"invalid_round_score"});
    const {data,error}=await db.rpc("customer_dash_submit_round",{p_user_id:user.id,p_round_id:roundId,p_score:score});
    if(error)return reply(400,{error:"round_not_eligible_or_already_submitted"});
    return reply(200,{ok:true,summary:data});
@@ -120,7 +127,7 @@ Deno.serve(async(req:Request)=>{
   if(action==="request_cashout"){
    if(admin)return reply(403,{error:"customer_account_required"});
    const termsVersion=String(body.terms_version??"");
-   if(body.terms_accepted!==true||termsVersion!=="2026-12-05-v1")return reply(400,{error:"reward_terms_acceptance_required"});
+   if(body.terms_accepted!==true||termsVersion!=="2026-12-06-v1")return reply(400,{error:"reward_terms_acceptance_required"});
    const {error:termsError}=await db.from("customer_dash_reward_terms_acceptances").insert({user_id:user.id,action:"cashout_request",terms_version:termsVersion});
    if(termsError)throw termsError;
    const {data,error}=await db.rpc("customer_dash_request_cashout",{p_user_id:user.id});
