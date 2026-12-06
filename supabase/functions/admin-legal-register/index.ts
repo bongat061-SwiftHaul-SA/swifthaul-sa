@@ -16,7 +16,13 @@ Deno.serve(async(req:Request)=>{
  const {data:profile,error:profileError}=await db.from("user_profiles").select("role,account_status").eq("id",user.id).maybeSingle();
  if(profileError||profile?.role!=="admin"||profile?.account_status!=="active")return reply(403,{error:"active_admin_required"});
  const params=new URL(req.url).searchParams,limit=Math.min(200,Math.max(1,Number(params.get("limit")||100))),offset=Math.max(0,Number(params.get("offset")||0));
- const {data,error:queryError,count}=await db.from("legal_acceptance_register").select("id,party_type,user_id,reference_type,reference_id,terms_version,accepted_at,acceptance_method,source_table,created_at",{count:"exact"}).order("accepted_at",{ascending:false}).range(offset,offset+limit-1);
- if(queryError)return reply(500,{error:"legal_register_unavailable"});
- return reply(200,{records:data||[],count:count||0,limit,offset});
+ const [{data:registerRows,error:registerError,count:registerCount},{data:rewardRows,error:rewardError,count:rewardCount}]=await Promise.all([
+  db.from("legal_acceptance_register").select("id,party_type,user_id,reference_type,reference_id,terms_version,accepted_at,acceptance_method,source_table,created_at",{count:"exact"}).order("accepted_at",{ascending:false}).range(0,999),
+  db.from("customer_dash_reward_terms_acceptances").select("id,user_id,action,terms_version,accepted_at",{count:"exact"}).order("accepted_at",{ascending:false}).range(0,999)
+ ]);
+ if(registerError||rewardError)return reply(500,{error:"legal_register_unavailable"});
+ const rewards=(rewardRows||[]).map((row:any)=>({id:row.id,party_type:"customer",user_id:row.user_id,reference_type:"dash_reward",reference_id:null,terms_version:row.terms_version,accepted_at:row.accepted_at,acceptance_method:row.action||"checkbox",source_table:"customer_dash_reward_terms_acceptances",created_at:row.accepted_at}));
+ const allRecords=[...(registerRows||[]),...rewards].sort((a:any,b:any)=>new Date(b.accepted_at).getTime()-new Date(a.accepted_at).getTime());
+ const records=allRecords.slice(offset,offset+limit);
+ return reply(200,{records,count:(registerCount||0)+(rewardCount||0),limit,offset});
 });
