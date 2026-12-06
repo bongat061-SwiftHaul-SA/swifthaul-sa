@@ -24,6 +24,7 @@ declare
   streak_bonus integer := 0;
   earned integer := 0;
   next_cycle_points integer := 0;
+  max_stage integer := 1;
 begin
   if p_user_id is null or p_round_id is null or p_score is null or p_score < 0 or p_score > 3200 then
     raise exception 'score_out_of_range';
@@ -37,7 +38,7 @@ begin
   if not found or r.status <> 'started' then
     raise exception 'round_not_valid';
   end if;
-  if now() < r.started_at + interval '25 seconds' then
+  if now() < r.started_at + interval '50 seconds' then
     raise exception 'round_too_short';
   end if;
   if now() > r.expires_at then
@@ -59,6 +60,16 @@ begin
   from public.customer_dash_rewards
   where user_id = p_user_id
   for update;
+
+  max_stage := case
+    when p.lifetime_points >= 15000 then 4
+    when p.lifetime_points >= 10000 then 3
+    when p.lifetime_points >= 5000 then 2
+    else 1
+  end;
+  if r.stage > max_stage then
+    raise exception 'stage_locked';
+  end if;
 
   -- Grant the once-per-day bonus and the five-consecutive-day streak bonus
   -- only after a valid round is completed and credited.
