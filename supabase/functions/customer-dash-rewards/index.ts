@@ -100,7 +100,7 @@ Deno.serve(async(req:Request)=>{
   if(action==="submit_round"){
    if(admin)return reply(403,{error:"customer_account_required"});
    const roundId=String(body.round_id??""),score=Number(body.score);
-   if(!/^[0-9a-f-]{36}$/i.test(roundId)||!Number.isInteger(score)||score<0||score>1200)return reply(400,{error:"invalid_round_score"});
+   if(!/^[0-9a-f-]{36}$/i.test(roundId)||!Number.isInteger(score)||score<0||score>3200)return reply(400,{error:"invalid_round_score"});
    const {data,error}=await db.rpc("customer_dash_submit_round",{p_user_id:user.id,p_round_id:roundId,p_score:score});
    if(error)return reply(400,{error:"round_not_eligible_or_already_submitted"});
    return reply(200,{ok:true,summary:data});
