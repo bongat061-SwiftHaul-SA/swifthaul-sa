@@ -168,9 +168,9 @@
     <h4>Offers & rewards</h4>
     <div class="booking-perk-actions">
       <button type="button" class="booking-perk-button" id="open-voucher-dialog">Dash Rewards voucher</button>
-      <button type="button" class="booking-perk-button booking-perk-secondary" id="open-referral-dialog">Referral code</button>
+      
     </div>
-    <p class="booking-perk-status" id="booking-perk-status" role="status" aria-live="polite">Add a redeemed voucher to preview its discount. Referral rewards are wallet credits, not an instant fare discount.</p>
+    <p class="booking-perk-status" id="booking-perk-status" role="status" aria-live="polite">Add a redeemed Dash Rewards voucher here. Referral codes are entered only when creating a new account using a code received from an existing customer.</p>
   </section>
   <dialog class="booking-perk-dialog" id="booking-voucher-dialog" aria-labelledby="booking-voucher-title">
     <button type="button" class="booking-perk-dialog-close" data-close-booking-dialog="booking-voucher-dialog" aria-label="Close voucher window">×</button>
@@ -219,14 +219,12 @@
   const generalCopy=document.createElement('span');generalCopy.textContent='I have read and agree to the SwiftHaul Terms and Conditions, including the pricing and counter-offer rules.';
   const generalLink=document.createElement('a');generalLink.href='terms.html#pricing';generalLink.target='_blank';generalLink.rel='noopener noreferrer';generalLink.textContent='View Terms & Conditions and pricing';
   const generalWrap=document.createElement('div');generalWrap.className='booking-general-terms-block';generalWrap.append(generalLink,generalConsent);generalConsent.append(generalCheckbox,generalCopy);review.append(generalWrap);
-  // Show voucher and referral actions beside the live quote, not hidden until the final review step.
+  // Show the Dash Rewards voucher action beside the live quote, not hidden until the final review step.
   const pricingPerks=review.querySelector('.booking-pricing-perks');
   if(pricingPerks) quote.append(pricingPerks);
   // Keep the dialogs outside hidden wizard panes so they can open from the quote step.
   const voucherDialog=review.querySelector('#booking-voucher-dialog');
-  const referralDialog=review.querySelector('#booking-referral-dialog');
   if(voucherDialog)form.append(voucherDialog);
-  if(referralDialog)form.append(referralDialog);
   panes[3].append(review,submit,counterSubmit,message);
 
   let active = 0;
