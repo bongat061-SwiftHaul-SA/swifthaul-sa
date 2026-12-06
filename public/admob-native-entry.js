@@ -1,7 +1,9 @@
 import { Capacitor } from '@capacitor/core';
-import { AdMob, AdmobConsentStatus } from '@capacitor-community/admob';
+import { AdMob, AdmobConsentStatus, BannerAdPosition, BannerAdSize } from '@capacitor-community/admob';
 const PRODUCTION_REWARDED_UNIT='ca-app-pub-3147406245010207/3903796306';
+const PRODUCTION_BANNER_UNIT='ca-app-pub-3147406245010207/4727978728';
 const GOOGLE_TEST_REWARDED_UNIT='ca-app-pub-3940256099942544/5224354917';
+const GOOGLE_TEST_BANNER_UNIT='ca-app-pub-3940256099942544/6300978111';
 const TEST_BUILD=__SWIFTHAUL_AD_TEST_MODE__;
 let adsReady=false, initializing=null, active=false;
 const nativeAndroid=()=>Capacitor.isNativePlatform()&&Capacitor.getPlatform()==='android';
@@ -73,3 +75,29 @@ function mountRewardButton(panel){
 }
 function observeRewards(){const observer=new MutationObserver(()=>{const panel=document.querySelector('[data-dash-rewards]');if(panel)mountRewardButton(panel);});observer.observe(document.body,{childList:true,subtree:true});const panel=document.querySelector('[data-dash-rewards]');if(panel)mountRewardButton(panel);}
 if(nativeAndroid()){if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',observeRewards,{once:true});else observeRewards();}
+
+async function showGameBanner(){
+ if(!nativeAndroid())return;
+ const control=document.querySelector('[data-game-banner-control]');
+ const overlay=document.querySelector('#driver-dash-overlay');
+ if(control)control.hidden=false;
+ if(overlay)overlay.classList.add('driver-dash-banner-visible');
+ try{
+  await initializeAds();
+  await AdMob.showBanner({adId:TEST_BUILD?GOOGLE_TEST_BANNER_UNIT:PRODUCTION_BANNER_UNIT,adSize:BannerAdSize.ADAPTIVE_BANNER,position:BannerAdPosition.BOTTOM_CENTER,margin:0,isTesting:TEST_BUILD});
+ }catch(error){
+  if(control)control.hidden=true;
+  if(overlay)overlay.classList.remove('driver-dash-banner-visible');
+  console.warn('Driver Dash banner unavailable',error?.message||error);
+ }
+}
+async function hideGameBanner(){
+ if(!nativeAndroid())return;
+ const control=document.querySelector('[data-game-banner-control]');
+ const overlay=document.querySelector('#driver-dash-overlay');
+ if(control)control.hidden=true;
+ if(overlay)overlay.classList.remove('driver-dash-banner-visible');
+ try{await AdMob.hideBanner();}catch{}
+}
+document.addEventListener('swifthaul:driver-dash-banner-show',()=>{void showGameBanner();});
+document.addEventListener('swifthaul:driver-dash-banner-hide',()=>{void hideGameBanner();});
