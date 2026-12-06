@@ -103,3 +103,5 @@ body[data-app="customer"] #workspace .customer-profile-copy strong{color:#f5f7fa
  body[data-app="customer"] #workspace .customer-bottom-nav{position:fixed;left:50%;right:auto;top:auto;bottom:12px;transform:translateX(-50%);width:min(calc(100% - 40px),900px);max-width:900px;margin:0;border-radius:16px}
  body[data-app="customer"] #workspace main.page{padding-bottom:118px!important}
 }
+/* AI support entry in the Customer More panel */
+body[data-app="customer"] #workspace .customer-ai-support-link{width:100%;font:inherit;text-align:left;cursor:pointer}
