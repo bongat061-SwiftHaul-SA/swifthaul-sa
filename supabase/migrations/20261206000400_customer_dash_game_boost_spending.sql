@@ -20,7 +20,7 @@ revoke all on public.customer_dash_game_boost_spends from public,anon,authentica
 create or replace function public.customer_dash_spend_game_boost(
   p_user_id uuid,p_benefit text,p_points integer,p_request_id uuid
 ) returns jsonb
-language plpgsql security definer set search_path=''
+language plpgsql security invoker set search_path=''
 as $$
 declare
   r public.customer_dash_rewards%rowtype;
