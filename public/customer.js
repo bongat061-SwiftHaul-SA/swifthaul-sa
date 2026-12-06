@@ -2,6 +2,8 @@ const form = document.getElementById('booking-form');
 const message = document.getElementById('message');
 const container = document.getElementById('ordersContainer');
 let currentQuote = null;
+let currentVoucherPreview = null;
+let customerReferralCode = '';
 let waitForCloserDriver = false;
 let quoteRequest;
 let quoteMap;
@@ -33,7 +35,7 @@ function updateBookButton() {
   counterButton.disabled = !canSubmit || !form.elements.counter_offer.checkValidity();
 }
 function resetQuote() {
-  quoteRequest?.abort();quoteRequest=null;currentQuote=null;
+  quoteRequest?.abort();quoteRequest=null;currentQuote=null;currentVoucherPreview=null;
   updatePaymentOptions();
   if (quoteMap) {quoteMap.stop();quoteMap.remove();quoteMap=null;}
   window.swiftHaulShowNearbyDrivers?.([]);
@@ -52,6 +54,26 @@ function resetQuote() {
 }
 const mass=value=>Number(value).toLocaleString('en-ZA',{maximumFractionDigits:3});
 const money = value => `R${Number(value).toFixed(2)}`;
+function renderVoucherPricing(preview) {
+  currentVoucherPreview=preview||null;
+  if(!currentQuote)return;
+  const originalTotal=Number(currentQuote.customerTotalCents||0);
+  const total=preview?Number(preview.customer_total_cents||0):originalTotal;
+  const discount=preview?Number(preview.discount_cents||0):0;
+  document.getElementById('quote-price').textContent=money(total/100);
+  document.getElementById('fare-total').textContent=money(total/100);
+  document.getElementById('priceBadge').textContent=money(total/100);
+  let row=document.getElementById('fare-voucher-discount-row');
+  if(!row){
+    row=document.createElement('div');row.id='fare-voucher-discount-row';row.className='fare-row';
+    row.innerHTML='<span>Dash Rewards voucher discount</span><strong id="fare-voucher-discount">—</strong>';
+    const totalRow=document.getElementById('fare-total')?.closest('.fare-row');
+    if(totalRow)totalRow.before(row);
+  }
+  row.hidden=!preview;
+  const amount=document.getElementById('fare-voucher-discount');
+  if(amount)amount.textContent=preview?'−'+money(discount/100):'—';
+}
 async function customerApi(method, body) {
   const client = window.swiftHaulSupabase;
   if (!client) throw new Error('Customer sign-in connection is unavailable. Reload the page.');
@@ -68,7 +90,10 @@ async function customerApi(method, body) {
     const messages = {
       voucher_invalid_already_used_or_not_redeemed: 'This Dash Rewards voucher has already been used or is no longer available. It cannot be applied to another booking.',
       voucher_requires_quote_of_at_least_R200: 'Dash Rewards vouchers can only be used on delivery quotes of R200 or more.',
-      voucher_not_available_with_wallet_payment_yet: 'Dash Rewards vouchers cannot currently be combined with wallet payment. Choose Cash or another available payment method.'
+      voucher_not_available_with_wallet_payment_yet: 'Dash Rewards vouchers cannot currently be combined with wallet payment. Choose Cash or another available payment method.',
+      voucher_invalid_already_used_or_not_redeemed: 'This Dash Rewards voucher is not redeemed, has already been used, or is unavailable.',
+      voucher_requires_quote_of_at_least_R200: 'Dash Rewards vouchers require a delivery fare of at least R200.',
+      voucher_not_applicable: 'This voucher cannot be applied to this quote.'
     };
     throw new Error(messages[serverError] || serverError || error.message || 'Customer service is unavailable.');
   }
@@ -436,6 +461,8 @@ async function loadOrders(silent = false) {
     refundRequestsByWaybill = new Map((data.refundRequests || []).map(request => [request.waybill, request]));
     data.orders.forEach(order => addOrder(order));
     walletAvailableCents = Number(data.wallet?.available_cents) || 0;
+    customerReferralCode = typeof data.wallet?.referral_code==='string' ? data.wallet.referral_code : '';
+    const ownCode=document.getElementById('booking-referral-own-code');if(ownCode)ownCode.textContent=customerReferralCode?'Your code: '+customerReferralCode:'Your referral code is not available yet. Reload your account or contact support.';
     updatePaymentOptions();
     if (!data.orders.length) {
       const empty = document.createElement('p'); empty.className = 'empty'; empty.textContent = 'Your next delivery starts here. Submit a quote to create your first booking.'; container.append(empty);
@@ -593,7 +620,7 @@ calculateButton.addEventListener('click', async () => {
     const result=await customerApi('POST',{action:'quote',pickup:data.pickup,dropoff:data.dropoff,pickup_location:data.pickup_latitude?{latitude:Number(data.pickup_latitude),longitude:Number(data.pickup_longitude)}:null,dropoff_location:data.dropoff_latitude?{latitude:Number(data.dropoff_latitude),longitude:Number(data.dropoff_longitude)}:null,selected_vehicle:form.querySelector('[name=vehicle]:checked')?.value,item_description:[data.item_description,data.preset_items].filter(value=>typeof value==='string'&&value.trim()).join(' | '),wait_for_closer_driver:waitForCloserDriver,parcel:{}});
     if (quoteRequest!==active || active.signal.aborted) return;
     if (!result.quote) throw new Error('Unable to calculate the route.');
-    currentQuote=result.quote;assistanceQuote();updatePaymentOptions();window.swiftHaulUpdateVehiclePreview?.(currentQuote.vehicle,currentQuote.load?.chargeable,currentQuote.load?.truckClass || (currentQuote.vehicle||'').toUpperCase());const route=currentQuote.route;window.swiftHaulSetRoadRoute?.(route);
+    currentQuote=result.quote;renderVoucherPricing(null);assistanceQuote();updatePaymentOptions();window.swiftHaulUpdateVehiclePreview?.(currentQuote.vehicle,currentQuote.load?.chargeable,currentQuote.load?.truckClass || (currentQuote.vehicle||'').toUpperCase());const route=currentQuote.route;window.swiftHaulSetRoadRoute?.(route);
     const nearby=currentQuote.nearbyDrivers||[];
     window.swiftHaulShowNearbyDrivers?.(nearby);
     const nearbySummary=document.getElementById('nearby-driver-summary');
@@ -705,5 +732,57 @@ form.elements.counter_offer.addEventListener('input',updateBookButton);
 form.elements.payment_method.addEventListener('change',updatePaymentOptions);
 form.querySelectorAll('[name=payment_preference]').forEach(node=>node.addEventListener('change',updatePaymentOptions));
 updatePaymentOptions();
+
+
+form.addEventListener('click',async event=>{
+  const button=event.target.closest('button');
+  if(!button)return;
+  const open=(id)=>{const dialog=document.getElementById(id);if(dialog?.showModal)dialog.showModal();else dialog?.setAttribute('open','');};
+  const close=(id)=>{const dialog=document.getElementById(id);dialog?.close?.();dialog?.removeAttribute('open');};
+  if(button.id==='open-voucher-dialog'){open('booking-voucher-dialog');return;}
+  if(button.id==='close-voucher-dialog'){close('booking-voucher-dialog');return;}
+  if(button.id==='open-referral-dialog'){
+    const ownCode=document.getElementById('booking-referral-own-code');
+    if(ownCode)ownCode.textContent=customerReferralCode?'Your code: '+customerReferralCode:'Your referral code is not available yet. Reload your account or contact support.';
+    open('booking-referral-dialog');return;
+  }
+  if(button.id==='close-referral-dialog'){close('booking-referral-dialog');return;}
+  if(button.id==='copy-referral-code'){
+    if(!customerReferralCode){report('Your referral code is not available yet.',true);return;}
+    try{await navigator.clipboard.writeText(customerReferralCode);report('Referral code copied. Share it with a new SwiftHaul customer.');}
+    catch{report('Copy is unavailable on this browser. Your code is '+customerReferralCode,true);}
+    return;
+  }
+  if(button.id==='remove-voucher-preview'){
+    const input=form.querySelector('[name=voucher_code]');if(input)input.value='';
+    renderVoucherPricing(null);
+    const status=document.getElementById('booking-perk-status');if(status)status.textContent='Voucher removed. Your original quote total is restored.';
+    const preview=document.getElementById('booking-voucher-preview');if(preview)preview.textContent='No voucher applied.';
+    close('booking-voucher-dialog');return;
+  }
+  if(button.id==='apply-voucher-preview'){
+    const input=form.querySelector('[name=voucher_code]');
+    const code=input?.value.trim()||'';
+    const status=document.getElementById('booking-voucher-preview');
+    const perkStatus=document.getElementById('booking-perk-status');
+    if(!currentQuote||new Date(currentQuote.expires_at).getTime()<=Date.now()){
+      if(status)status.textContent='Calculate a fresh route quote before checking a voucher.';return;
+    }
+    if(!code){if(status)status.textContent='Enter your redeemed Dash Rewards voucher code.';return;}
+    button.disabled=true;button.textContent='Checking…';
+    try{
+      const result=await customerApi('POST',{action:'voucher_preview',quote_id:currentQuote.id,voucher_code:code});
+      if(!result?.valid)throw new Error('This voucher could not be validated.');
+      renderVoucherPricing(result);
+      if(status)status.textContent='Voucher verified: −'+money(Number(result.discount_cents||0)/100)+' from the delivery fare. Revised total including platform fee and VAT: '+money(Number(result.customer_total_cents||0)/100)+'. The voucher is reserved only when you submit the booking.';
+      if(perkStatus)perkStatus.textContent='Dash Rewards voucher applied to the quote: −'+money(Number(result.discount_cents||0)/100)+'.';
+      close('booking-voucher-dialog');
+    }catch(error){
+      renderVoucherPricing(null);
+      if(status)status.textContent=error.message||'Unable to validate this voucher. Please try again.';
+      if(perkStatus)perkStatus.textContent='Voucher not applied. Your original quote total remains unchanged.';
+    }finally{button.disabled=false;button.textContent='Check & apply';}
+  }
+});
 
 document.addEventListener('wallet-updated',loadOrders);
