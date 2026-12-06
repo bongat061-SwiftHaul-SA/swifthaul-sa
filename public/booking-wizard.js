@@ -70,19 +70,6 @@
   form.insertBefore(shell,form.firstChild);
   form.noValidate = true;
 
-  // Apply a real selected class to the whole vehicle card. This avoids relying
-  // on CSS :has() support and makes the selected border consistent on Android.
-  const syncVehicleSelection = () => {
-    form.querySelectorAll('label.vehicle').forEach(card => {
-      const radio = card.querySelector('input[type="radio"][name="vehicle"]');
-      card.classList.toggle('is-selected', Boolean(radio?.checked));
-    });
-  };
-  form.addEventListener('change', event => {
-    if (event.target?.matches('input[type="radio"][name="vehicle"]')) syncVehicleSelection();
-  });
-  syncVehicleSelection();
-
   const move = (node,index) => { if(node) panes[index].append(node); };
   const moreOptions = document.createElement('details');
   moreOptions.className = 'booking-more-options';
