@@ -53,6 +53,7 @@
   const rewardsPanel=overlay.querySelector('[data-dash-rewards]'), rewardProgress=overlay.querySelector('[data-reward-progress]'), rewardFill=overlay.querySelector('[data-reward-fill]'), rewardBest=overlay.querySelector('[data-reward-best]'), rewardHistory=overlay.querySelector('[data-reward-history]'), rewardWallet=overlay.querySelector('[data-reward-wallet]');
   let rewardRoundId=null, rewardEligible=false, rewardSubmitting=false, rewardSummary=null, lifetimeRewardPoints=0, selectedStage=1, maxUnlockedStage=1;
   const REWARD_TERMS_VERSION='2026-12-05-v1';
+  const CASHOUT_TERMS_VERSION='2026-12-06-v1';
   function confirmRewardTerms(action){
     return new Promise(resolve=>{
       const voucher=action==='voucher';
@@ -63,8 +64,8 @@
       modal.setAttribute('aria-labelledby','driver-dash-terms-title');
       const heading=voucher?'Dash Rewards voucher Terms and Conditions':'Dash Rewards cash-out Terms and Conditions';
       const details=voucher
-        ? '<p>Before a voucher is issued, please review how Dash Rewards works:</p><ul><li>Points are earned only from completed, eligible Driver Dash rounds while you are signed in. Guest and offline games do not earn account rewards.</li><li>Voucher milestones are 1,000 points for R10, 2,500 points for R20 and 5,000 points for R40. The 5,000-point cycle then restarts; lifetime points remain.</li><li>Earn +50 daily bonus points once per day, plus +25 extra on every fifth consecutive day you complete an eligible round.</li><li>A separate cash-out is available at 25,000 available, unspent points for R150, subject to Admin review. Paid cash-out forfeits unused points and resets the cycle.</li><li>Claiming a voucher deducts the milestone points from your available balance. The voucher code is issued immediately after you accept these terms; no Admin approval is needed.</li><li>Use the code in the SwiftHaul booking checkout. It applies to one delivery booking with a quoted delivery total of at least R200.</li><li>The discount cannot exceed the voucher value or reduce the amount payable below R1. Each voucher can be used once and is not a cash payout.</li></ul>'
-        : '<p>Please review the cash-out rules before requesting payment:</p><ul><li>A cash-out request requires at least 25,000 unused points and pays R150.</li><li>If the cash-out is paid, unused points and unredeemed milestones are forfeited and the points cycle resets.</li><li>Cash-out requests are reviewed and paid by SwiftHaul Admin. Your points remain held while a request is pending.</li><li>Rejecting a cash-out request leaves your points available.</li></ul>';
+        ? '<p>Before a voucher is issued, please review how Dash Rewards works:</p><ul><li>Points are earned only from completed, eligible Driver Dash rounds while you are signed in. Guest and offline games do not earn account rewards.</li><li>Voucher milestones are 1,000 points for R10, 2,500 points for R20 and 5,000 points for R40. The 5,000-point cycle then restarts; lifetime points remain.</li><li>Earn +50 daily bonus points once per day, plus +25 extra on every fifth consecutive day you complete an eligible round.</li><li>Cash-out unlocks at 15,000 available, unspent points for R150 and automatically upgrades to R500 at 25,000 points. You may claim only one amount per cycle. After payment, available points reset to zero; lifetime progress, unlocked stages and highest-ever score remain saved.</li><li>Claiming a voucher deducts the milestone points from your available balance. The voucher code is issued immediately after you accept these terms; no Admin approval is needed.</li><li>Use the code in the SwiftHaul booking checkout. It applies to one delivery booking with a quoted delivery total of at least R200.</li><li>The discount cannot exceed the voucher value or reduce the amount payable below R1. Each voucher can be used once and is not a cash payout.</li></ul>'
+        : '<p>Please review the cash-out rules before requesting payment:</p><ul><li>At 15,000 available, unspent eligible points, you may request R150.</li><li>If you leave the R150 unclaimed and reach 25,000 available points, it upgrades to R500. R500 is the maximum cash-out per earning cycle.</li><li>You can claim either R150 or R500, never both in the same cycle.</li><li>Paid cash-out resets available points to zero. Lifetime earned points, unlocked stages and highest-ever game score remain saved.</li><li>Cash-out requests are reviewed by SwiftHaul Admin. Your points are held while a request is pending; rejection leaves them available.</li></ul>';
       modal.innerHTML='<div class="driver-dash-terms-dialog"><div class="driver-dash-terms-heading"><p class="driver-dash-kicker">PLEASE READ BEFORE CONTINUING</p><h3 id="driver-dash-terms-title">'+heading+'</h3></div><div class="driver-dash-terms-copy">'+details+'</div><label class="driver-dash-terms-check"><input type="checkbox" data-reward-terms-check><span>I have read and agree to the Terms and Conditions above.</span></label><div class="driver-dash-terms-actions"><button type="button" data-terms-cancel>Cancel</button><button type="button" data-terms-accept disabled>'+(voucher?'Accept & issue voucher':'Accept & request cash-out')+'</button></div></div>';
       const check=modal.querySelector('[data-reward-terms-check]');
       const accept=modal.querySelector('[data-terms-accept]');
@@ -107,7 +108,7 @@
     try{
       const {data,error}=await window.swiftHaulSupabase.functions.invoke('customer-dash-rewards',{method:'POST',body:{action:'ad_reward_daily_status'}});
       if(error)throw error;
-      counter.textContent=Number(data.used_today||0)+' of 3 rewarded ads used today · '+Number(data.remaining_today||0)+' remaining · '+Number(data.points_earned_today||0)+' ad-earned points today. Rewarded video playback is available in the Android app.';
+      counter.textContent=Number(data.used_today||0)+' of 3 rewarded ads used today · '+Number(data.remaining_today||0)+' remaining · '+Number(data.points_earned_today||0)+' Game Boost Points earned from ads today. Rewarded video playback is available in the Android app.';
     }catch{
       counter.textContent='Daily ad counter is temporarily unavailable. Reconnect and open Points & rules again.';
     }
@@ -119,35 +120,37 @@
     try{const {data,error}=await window.swiftHaulSupabase.functions.invoke('customer-dash-rewards',{method:'GET'});if(error)throw error;const previousMilestoneIds=options.previousMilestoneIds||new Set();const newMilestones=options.announceNew?(data.milestones||[]).filter(m=>!previousMilestoneIds.has(m.id)&&[1000,2500,5000].includes(Number(m.milestone_points))):[];rewardSummary=data;const s=data.summary||{};lifetimeRewardPoints=Number(s.lifetime_points||0);const oldUnlockedStage=maxUnlockedStage;maxUnlockedStage=lifetimeRewardPoints>=15000?4:lifetimeRewardPoints>=10000?3:lifetimeRewardPoints>=5000?2:1;if(selectedStage>maxUnlockedStage)selectedStage=maxUnlockedStage;renderStagePicker();if(options.announceNew&&maxUnlockedStage>oldUnlockedStage)showStageUnlock(maxUnlockedStage);const pts=Number(s.cycle_points||0);rewardProgress.textContent='Voucher cycle '+(s.cycle_number||1)+': '+pts.toLocaleString()+' / 5,000 pts · Lifetime '+Number(s.lifetime_points||0).toLocaleString()+' pts · Cash-out: '+Number(s.available_points||0).toLocaleString()+' / 25,000 unused pts';rewardFill.style.width=Math.min(100,pts/50)+'%';rewardBest.textContent='Account best score: '+Number(s.best_score||0).toLocaleString()+' · All-time personal best';const pending=(data.milestones||[]).filter(m=>m.status==='pending');if(pending.length)rewardProgress.textContent+=' · '+pending.length+' earlier milestone(s) under review';rewardHistory.textContent=(data.milestones||[]).slice(0,6).map(m=>m.milestone_points.toLocaleString()+' points: '+(m.status==='approved'?'Ready to claim':m.status==='pending'?'Under review':m.status==='rejected'?'Not approved':m.status==='forfeited'?'Forfeited after cash-out':'Voucher issued')).join('  |  ')||'No reward milestones reached yet.';
       rewardWallet.replaceChildren();
       if(newMilestones.length)showMilestoneCongratulations(newMilestones);
-      const balance=document.createElement('p');balance.textContent='Available points: '+Number(s.available_points||0).toLocaleString()+' · Points used: '+Number(s.points_spent||0).toLocaleString();rewardWallet.append(balance);
+      const balance=document.createElement('p');balance.textContent='Cash-out and voucher-eligible points: '+Number(s.available_points||0).toLocaleString()+' · Points used: '+Number(s.points_spent||0).toLocaleString();rewardWallet.append(balance);
+      const boostBalance=document.createElement('p');boostBalance.className='driver-dash-game-boost-balance';boostBalance.textContent='🎮 Game Boost Points: '+Number(s.game_boost_points||0).toLocaleString()+' · AdMob rewards for in-game assistance only';rewardWallet.append(boostBalance);
       const availablePoints=Number(s.available_points||0);
-      const cashoutSection=document.createElement('section');cashoutSection.className='driver-dash-cashout-showcase';cashoutSection.setAttribute('aria-label','R150 cash-out challenge');
+      const cashoutSection=document.createElement('section');cashoutSection.className='driver-dash-cashout-showcase';cashoutSection.setAttribute('aria-label','R150 to R500 cash-out challenge');
       const visual=document.createElement('div');visual.className='driver-dash-cashout-visual';visual.setAttribute('aria-hidden','true');
       const coinStack=document.createElement('div');coinStack.className='driver-dash-cashout-coins';
       for(let i=0;i<4;i++){const coin=document.createElement('span');coin.className='driver-dash-cashout-coin';coin.textContent='R';coinStack.append(coin);}
-      const vault=document.createElement('div');vault.className='driver-dash-cashout-vault';vault.innerHTML='<span class="driver-dash-vault-ring"></span><span class="driver-dash-vault-core">R150</span>';
+      const cashoutUnlocked=availablePoints>=15000;const maxCashoutUnlocked=availablePoints>=25000;const cashoutAmount=maxCashoutUnlocked?500:150;
+      const vault=document.createElement('div');vault.className='driver-dash-cashout-vault';vault.innerHTML='<span class="driver-dash-vault-ring"></span><span class="driver-dash-vault-core">R'+cashoutAmount+'</span>';
       visual.append(coinStack,vault);
       const details=document.createElement('div');details.className='driver-dash-cashout-details';
       const tag=document.createElement('span');tag.className='driver-dash-cashout-tag';tag.textContent='THE BIG REWARD';
-      const heading=document.createElement('h4');heading.textContent='Unlock your R150 cash-out';
-      const intro=document.createElement('p');intro.textContent='Build up 25,000 available, unused points and turn your Dash progress into a cash-out request.';
+      const heading=document.createElement('h4');heading.textContent=maxCashoutUnlocked?'Your R500 maximum cash-out is unlocked':cashoutUnlocked?'Your R150 cash-out is unlocked':'Unlock your R150 cash-out';
+      const intro=document.createElement('p');intro.textContent='Reach 15,000 available points for R150. Leave it unclaimed and continue to 25,000 points to upgrade automatically to R500.';
       const progressLabel=document.createElement('div');progressLabel.className='driver-dash-cashout-progress-label';
       const progressText=document.createElement('strong');progressText.textContent=availablePoints.toLocaleString()+' / 25,000 points';
       const percent=document.createElement('span');percent.textContent=Math.min(100,availablePoints/250)+'%';progressLabel.append(progressText,percent);
       const track=document.createElement('div');track.className='driver-dash-cashout-track';track.setAttribute('role','progressbar');track.setAttribute('aria-label','Progress towards R150 cash-out');track.setAttribute('aria-valuemin','0');track.setAttribute('aria-valuemax','25000');track.setAttribute('aria-valuenow',String(Math.min(25000,availablePoints)));
       const fill=document.createElement('span');fill.style.width=Math.min(100,availablePoints/250)+'%';track.append(fill);
-      const remaining=document.createElement('p');remaining.className='driver-dash-cashout-remaining';remaining.textContent=availablePoints>=25000?'Milestone unlocked! Your R150 cash-out request is available, subject to Admin review.':(25000-availablePoints).toLocaleString()+' more available points to go.';
-      const foot=document.createElement('small');foot.textContent='Cash-out is separate from R10, R20 and R40 vouchers. Redeemed voucher points do not count. Requesting R150 forfeits your unused points after approval/payment.';
+      const remaining=document.createElement('p');remaining.className='driver-dash-cashout-remaining';remaining.textContent=maxCashoutUnlocked?'R500 unlocked — this is the maximum cash-out for this cycle.':cashoutUnlocked?'R150 unlocked · '+(25000-availablePoints).toLocaleString()+' more available points upgrades it to R500.':(15000-availablePoints).toLocaleString()+' more available points to unlock R150.';
+      const foot=document.createElement('small');foot.textContent='Cash-out is separate from R10, R20 and R40 vouchers. Redeemed voucher points do not count. Only one cash-out per cycle; paid cash-out resets available points to zero while preserving lifetime progress, stages and best score.';
       details.append(tag,heading,intro,progressLabel,track,remaining,foot);cashoutSection.append(visual,details);rewardWallet.append(cashoutSection);
       const activeCashout=(data.cashouts||[]).some(c=>c.status==='pending');
       const latestRejectedCashout=(data.cashouts||[]).find(c=>c.status==='rejected');
-      const cashoutPromptKey=String(s.cycle_number||1)+':'+String(latestRejectedCashout?.id||'none');
+      const cashoutPromptKey=String(s.cycle_number||1)+':'+(maxCashoutUnlocked?'R500':'R150')+':'+String(latestRejectedCashout?.id||'none');
       let cashoutPromptDismissed=false;try{cashoutPromptDismissed=localStorage.getItem('swifthaul-dash-cashout-dismissed')===cashoutPromptKey;}catch{}
-      if(Number(s.available_points||0)>=25000&&!activeCashout&&!cashoutPromptDismissed){
+      if(Number(s.available_points||0)>=15000&&!activeCashout&&!cashoutPromptDismissed){
         const prompt=document.createElement('div');prompt.style.cssText='padding:12px;border:1px solid #8b929b;border-radius:12px;display:grid;gap:8px';
-        const promptText=document.createElement('strong');promptText.textContent='You have reached 25,000 unused (unspent) points. This is a points balance, not voucher claims. Keep your points or request the R150 cash-out.';prompt.append(promptText);
+        const promptText=document.createElement('strong');promptText.textContent=maxCashoutUnlocked?'You have reached 25,000 available points. Your cash-out has upgraded to R500, the maximum for this cycle.':'You have reached 15,000 available points and unlocked R150. Keep collecting to upgrade it to R500 at 25,000 points.';prompt.append(promptText);
         const keep=document.createElement('button');keep.type='button';keep.textContent='Keep my points';keep.addEventListener('click',()=>{try{localStorage.setItem('swifthaul-dash-cashout-dismissed',cashoutPromptKey);}catch{}prompt.remove();const n=document.createElement('small');n.textContent='Your points remain available. You can request a cash-out later.';rewardWallet.append(n)});prompt.append(keep);
-        const cash=document.createElement('button');cash.type='button';cash.className='primary';cash.textContent='Request R150 cash-out';cash.addEventListener('click',async()=>{cash.disabled=true;try{const accepted=await confirmRewardTerms('cashout');if(!accepted){cash.disabled=false;return;}const {error}=await window.swiftHaulSupabase.functions.invoke('customer-dash-rewards',{body:{action:'request_cashout',terms_accepted:true,terms_version:REWARD_TERMS_VERSION}});if(error)throw error;await refreshRewards();}catch{cash.disabled=false;message.textContent='Cash-out request could not be submitted. Your points have not been deducted.';}});prompt.append(cash);rewardWallet.append(prompt);
+        const cash=document.createElement('button');cash.type='button';cash.className='primary';cash.textContent='Request R'+cashoutAmount+' cash-out';cash.addEventListener('click',async()=>{cash.disabled=true;try{const accepted=await confirmRewardTerms('cashout');if(!accepted){cash.disabled=false;return;}const {error}=await window.swiftHaulSupabase.functions.invoke('customer-dash-rewards',{body:{action:'request_cashout',terms_accepted:true,terms_version:CASHOUT_TERMS_VERSION}});if(error)throw error;await refreshRewards();}catch{cash.disabled=false;message.textContent='Cash-out request could not be submitted. Your points have not been deducted.';}});prompt.append(cash);rewardWallet.append(prompt);
       } else if(activeCashout){const pending=document.createElement('p');pending.textContent='R150 cash-out request submitted. Your points are held while Admin reviews it.';rewardWallet.append(pending);}
       (data.milestones||[]).filter(m=>m.status==='redeemed'&&!m.voucher_applied_booking_waybill&&m.voucher_code).forEach(m=>{
         const ready=document.createElement('div');ready.style.cssText='display:grid;gap:5px;padding:10px;border:1px solid #8b929b;border-radius:10px';
@@ -169,16 +172,16 @@
         const date=document.createElement('small');
         const status=String(c.status||'').toLowerCase();
         if(status==='pending'){
-          heading.textContent='R150 cash-out request under Admin review';
+          heading.textContent='R'+(Number(c.amount_cents||15000)/100).toFixed(0)+' cash-out request under Admin review';
           detail.textContent='Your available points are held while the request is reviewed. They have not been deducted.';
         }else if(status==='paid'){
-          heading.textContent='R150 cash-out marked paid';
+          heading.textContent='R'+(Number(c.amount_cents||15000)/100).toFixed(0)+' cash-out marked paid';
           detail.textContent='Your unused points were forfeited and your cash-out cycle has reset.';
         }else if(status==='rejected'){
-          heading.textContent='R150 cash-out request not approved';
+          heading.textContent='R'+(Number(c.amount_cents||15000)/100).toFixed(0)+' cash-out request not approved';
           detail.textContent='Your unused points remain available. You can request again when eligible.';
         }else{
-          heading.textContent='R150 cash-out update';
+          heading.textContent='R'+(Number(c.amount_cents||15000)/100).toFixed(0)+' cash-out update';
           detail.textContent='Check back for the latest status of your request.';
         }
         date.textContent='Requested '+new Date(c.requested_at).toLocaleDateString('en-ZA');
