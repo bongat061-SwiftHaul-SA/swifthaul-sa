@@ -262,3 +262,101 @@ body[data-app="customer"] #booking-form .booking-step #delivery-map-stage .swift
 body[data-app="customer"] #booking-form .booking-wizard-controls{position:sticky;bottom:8px;z-index:30;padding:12px;background:rgba(5,19,38,.97);border:1px solid #285276;border-radius:16px;box-shadow:0 10px 30px #020b18aa}
 body[data-app="customer"] #booking-form .booking-wizard-controls .booking-next{min-height:48px;padding:12px 22px}
 @media(max-width:600px){body[data-app="customer"] #booking-form .booking-step #delivery-map-stage #global-location-map{height:250px!important;min-height:220px!important;max-height:280px!important}body[data-app="customer"] #booking-form .booking-step #delivery-map-stage .swift-location-sheet{padding:13px!important}body[data-app="customer"] #booking-form .booking-wizard-controls{bottom:5px;padding:9px}}
+
+/* SwiftHaul Customer booking — navy / silver-blue visual refresh.
+   Applied to the currently published markup; booking and fare logic unchanged. */
+body[data-app="customer"] #booking-form{
+  background:linear-gradient(155deg,#071426 0%,#091b31 68%,#0b2440 100%)!important;
+  border:1px solid #254563!important;color:#f4f9ff!important;
+  box-shadow:0 22px 55px #020b18aa!important;
+}
+body[data-app="customer"] #booking-form .booking-wizard-header{border-color:#21415f!important}
+body[data-app="customer"] #booking-form .booking-wizard-kicker{color:#a9c5df!important}
+body[data-app="customer"] #booking-form .booking-wizard-heading h2{color:#f5f9ff!important}
+body[data-app="customer"] #booking-form [data-wizard-count]{color:#b8d5ed!important}
+body[data-app="customer"] #booking-form [data-wizard-hint]{color:#b5cbe0!important}
+body[data-app="customer"] #booking-form .booking-wizard-progress span{background:#1b3651!important}
+body[data-app="customer"] #booking-form .booking-wizard-progress span.is-complete{background:linear-gradient(90deg,#8ea9c5,#e5edf5)!important}
+body[data-app="customer"] #booking-form .booking-step>.field,
+body[data-app="customer"] #booking-form .booking-step>fieldset,
+body[data-app="customer"] #booking-form .booking-review-card{
+  background:linear-gradient(145deg,#102b49,#0b2038)!important;
+  border:1px solid #294b69!important;color:#f3f8ff!important;
+}
+body[data-app="customer"] #booking-form .booking-step>.field label,
+body[data-app="customer"] #booking-form .booking-step>fieldset legend{color:#e3edf7!important}
+body[data-app="customer"] #booking-form .booking-step input:not([type=checkbox]):not([type=radio]),
+body[data-app="customer"] #booking-form .booking-step select,
+body[data-app="customer"] #booking-form .booking-step textarea{
+  background:#06172b!important;border:1px solid #31516f!important;color:#f5fbff!important;
+}
+body[data-app="customer"] #booking-form .booking-step input:focus,
+body[data-app="customer"] #booking-form .booking-step select:focus,
+body[data-app="customer"] #booking-form .booking-step textarea:focus{
+  outline:none!important;border-color:#9ec7ed!important;box-shadow:0 0 0 3px #8fc8ff24!important;
+}
+body[data-app="customer"] #booking-form .booking-step input::placeholder,
+body[data-app="customer"] #booking-form .booking-step textarea::placeholder{color:#829db8!important}
+body[data-app="customer"] #booking-form .booking-step>fieldset p,
+body[data-app="customer"] #booking-form .booking-step>.field p{color:#b3c8dc!important}
+
+/* Two-column vehicle picker; the silver-blue selection effect surrounds the full card. */
+body[data-app="customer"] #booking-form .booking-step .vehicles{
+  display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:12px!important;
+}
+body[data-app="customer"] #booking-form .booking-step .vehicle{
+  position:relative;display:flex!important;flex-direction:column!important;align-items:stretch!important;
+  gap:8px!important;min-width:0;min-height:100%;padding:14px!important;overflow:hidden;
+  background:linear-gradient(150deg,#102b49,#0a1d33)!important;
+  border:1px solid #31516f!important;border-radius:18px!important;
+  color:#f3f8ff!important;box-shadow:0 8px 22px #020b1838!important;
+  transition:border-color .18s ease,box-shadow .18s ease,transform .18s ease;
+}
+body[data-app="customer"] #booking-form .booking-step .vehicle:has(input:checked){
+  border:1.5px solid #c7d9eb!important;
+  box-shadow:0 0 0 1px #8fc8ff9c,0 0 12px #7dbfff72,0 0 28px #3e9cff48,inset 0 0 18px #8fc8ff12!important;
+  background:linear-gradient(150deg,#173858,#0b2038)!important;
+  transform:translateY(-2px);
+}
+body[data-app="customer"] #booking-form .booking-step .vehicle:focus-within{
+  outline:2px solid #9ec7ed!important;outline-offset:2px;
+}
+body[data-app="customer"] #booking-form .booking-step .vehicle>span{
+  display:block;width:100%;padding:4px 2px!important;color:#f4f8fd!important;
+  background:transparent!important;border:0!important;box-shadow:none!important;
+}
+body[data-app="customer"] #booking-form .booking-step .vehicle>span strong{
+  display:block;color:#f4f8fd!important;font-size:13px;line-height:1.35;
+}
+body[data-app="customer"] #booking-form .booking-step .vehicle>span small{
+  display:block;margin-top:6px;color:#b7c9dc!important;font-size:11px;line-height:1.45;
+}
+body[data-app="customer"] #booking-form .booking-step .vehicle-unavailable{opacity:.58;filter:saturate(.45)}
+body[data-app="customer"] #booking-form .booking-step .payment-preference-button{
+  background:#102b49!important;border:1px solid #31516f!important;color:#e6f0fa!important;
+}
+body[data-app="customer"] #booking-form .booking-step .payment-preference-button.is-selected{
+  background:linear-gradient(150deg,#1c3d5d,#102b49)!important;
+  border-color:#c7d9eb!important;box-shadow:0 0 0 1px #8fc8ff66,0 0 16px #62b8ff38!important;
+}
+body[data-app="customer"] #booking-form .booking-back{background:#102b49!important;border:1px solid #31516f!important;color:#e6f0fa!important}
+body[data-app="customer"] #booking-form .booking-next,
+body[data-app="customer"] #booking-form #submit,
+body[data-app="customer"] #booking-form #submit-counter-offer,
+body[data-app="customer"] #booking-form #calculate-route{
+  background:linear-gradient(110deg,#dce7f1,#a9c2d9)!important;border:1px solid #d5e4f2!important;
+  color:#07182b!important;box-shadow:0 8px 22px #020b1840!important;font-weight:850!important;
+}
+body[data-app="customer"] #booking-form .booking-review-card h3{color:#f5fbff!important}
+body[data-app="customer"] #booking-form .booking-review-card dt{color:#9ebbd6!important}
+body[data-app="customer"] #booking-form .booking-review-card dd{color:#f0f8ff!important}
+body[data-app="customer"] #booking-form .booking-review-card dl>div{border-color:#244766!important}
+body[data-app="customer"] #booking-form .booking-wizard-controls{
+  background:#081a2df2!important;border-color:#294b69!important;
+}
+@media(max-width:600px){
+  body[data-app="customer"] #booking-form .booking-step .vehicles{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:9px!important}
+  body[data-app="customer"] #booking-form .booking-step .vehicle{padding:9px!important;border-radius:15px!important}
+  body[data-app="customer"] #booking-form .booking-step .vehicle>span strong{font-size:11px}
+  body[data-app="customer"] #booking-form .booking-step .vehicle>span small{font-size:10px}
+}
