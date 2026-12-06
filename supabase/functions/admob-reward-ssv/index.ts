@@ -1,7 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.49.1";
 
-const AD_UNIT = "ca-app-pub-3147406245010207/3903796306";
+const AD_UNITS = new Set(["ca-app-pub-3147406245010207/3903796306","ca-app-pub-3147406245010207/6387479095"]);
 const REWARD_AMOUNT = 300;
 const REWARD_ITEM = "Dash points";
 const KEY_URL = "https://www.gstatic.com/admob/reward/verifier-keys.json";
@@ -93,7 +93,7 @@ Deno.serve(async(req:Request)=>{
       return json(200,{ok:true,verification_test:true,credited:0});
     }
 
-    if(adUnit!==AD_UNIT||!/^[0-9a-f-]{36}$/i.test(sessionId)||!transactionId||
+    if(!AD_UNITS.has(adUnit)||!/^[0-9a-f-]{36}$/i.test(sessionId)||!transactionId||
        rewardAmount!==REWARD_AMOUNT||rewardItem!==REWARD_ITEM)
       return json(400,{error:"reward_parameters_mismatch"});
     const db=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
