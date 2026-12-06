@@ -16,7 +16,7 @@
   return body;
  };
  const notifications=makeSection('dash-rewards-notifications','Customer reward claims & notifications','Customers claim vouchers themselves or request cash-out. These requests appear here for Admin visibility; voucher claims do not require Admin to claim or issue the reward on the customer’s behalf.');
- const cashoutQueue=makeSection('dash-rewards-cashouts','R150 cash-out requests','Verify the request, make the R150 bank transfer manually, then record the cleared payment reference. Rejecting a request leaves the customer’s points available.');
+ const cashoutQueue=makeSection('dash-rewards-cashouts','Dash Rewards cash-out requests','Verify the requested amount, process the payout through the approved method, then record its cleared payment or voucher reference. Rejecting a request leaves the customer’s points available.');
  const empty=(target,message)=>{const p=document.createElement('p');p.className='subtle';p.textContent=message;target.append(p);};
  async function loadNotifications(client){
   notifications.textContent='Loading customer notifications…';
@@ -46,12 +46,12 @@
   if(!rows.length){empty(cashoutQueue,'No cash-out requests are waiting for review.');return;}
   rows.forEach(row=>{
    const card=document.createElement('article');card.className='panel';card.style.margin='10px 0';
-   const title=document.createElement('h4');title.textContent=(row.customer_name||'Customer')+' · R150.00';card.append(title);
+   const title=document.createElement('h4');const cashoutAmount=(Number(row.amount_cents||15000)/100).toFixed(2);title.textContent=(row.customer_name||'Customer')+' · R'+cashoutAmount;card.append(title);
    const meta=document.createElement('p');meta.className='subtle';meta.textContent=(row.customer_email||row.user_id)+' · '+Number(row.points_snapshot).toLocaleString()+' unused points · Requested '+new Date(row.requested_at).toLocaleString('en-ZA');card.append(meta);
    const note=document.createElement('textarea');note.rows=2;note.maxLength=500;note.placeholder='Optional Admin note';note.style.width='100%';card.append(note);
-   const ref=document.createElement('input');ref.type='text';ref.maxLength=120;ref.placeholder='Cleared bank payment reference (required to mark paid)';ref.style.width='100%';card.append(ref);
+   const ref=document.createElement('input');ref.type='text';ref.maxLength=120;ref.placeholder='Cleared payout or store-voucher reference (required to mark paid)';ref.style.width='100%';card.append(ref);
    const actions=document.createElement('div');actions.className='driver-dash-controls';
-   const paid=document.createElement('button');paid.type='button';paid.className='primary';paid.textContent='Mark R150 paid';
+   const paid=document.createElement('button');paid.type='button';paid.className='primary';paid.textContent='Mark R'+cashoutAmount+' paid';
    const reject=document.createElement('button');reject.type='button';reject.textContent='Reject & return points';
    const review=async(decision)=>{
     paid.disabled=true;reject.disabled=true;
