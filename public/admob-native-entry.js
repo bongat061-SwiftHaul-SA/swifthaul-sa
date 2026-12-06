@@ -27,7 +27,7 @@ async function invoke(action,payload={}){
  if(error)throw error;if(data?.error)throw new Error(data.error);return data;
 }
 async function refreshDailyCounter(counterNode){
- try{const result=await invoke('ad_reward_daily_status');setStatus(counterNode,`${result.used_today} of 3 ads used today · ${result.remaining_today} remaining · ${result.points_earned_today} points earned from ads`);return result;}catch(error){setStatus(counterNode,'Daily ad count will appear after you sign in and reconnect.');return null;}
+ try{const result=await invoke('ad_reward_daily_status');setStatus(counterNode,`${result.used_today} of 3 ads used today · ${result.remaining_today} remaining · ${result.points_earned_today} Game Boost Points earned from ads`);return result;}catch(error){setStatus(counterNode,'Daily ad count will appear after you sign in and reconnect.');return null;}
 }
 async function verifyReward(sessionId,statusNode,button,counterNode){
  const deadline=Date.now()+45000;
