@@ -127,10 +127,10 @@ function placementPrompt({eventName,format,title,copy,countdown=0}){
  const watch=document.createElement('button');watch.type='button';watch.textContent=TEST_BUILD?'Watch test ad':'Watch full ad · Earn 300 Dash Rewards points';watch.style.cssText='grid-column:1/-1;border:0;border-radius:12px;padding:13px;font-weight:800;background:linear-gradient(135deg,#d9dde2,#9ba3ad);color:#111';
  const skip=document.createElement('button');skip.type='button';skip.textContent='Skip';skip.style.cssText='grid-column:1/-1;border:1px solid #87919d;border-radius:12px;padding:11px;background:transparent;color:#fff';
  const status=document.createElement('p');status.setAttribute('role','status');status.style.cssText='margin:0;font-size:.84rem;opacity:.85';
- watch.addEventListener('click',async()=>{watch.disabled=true;skip.disabled=true;await watchReward(watch,status,counter,{format});});
+ watch.addEventListener('click',async()=>{if(promptTimer)clearInterval(promptTimer);watch.disabled=true;skip.disabled=true;await watchReward(watch,status,counter,{format});skip.disabled=false;});
  skip.addEventListener('click',()=>modal.remove());
  actions.append(watch,skip);card.append(heading,description,timer,actions,status);modal.append(card);document.body.append(modal);
- if(countdown>0){let remaining=countdown;timer.textContent='You can skip · '+remaining+' seconds';const interval=setInterval(()=>{remaining-=1;if(!modal.isConnected){clearInterval(interval);return;}timer.textContent=remaining>0?'You can skip · '+remaining+' seconds':'This optional offer has ended';if(remaining<=0){clearInterval(interval);modal.remove();}},1000);}
+ if(countdown>0){let remaining=countdown;timer.textContent='You can skip · '+remaining+' seconds';promptTimer=setInterval(()=>{remaining-=1;if(!modal.isConnected){clearInterval(promptTimer);return;}timer.textContent=remaining>0?'You can skip · '+remaining+' seconds':'This optional offer has ended';if(remaining<=0){clearInterval(promptTimer);modal.remove();}},1000);}
  else timer.textContent='Optional · You can skip and continue playing';
  skip.focus();
 }
@@ -146,5 +146,5 @@ function observeDashRewardPlacements(){
  }));
 }
 
-function observeRewards(){observeDashBanner();observeDashRewardPlacements();const observer=new MutationObserver(()=>{const panel=document.querySelector('[data-dash-rewards]');if(panel)mountRewardButton(panel);});observer.observe(document.body,{childList:true,subtree:true});const panel=document.querySelector('[data-dash-rewards]');if(panel)mountRewardButton(panel);}
+function observeRewards(){observeDashBanner();observeDashRewardPlacements();const refreshCounter=()=>{const panel=document.querySelector('[data-dash-rewards]');const counter=panel?.querySelector('[data-ad-reward-counter]');if(counter&&!counter.dataset.loaded){counter.dataset.loaded='true';refreshDailyCounter(counter);}};const observer=new MutationObserver(refreshCounter);observer.observe(document.body,{childList:true,subtree:true});refreshCounter();}
 if(nativeAndroid()){if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',observeRewards,{once:true});else observeRewards();}
