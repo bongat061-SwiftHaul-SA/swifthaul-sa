@@ -2,17 +2,22 @@ name: Social authentication checks
 
 on:
   pull_request:
-    branches: [main]
+    branches:
+      - main
+      - staging/driver-upload-preview-integration
     paths:
       - 'public/**'
       - 'apps/driver/public/**'
       - 'apps/company/public/**'
-      - 'supabase/functions/social-onboard/**'
-      - 'docs/google-apple-social-auth.md'
+      - 'supabase/functions/driver-signup-intent/**'
+      - 'supabase/functions/driver-signup-claim/**'
+      - 'supabase/migrations/*secure_driver_oauth_signup.sql'
       - 'tests/social-auth-static-check.cjs'
       - '.github/workflows/social-auth-check.yml'
   push:
-    branches: [feature/google-apple-social-auth]
+    branches:
+      - feature/google-apple-social-auth
+      - staging/restore-customer-driver-google-passkey-20261206
 
 permissions:
   contents: read
@@ -25,7 +30,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Run social authentication security checks
+      - name: Run Customer and Driver Google/passkey regression checks
         run: node tests/social-auth-static-check.cjs
       - name: Check browser JavaScript syntax
         shell: bash
