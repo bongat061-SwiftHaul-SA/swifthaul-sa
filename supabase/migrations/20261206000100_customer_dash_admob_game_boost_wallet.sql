@@ -45,7 +45,7 @@ begin
     raise exception 'ad_reward_session_already_used';
   end if;
 
-  if s.status <> 'pending' or s.expires_at < now() - interval '10 minutes'
+  if s.status <> 'pending' or s.expires_at < now()
      or s.ad_unit_id <> p_ad_unit_id then
     raise exception 'ad_reward_session_expired';
   end if;
