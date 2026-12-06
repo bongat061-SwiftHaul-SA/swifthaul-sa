@@ -164,7 +164,7 @@
   }
   const review = document.createElement('section');
   review.className = 'booking-review-card';
-  review.innerHTML = '<h3>Delivery summary</h3><dl><div><dt>Pickup</dt><dd data-review-pickup>Not entered</dd></div><div><dt>Drop-off</dt><dd data-review-dropoff>Not entered</dd></div><div><dt>Recipient</dt><dd data-review-recipient>Not entered</dd></div><div><dt>Parcel & vehicle</dt><dd data-review-parcel>Complete parcel details</dd></div><div><dt>Fare</dt><dd data-review-fare>Calculate your route</dd></div><div><dt>Payment</dt><dd data-review-payment>Arrange with dispatch</dd></div></dl><section class="booking-pricing-perks">
+  review.innerHTML = `<h3>Delivery summary</h3><dl><div><dt>Pickup</dt><dd data-review-pickup>Not entered</dd></div><div><dt>Drop-off</dt><dd data-review-dropoff>Not entered</dd></div><div><dt>Recipient</dt><dd data-review-recipient>Not entered</dd></div><div><dt>Parcel & vehicle</dt><dd data-review-parcel>Complete parcel details</dd></div><div><dt>Fare</dt><dd data-review-fare>Calculate your route</dd></div><div><dt>Payment</dt><dd data-review-payment>Arrange with dispatch</dd></div></dl><section class="booking-pricing-perks">
     <h4>Offers & rewards</h4>
     <div class="booking-perk-actions">
       <button type="button" class="booking-perk-button" id="open-voucher-dialog">Dash Rewards voucher</button>
@@ -191,7 +191,7 @@
       <button type="button" id="copy-referral-code" class="booking-perk-primary">Copy my referral code</button>
       <button type="button" id="close-referral-dialog" class="booking-perk-secondary">Close</button>
     </div>
-  </dialog><p class="booking-review-note>Your request is only confirmed after SwiftHaul dispatch accepts it. Payment is not confirmed by submitting this request.</p>';
+  </dialog><p class="booking-review-note>Your request is only confirmed after SwiftHaul dispatch accepts it. Payment is not confirmed by submitting this request.</p>`;
   // Keep the required terms acknowledgement visible on the review step,
   // even though the larger protection card is removed from the booking flow.
   const termsLabel=protection?.querySelector('label:has(#booking-terms-accepted)');
