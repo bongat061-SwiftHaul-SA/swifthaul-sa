@@ -22,7 +22,7 @@ async function initializeAds(){
 }
 async function invoke(action,payload={}){
  const client=window.swiftHaulSupabase;
- if(!client||document.body.dataset.authState!=='authenticated'||document.body.dataset.guestPreview==='true')throw new Error('Sign in to your customer account before earning Dash points.');
+ if(!client||document.body.dataset.authState!=='authenticated'||document.body.dataset.guestPreview==='true')throw new Error('Sign in to your customer account before earning Game Boost Points.');
  const {data,error}=await client.functions.invoke('customer-dash-rewards',{method:'POST',body:{action,...payload}});
  if(error)throw error;if(data?.error)throw new Error(data.error);return data;
 }
@@ -33,7 +33,7 @@ async function verifyReward(sessionId,statusNode,button,counterNode){
  const deadline=Date.now()+45000;
  while(Date.now()<deadline){
   const result=await invoke('check_ad_reward',{session_id:sessionId});
-  if(result.credited){setStatus(statusNode,'Verified! 300 Dash points have been added to your account.');button.disabled=false;button.textContent='Watch another ad · 300 points';document.dispatchEvent(new CustomEvent('swifthaul:refresh-dash-rewards'));await refreshDailyCounter(counterNode);return true;}
+  if(result.credited){setStatus(statusNode,'Verified! 300 Game Boost Points have been added to your game balance.');button.disabled=false;button.textContent='Watch another ad · 300 Game Boost Points';document.dispatchEvent(new CustomEvent('swifthaul:refresh-dash-rewards'));await refreshDailyCounter(counterNode);return true;}
   if(result.status==='expired'||result.status==='rejected')throw new Error('The reward could not be verified. No points were added.');
   await new Promise(resolve=>setTimeout(resolve,2000));
  }
@@ -49,7 +49,7 @@ async function watchReward(button,statusNode,counterNode){
   try{
    await AdMob.prepareRewardVideoAd({adId:TEST_BUILD?GOOGLE_TEST_REWARDED_UNIT:PRODUCTION_REWARDED_UNIT,isTesting:TEST_BUILD,immersiveMode:true,...(sessionId?{ssv:{customData:sessionId}}:{})});
    const reward=await AdMob.showRewardVideoAd();if(!reward)throw new Error('The ad did not return a completed reward.');
-   if(TEST_BUILD){setStatus(statusNode,'Test ad completed successfully. Preview builds do not credit points; production ads award 300 points after Google verifies the callback.');button.textContent='Watch test ad again';button.disabled=false;}
+   if(TEST_BUILD){setStatus(statusNode,'Test ad completed successfully. Preview builds do not credit points; production ads award 300 Game Boost Points after Google verifies the callback.');button.textContent='Watch test ad again';button.disabled=false;}
    else{setStatus(statusNode,'Ad completed. Waiting for Google’s secure reward verification…');await verifyReward(sessionId,statusNode,button,counterNode);}
   }catch(error){
    if(sessionId)await invoke('cancel_ad_reward',{session_id:sessionId}).catch(()=>{});
@@ -65,8 +65,8 @@ function mountRewardButton(panel){
  if(!nativeAndroid()||panel.querySelector('[data-admob-reward-button]'))return;
  const section=document.createElement('section');section.className='driver-dash-ad-reward';
  section.style.cssText='margin:14px 0;padding:14px;border:1px solid rgba(192,192,192,.28);border-radius:16px;background:linear-gradient(135deg,rgba(192,192,192,.12),rgba(255,255,255,.035));display:grid;gap:8px';
- const title=document.createElement('strong');title.textContent=TEST_BUILD?'Try a rewarded ad (preview)':'Earn extra Dash points';
- const copy=document.createElement('p');copy.textContent=TEST_BUILD?'Preview test ad · No points are credited in test builds.':'Watch a complete rewarded video to earn 300 Dash points. Maximum 3 ads per day (900 points).';copy.style.cssText='margin:0;font-size:.88rem;opacity:.82';
+ const title=document.createElement('strong');title.textContent=TEST_BUILD?'Try a rewarded ad (preview)':'Earn Game Boost Points';
+ const copy=document.createElement('p');copy.textContent=TEST_BUILD?'Preview test ad · No points are credited in test builds.':'Watch a complete rewarded video to earn 300 Game Boost Points for in-game assistance only. Maximum 3 ads per day (900 Game Boost Points).';copy.style.cssText='margin:0;font-size:.88rem;opacity:.82';
  const button=document.createElement('button');button.type='button';button.dataset.admobRewardButton='true';button.textContent=TEST_BUILD?'Watch test ad':'Watch ad · Earn 300 points';button.style.cssText='border:0;border-radius:12px;padding:12px 16px;font-weight:800;background:linear-gradient(135deg,#d9dde2,#9ba3ad);color:#111;cursor:pointer';
  const counter=panel.querySelector('[data-ad-reward-counter]')||document.createElement('p');counter.setAttribute('data-ad-reward-counter','');counter.setAttribute('aria-live','polite');counter.style.cssText='margin:0;font-size:.82rem;font-weight:700;opacity:.9';
  const status=document.createElement('p');status.setAttribute('role','status');status.setAttribute('aria-live','polite');status.style.cssText='margin:0;font-size:.82rem;opacity:.85';
