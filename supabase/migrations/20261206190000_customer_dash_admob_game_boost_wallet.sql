@@ -19,6 +19,7 @@ declare
   next_cycle_points integer := 0;
 begin
   if p_session_id is null or nullif(trim(coalesce(p_transaction_id,'')),'') is null
+     or p_ad_unit_id is null
      or p_ad_unit_id not in ('ca-app-pub-3147406245010207/3903796306','ca-app-pub-3147406245010207/6387479095')
      or p_reward_amount <> 300 or p_reward_item <> 'Dash points' then
     raise exception 'invalid_ad_reward_callback';
@@ -139,7 +140,7 @@ declare
   v_used integer;
   v_day_start timestamptz := date_trunc('day', now() at time zone 'Africa/Johannesburg') at time zone 'Africa/Johannesburg';
 begin
-  if p_user_id is null or p_ad_unit_id not in (
+  if p_user_id is null or p_ad_unit_id is null or p_ad_unit_id not in (
     'ca-app-pub-3147406245010207/3903796306',
     'ca-app-pub-3147406245010207/6387479095'
   ) then
