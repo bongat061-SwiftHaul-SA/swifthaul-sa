@@ -9,7 +9,8 @@ Do not use a shared demo key or an unrestricted key in a published app. Create a
 1. In Google Cloud Console, enable **Maps JavaScript API**.
 2. Attach a billing account if Google requires it for the selected project/key. Review the current Maps Platform pricing and usage limits before enabling production traffic.
 3. Under **Application restrictions**, choose **Websites (HTTP referrers)** and add:
-   - `https://bongat061-swifthaul-sa.github.io/*`
+   - `https://bongat061-swifthaul-sa.github.io/*` (isolated GitHub Pages staging)
+   - `https://swifthaul-sa.co.za/*` (official Namhost app domain)
 4. Under **API restrictions**, choose **Restrict key** and allow only:
    - **Maps JavaScript API**
 5. Save the restrictions. Wait for them to take effect, then test the key on the GitHub Pages Customer app.
@@ -27,4 +28,4 @@ window.SWIFTHAUL_GOOGLE_MAPS_API_KEY = 'YOUR_RESTRICTED_BROWSER_KEY';
 
 A browser Maps key is visible to visitors in page source and network requests. That is expected for Maps JavaScript API; HTTP-referrer and API restrictions are the security controls. Never place a service-account credential or server-side secret in this file.
 
-The Customer staging configuration now includes the browser key supplied by the project owner and the configured Map ID. Keep the key restricted to the exact SwiftHaul GitHub Pages HTTP referrer and Maps JavaScript API. Google Maps loading failures fall back to the free map provider.
+The Customer staging configuration now includes the browser key supplied by the project owner and the configured Map ID. Keep the key restricted to the exact SwiftHaul staging and official-domain HTTP referrers and Maps JavaScript API. Do not add broad wildcard domains. Google Maps loading failures fall back to the free map provider.
