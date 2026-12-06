@@ -359,9 +359,10 @@ async function init() {
     else showSignIn();
   } catch (error) {
     console.error('Customer session initialization failed:', error);
-    // A failed restore must still leave a usable sign-in route; never strand
-    // the customer behind a permanent session-restoration interstitial.
-    showSignIn(error?.message || 'We could not verify your saved session. Please sign in again.');
+    // Keep the saved session and offer retry when account validation is temporarily
+    // unavailable (for example, Android resumes while the network is reconnecting).
+    // Only an explicit sign-in action should leave this recovery screen.
+    showSessionRestore(error?.message || 'We could not verify your saved session. Check your connection and retry.', true);
   } finally {
     if (restoreTimer) clearTimeout(restoreTimer);
     restoreTimer = null;
