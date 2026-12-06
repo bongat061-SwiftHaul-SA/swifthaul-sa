@@ -124,6 +124,7 @@
     if(updateUrl) history.pushState({page:key},'', '?page='+encodeURIComponent(key));
     nav?.closest('details')?.removeAttribute('open');
     window.scrollTo({top:0,behavior:'instant'});
+    if(key==='legal-register') window.swiftHaulLegalRegisterLoad?.();
   }
   nav?.querySelectorAll('a').forEach(link => link.addEventListener('click',event => {
     event.preventDefault(); render(link.dataset.page || 'overview',true);
