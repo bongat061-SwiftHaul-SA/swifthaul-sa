@@ -150,7 +150,8 @@ function observeCustomerOrderUpdates(orders) {
         notifyCustomer('Your driver accepted delivery '+order.waybill+'. Please choose Paystack or cash to continue.');
         window.dispatchEvent(new CustomEvent('swifthaul:dash-notification',{detail:{kind:'driver_accepted',title:'Your driver accepted the delivery',body:'Choose Paystack or cash in your booking to continue.',url:'#ordersContainer',waybill:order.waybill}}));
       }
-      if(previous.offerStatus!=='accepted'&&offerStatus==='accepted')notifyCustomer('Your counter-offer for delivery '+order.waybill+' has been accepted.');
+      if(previous.offerStatus!=='accepted'&&offerStatus==='accepted')notifyCustomer('Your counter-offer for delivery '+order.waybill+' has been accepted. SwiftHaul Admin can now continue with driver assignment.');
+      if(previous.offerStatus==='pending'&&offerStatus==='rejected')notifyCustomer('Your counter-offer for delivery '+order.waybill+' was not accepted. Your original quoted fare remains in effect.');
     }
     next.set(order.waybill,{assigned,accepted,approved,offerStatus});
   }
@@ -220,6 +221,7 @@ function addOrder(order, prepend = false) {
   const waybill = document.createElement('span'); waybill.className = 'waybill'; waybill.textContent = order.waybill;
   const status = document.createElement('span'); status.className = 'status';
   status.textContent = order.refunded_at ? 'REFUNDED' : order.completed_at ? 'COMPLETED'
+    : order.status === 'pending' && order.counter_offer_status === 'pending' ? 'AWAITING ADMIN COUNTER-OFFER DECISION'
     : order.status === 'accepted' ? 'DRIVER ACCEPTED' : order.status === 'assigned' ? 'DRIVER ASSIGNED'
     : order.status === 'picked_up' ? 'PICKED UP' : order.status === 'in_transit' ? 'IN TRANSIT'
     : order.status === 'delivered' ? 'DELIVERED' : order.status === 'cancelled' ? 'CANCELLED'
@@ -499,7 +501,9 @@ form.addEventListener('submit', async event => {
     if (epoch !== accountEpoch) return;
     if (!result.order) throw new Error('Unable to save your booking. Please try again.');
     container.querySelector('.empty')?.remove(); addOrder(result.order, true);
-    report('Booking created. SwiftHaul Admin will assign a driver. You will receive a payment request after the driver accepts.');
+    report(counterSelected
+      ? 'Booking request submitted. Your counter-offer is pending SwiftHaul Admin confirmation. The original fare remains until the offer is accepted. Driver assignment and payment follow after the decision and driver acceptance.'
+      : 'Booking request submitted. SwiftHaul Admin will review and assign a driver. Payment is only actioned after the driver accepts.');
     resetQuote();
   } catch (error) {
     if (epoch!==accountEpoch) return;
