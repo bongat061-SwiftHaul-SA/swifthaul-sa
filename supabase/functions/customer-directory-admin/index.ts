@@ -83,7 +83,7 @@ Deno.serve(async(req:Request)=>{
   const contact:any=customerMap.get(profile.id)||{};
   const history=bookingMap.get(profile.id)||[];
   const last=history[0]||null;
-  return {id:profile.id,full_name:contact.full_name||profile.full_name||"Customer",phone:contact.phone||profile.phone||"",
+  return {id:profile.id,full_name:contact.full_name||profile.full_name||"Customer",phone:contact.phone||profile.phone||"",email:emailMap.get(profile.id)||"",
    account_status:profile.account_status,created_at:profile.created_at,total_bookings:history.length,
    active_bookings:history.filter((x:any)=>["pending","assigned","accepted","picked_up","in_transit"].includes(String(x.status))).length,
    last_booking_at:last?.created_at||null,last_booking_status:last?.status||null,
