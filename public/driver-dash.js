@@ -39,6 +39,7 @@
       </div>
       <div class="driver-dash-stage-picker" data-stage-picker aria-label="Choose an unlocked game stage"></div>
       <div class="driver-dash-stats"><span>Score <strong data-dash-score>0</strong></span><span>Time <strong data-dash-time>60</strong>s</span><span>Best <strong data-dash-best>0</strong></span></div>
+      <div class="driver-dash-boost-strip"><span>🎮 Game Boost Points</span><strong data-game-boost-count>0</strong><small>AdMob rewards · game assistance only</small></div>
       <canvas class="driver-dash-canvas" width="360" height="480" aria-label="Delivery van game. Collect parcels and coins, steer around cars and obstacles."></canvas>
       <p class="driver-dash-message" role="status" aria-live="polite">Tap Start, then steer left and right to collect parcels.</p>
       <div class="driver-dash-controls"><button type="button" data-dash-left aria-label="Steer left">←</button><button type="button" data-dash-start>Start game</button><button type="button" data-dash-right aria-label="Steer right">→</button></div>
@@ -48,10 +49,11 @@
   document.body.append(overlay);
   const canvas=overlay.querySelector('canvas'), ctx=canvas.getContext('2d');
   const stagePicker=overlay.querySelector('[data-stage-picker]');
+  const gameBoostCounter=overlay.querySelector('[data-game-boost-count]');
   const scoreEl=overlay.querySelector('[data-dash-score]'), timeEl=overlay.querySelector('[data-dash-time]'), bestEl=overlay.querySelector('[data-dash-best]');
   const startBtn=overlay.querySelector('[data-dash-start]'), message=overlay.querySelector('.driver-dash-message');
   const rewardsPanel=overlay.querySelector('[data-dash-rewards]'), rewardProgress=overlay.querySelector('[data-reward-progress]'), rewardFill=overlay.querySelector('[data-reward-fill]'), rewardBest=overlay.querySelector('[data-reward-best]'), rewardHistory=overlay.querySelector('[data-reward-history]'), rewardWallet=overlay.querySelector('[data-reward-wallet]');
-  let rewardRoundId=null, rewardEligible=false, rewardSubmitting=false, rewardSummary=null, lifetimeRewardPoints=0, selectedStage=1, maxUnlockedStage=1;
+  let rewardRoundId=null, rewardEligible=false, rewardSubmitting=false, rewardSummary=null, lifetimeRewardPoints=0, gameBoostPoints=0, selectedStage=1, maxUnlockedStage=1;
   const REWARD_TERMS_VERSION='2026-12-05-v1';
   const CASHOUT_TERMS_VERSION='2026-12-06-v1';
   function confirmRewardTerms(action){
@@ -116,8 +118,8 @@
   async function refreshRewards(options={}){
     void refreshAdRewardDailyStatus();
     rewardsPanel.hidden=false;
-    if(!signedInCustomer()){rewardProgress.textContent='Sign in to earn reward points. Guest and offline games are for fun only.';rewardFill.style.width='0%';rewardBest.textContent='Account best score: sign in to view';rewardHistory.textContent='Sign in to see your saved points and available vouchers.';rewardWallet.replaceChildren();return;}
-    try{const {data,error}=await window.swiftHaulSupabase.functions.invoke('customer-dash-rewards',{method:'GET'});if(error)throw error;const previousMilestoneIds=options.previousMilestoneIds||new Set();const newMilestones=options.announceNew?(data.milestones||[]).filter(m=>!previousMilestoneIds.has(m.id)&&[1000,2500,5000].includes(Number(m.milestone_points))):[];rewardSummary=data;const s=data.summary||{};lifetimeRewardPoints=Number(s.lifetime_points||0);const oldUnlockedStage=maxUnlockedStage;maxUnlockedStage=lifetimeRewardPoints>=15000?4:lifetimeRewardPoints>=10000?3:lifetimeRewardPoints>=5000?2:1;if(selectedStage>maxUnlockedStage)selectedStage=maxUnlockedStage;renderStagePicker();if(options.announceNew&&maxUnlockedStage>oldUnlockedStage)showStageUnlock(maxUnlockedStage);const pts=Number(s.cycle_points||0);rewardProgress.textContent='Voucher cycle '+(s.cycle_number||1)+': '+pts.toLocaleString()+' / 5,000 pts · Lifetime '+Number(s.lifetime_points||0).toLocaleString()+' pts · Cash-out: '+Number(s.available_points||0).toLocaleString()+' / 25,000 unused pts';rewardFill.style.width=Math.min(100,pts/50)+'%';rewardBest.textContent='Account best score: '+Number(s.best_score||0).toLocaleString()+' · All-time personal best';const pending=(data.milestones||[]).filter(m=>m.status==='pending');if(pending.length)rewardProgress.textContent+=' · '+pending.length+' earlier milestone(s) under review';rewardHistory.textContent=(data.milestones||[]).slice(0,6).map(m=>m.milestone_points.toLocaleString()+' points: '+(m.status==='approved'?'Ready to claim':m.status==='pending'?'Under review':m.status==='rejected'?'Not approved':m.status==='forfeited'?'Forfeited after cash-out':'Voucher issued')).join('  |  ')||'No reward milestones reached yet.';
+    if(!signedInCustomer()){gameBoostPoints=0;if(gameBoostCounter)gameBoostCounter.textContent='0';rewardProgress.textContent='Sign in to earn reward points. Guest and offline games are for fun only.';rewardFill.style.width='0%';rewardBest.textContent='Account best score: sign in to view';rewardHistory.textContent='Sign in to see your saved points and available vouchers.';rewardWallet.replaceChildren();return;}
+    try{const {data,error}=await window.swiftHaulSupabase.functions.invoke('customer-dash-rewards',{method:'GET'});if(error)throw error;const previousMilestoneIds=options.previousMilestoneIds||new Set();const newMilestones=options.announceNew?(data.milestones||[]).filter(m=>!previousMilestoneIds.has(m.id)&&[1000,2500,5000].includes(Number(m.milestone_points))):[];rewardSummary=data;const s=data.summary||{};lifetimeRewardPoints=Number(s.lifetime_points||0);gameBoostPoints=Number(s.game_boost_points||0);if(gameBoostCounter)gameBoostCounter.textContent=gameBoostPoints.toLocaleString();const oldUnlockedStage=maxUnlockedStage;maxUnlockedStage=lifetimeRewardPoints>=15000?4:lifetimeRewardPoints>=10000?3:lifetimeRewardPoints>=5000?2:1;if(selectedStage>maxUnlockedStage)selectedStage=maxUnlockedStage;renderStagePicker();if(options.announceNew&&maxUnlockedStage>oldUnlockedStage)showStageUnlock(maxUnlockedStage);const pts=Number(s.cycle_points||0);rewardProgress.textContent='Voucher cycle '+(s.cycle_number||1)+': '+pts.toLocaleString()+' / 5,000 pts · Lifetime '+Number(s.lifetime_points||0).toLocaleString()+' pts · Cash-out: '+Number(s.available_points||0).toLocaleString()+' / 25,000 unused pts';rewardFill.style.width=Math.min(100,pts/50)+'%';rewardBest.textContent='Account best score: '+Number(s.best_score||0).toLocaleString()+' · All-time personal best';if(Number(s.best_score||0)>best){best=Number(s.best_score||0);bestEl.textContent=String(best);try{localStorage.setItem('swifthaul-driver-dash-best',String(best));}catch{}}const pending=(data.milestones||[]).filter(m=>m.status==='pending');if(pending.length)rewardProgress.textContent+=' · '+pending.length+' earlier milestone(s) under review';rewardHistory.textContent=(data.milestones||[]).slice(0,6).map(m=>m.milestone_points.toLocaleString()+' points: '+(m.status==='approved'?'Ready to claim':m.status==='pending'?'Under review':m.status==='rejected'?'Not approved':m.status==='forfeited'?'Forfeited after cash-out':'Voucher issued')).join('  |  ')||'No reward milestones reached yet.';
       rewardWallet.replaceChildren();
       if(newMilestones.length)showMilestoneCongratulations(newMilestones);
       const balance=document.createElement('p');balance.textContent='Cash-out and voucher-eligible points: '+Number(s.available_points||0).toLocaleString()+' · Points used: '+Number(s.points_spent||0).toLocaleString();rewardWallet.append(balance);
@@ -233,8 +235,8 @@
     ctx.fillStyle='#f4f6f8';ctx.font='12px system-ui';ctx.fillText('SWIFTHAUL DELIVERY RUN',180,24);
   }
   async function endGame(){
-    running=false;cancelAnimationFrame(raf);startBtn.textContent='Play again';
-    message.textContent='Run complete! You collected '+score+' parcel points.'+(score>best?' New personal best!':'');
+    running=false;cancelAnimationFrame(raf);renderStagePicker();startBtn.textContent='Play again';
+    message.textContent='Run complete! Your final game score is '+score+' points.'+(score>best?' New personal best!':'');
     saveBestIfNeeded();
     if(rewardEligible&&rewardRoundId&&!rewardSubmitting){
       rewardSubmitting=true;
