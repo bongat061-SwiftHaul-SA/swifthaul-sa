@@ -88,10 +88,12 @@ Deno.serve(async(req:Request)=>{
    return reply(200,{ok:true,cancelled:true});
   }
   if(action==="start_ad_reward"){
+   const adUnitId=String(body.ad_unit_id??"ca-app-pub-3147406245010207/3903796306");
+   if(!["ca-app-pub-3147406245010207/3903796306","ca-app-pub-3147406245010207/6387479095"].includes(adUnitId))return reply(400,{error:"invalid_ad_unit"});
    if(admin)return reply(403,{error:"customer_account_required"});
    const {data,error}=await db.rpc("customer_dash_start_ad_reward_session",{
     p_user_id:user.id,
-    p_ad_unit_id:"ca-app-pub-3147406245010207/3903796306"
+    p_ad_unit_id:adUnitId
    });
    if(error){
     const code=String(error.message??"");
