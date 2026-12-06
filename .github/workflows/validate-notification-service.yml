@@ -31,6 +31,8 @@ on:
       - "supabase/migrations/*unified_sms_whatsapp_notification_queue*"
       - "apps/company/public/notification-admin.*"
       - "apps/company/public/index.html"
+      - "apps/company/public/push-notifications.js"
+      - "apps/company/public/sw.js"
       - "apps/company/public/section-pages.js"
       - "tests/notification-service-static-check.cjs"
       - ".github/workflows/validate-notification-service.yml"
@@ -93,6 +95,8 @@ jobs:
       - name: Check dashboard interface syntax
         run: |
           node --check apps/company/public/notification-admin.js
+          node --check apps/company/public/push-notifications.js
+          node --check apps/company/public/sw.js
           node --check apps/company/public/operations.js
           node --check apps/driver/public/operations.js
           node --check apps/driver/public/sos.js
