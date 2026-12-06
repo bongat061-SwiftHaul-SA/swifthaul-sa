@@ -79,7 +79,7 @@ async function showDashBanner(){
 async function hideDashBanner(){
  if(!nativeAndroid())return;
  if(bannerShown)await AdMob.hideBanner().catch(()=>{});
- bannerShown=false;if(bannerClose)bannerClose.hidden=true;
+ if(bannerClose)bannerClose.hidden=true;
 }
 async function resumeDashBanner(){
  if(!nativeAndroid()||bannerDismissed||document.body.dataset.dashGameActive==='true')return;
