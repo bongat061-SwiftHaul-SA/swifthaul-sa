@@ -24,7 +24,9 @@ for (const htmlFile of htmlFiles) {
     try { pathname = decodeURIComponent(raw.split(/[?#]/, 1)[0]); }
     catch { errors.push(`${path.relative(root, htmlFile)}: invalid URL encoding in ${raw}`); continue; }
     if (!pathname) continue;
-    const target = path.resolve(path.dirname(htmlFile), pathname);
+    const target = raw.startsWith('/')
+      ? path.resolve(root, pathname.replace(/^\\/+/, ''))
+      : path.resolve(path.dirname(htmlFile), pathname);
     if (target !== root && !target.startsWith(root + path.sep)) {
       errors.push(`${path.relative(root, htmlFile)}: reference escapes dist/: ${raw}`);
       continue;
