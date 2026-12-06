@@ -19,7 +19,7 @@ declare
   next_cycle_points integer := 0;
 begin
   if p_session_id is null or nullif(trim(coalesce(p_transaction_id,'')),'') is null
-     or p_ad_unit_id <> 'ca-app-pub-3147406245010207/3903796306'
+     or p_ad_unit_id not in ('ca-app-pub-3147406245010207/3903796306','ca-app-pub-3147406245010207/6387479095')
      or p_reward_amount <> 300 or p_reward_item <> 'Dash points' then
     raise exception 'invalid_ad_reward_callback';
   end if;
@@ -122,4 +122,72 @@ $function$;
 revoke all on function public.customer_dash_credit_ad_reward(uuid,text,text,integer,text,bigint,jsonb)
   from public,anon,authenticated;
 grant execute on function public.customer_dash_credit_ad_reward(uuid,text,text,integer,text,bigint,jsonb)
+  to service_role;
+
+
+-- Allow both approved rewarded placements to create a server-tracked session.
+create or replace function public.customer_dash_start_ad_reward_session(
+  p_user_id uuid,
+  p_ad_unit_id text
+) returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_id uuid;
+  v_used integer;
+  v_day_start timestamptz := date_trunc('day', now() at time zone 'Africa/Johannesburg') at time zone 'Africa/Johannesburg';
+begin
+  if p_user_id is null or p_ad_unit_id not in (
+    'ca-app-pub-3147406245010207/3903796306',
+    'ca-app-pub-3147406245010207/6387479095'
+  ) then
+    raise exception 'invalid_ad_reward_request';
+  end if;
+
+  insert into public.customer_dash_rewards(user_id)
+  values (p_user_id) on conflict (user_id) do nothing;
+  perform 1 from public.customer_dash_rewards where user_id = p_user_id for update;
+
+  if exists (
+    select 1 from public.customer_dash_cashouts
+    where user_id = p_user_id and status = 'pending'
+  ) then
+    raise exception 'cashout_pending';
+  end if;
+
+  update public.customer_dash_ad_reward_sessions
+  set status = 'expired'
+  where user_id = p_user_id and status = 'pending' and expires_at <= now();
+
+  select count(*)::integer into v_used
+  from public.customer_dash_ad_reward_sessions
+  where user_id = p_user_id
+    and created_at >= v_day_start
+    and created_at < v_day_start + interval '1 day'
+    and (status = 'verified' or (status = 'pending' and expires_at > now()));
+
+  if v_used >= 3 then
+    raise exception 'daily_ad_reward_limit_reached';
+  end if;
+
+  insert into public.customer_dash_ad_reward_sessions(user_id, ad_unit_id)
+  values (p_user_id, p_ad_unit_id)
+  returning id into v_id;
+
+  return jsonb_build_object(
+    'session_id', v_id,
+    'daily_limit', 3,
+    'used_today', v_used,
+    'remaining_after_start', 2 - v_used,
+    'reward_points', 300,
+    'expires_at', now() + interval '20 minutes'
+  );
+end
+$function$;
+
+revoke all on function public.customer_dash_start_ad_reward_session(uuid,text)
+  from public,anon,authenticated;
+grant execute on function public.customer_dash_start_ad_reward_session(uuid,text)
   to service_role;
