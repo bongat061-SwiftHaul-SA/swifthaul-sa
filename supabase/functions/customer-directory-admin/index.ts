@@ -28,7 +28,7 @@ Deno.serve(async(req:Request)=>{
   const {data:profile,error:profileError}=await admin.from("user_profiles").select("id,full_name,phone,role,account_status,created_at,updated_at").eq("id",customerId).eq("role","customer").maybeSingle();
   if(profileError)return reply(500,{error:"customer_profile_lookup_failed"});
   if(!profile)return reply(404,{error:"customer_not_found"});
-  const [{data:customer,error:customerError},{data:bookings,error:bookingError},{data:userResult,error:userError}]=await Promise.all([
+  const [{data:customer,error:customerError},{data:bookings,error:bookingError,count:bookingCount},{data:userResult,error:userError}]=await Promise.all([
    admin.from("customer_profiles").select("full_name,phone,updated_at").eq("owner_hash",customerId).maybeSingle(),
    admin.from("customer_bookings").select("waybill,pickup,dropoff,vehicle,price,customer_total_cents,voucher_discount_cents,voucher_code,payment_method,payment_source,paid_at,completed_at,scheduled_at,status,created_at,refunded_at,assigned_driver",{count:"exact"}).eq("owner_hash",customerId).order("created_at",{ascending:false}).limit(100),
    admin.auth.admin.getUserById(String(customerId))
