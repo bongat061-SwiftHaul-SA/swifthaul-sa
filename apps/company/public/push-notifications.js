@@ -17,7 +17,7 @@
   }
   function mount(){
     if(document.body.dataset.guestPreview==='true'||!supported())return;
-    const account=document.querySelector('#account-details, #account-settings, [data-account-page], .account-settings');
+    const account=document.querySelector('#settings, #account-details, #account-settings, [data-account-page], .account-settings');
     if(!account)return;
     if(!button){
       const panel=document.createElement('section');
