@@ -479,7 +479,7 @@ form.addEventListener('submit', async event => {
   if (['pickup', 'dropoff', 'recipient'].some(key => !data[key].trim())) { report('Enter pickup, drop-off and recipient details.', true); return; }
   const submit = document.getElementById('submit'); bookingBusy=true; submit.disabled = true; report('Saving your booking…');
   try {
-    const result = await customerApi('POST', {action:'book',terms_accepted:true,terms_version:'2026-11-14-gauteng-vehicle-tariffs',quote_id:acceptedQuote.id,voucher_code:data.voucher_code?.trim()||null,pickup_approach_approved:Number(acceptedQuote.pickupApproach?.fee||0)<=0 || document.getElementById('pickup-approach-approval')?.checked===true,assistance_requested:assistance.requested,assistance_minutes:assistance.minutes,assistance_fee_cents:Math.round(assistance.fee*100),recipient:data.recipient,payment_method:data.payment_method,counter_offer:data.counter_offer || null,scheduled_at:data.scheduled_at ? data.scheduled_at+':00+02:00' : null,return_address:data.return_address || null,return_at:data.return_at ? data.return_at+':00+02:00' : null,pickup_latitude:data.pickup_latitude?Number(data.pickup_latitude):null,pickup_longitude:data.pickup_longitude?Number(data.pickup_longitude):null,pickup_plus_code:data.pickup_plus_code||null,pickup_geohash:data.pickup_geohash||null,dropoff_latitude:data.dropoff_latitude?Number(data.dropoff_latitude):null,dropoff_longitude:data.dropoff_longitude?Number(data.dropoff_longitude):null,dropoff_plus_code:data.dropoff_plus_code||null,dropoff_geohash:data.dropoff_geohash||null});
+    const result = await customerApi('POST', {action:'book',terms_accepted:true,terms_version:'2026-12-06-standard-vat-vehicle-tariffs',quote_id:acceptedQuote.id,voucher_code:data.voucher_code?.trim()||null,pickup_approach_approved:Number(acceptedQuote.pickupApproach?.fee||0)<=0 || document.getElementById('pickup-approach-approval')?.checked===true,assistance_requested:assistance.requested,assistance_minutes:assistance.minutes,assistance_fee_cents:Math.round(assistance.fee*100),recipient:data.recipient,payment_method:data.payment_method,counter_offer:data.counter_offer || null,scheduled_at:data.scheduled_at ? data.scheduled_at+':00+02:00' : null,return_address:data.return_address || null,return_at:data.return_at ? data.return_at+':00+02:00' : null,pickup_latitude:data.pickup_latitude?Number(data.pickup_latitude):null,pickup_longitude:data.pickup_longitude?Number(data.pickup_longitude):null,pickup_plus_code:data.pickup_plus_code||null,pickup_geohash:data.pickup_geohash||null,dropoff_latitude:data.dropoff_latitude?Number(data.dropoff_latitude):null,dropoff_longitude:data.dropoff_longitude?Number(data.dropoff_longitude):null,dropoff_plus_code:data.dropoff_plus_code||null,dropoff_geohash:data.dropoff_geohash||null});
     if (epoch !== accountEpoch) return;
     if (!result.order) throw new Error('Unable to save your booking. Please try again.');
     container.querySelector('.empty')?.remove(); addOrder(result.order, true);
@@ -514,7 +514,7 @@ function downloadPDF(order) {
     if(order.load) {line(`Estimated payload: ${mass(order.load.chargeable)} kg (used for vehicle recommendation)`);line(`Packed dimensions: ${order.load.length} x ${order.load.width} x ${order.load.height} cm; divisor 5000`);if(order.load.callOutFee!=null) {line(`Call-out fee: ${money(order.load.callOutFee)}; distance rate: ${money(order.load.distanceRate)}/km; distance charge: ${money(order.distance_fee)}`);line(`Free loading/offloading window: ${order.load.freeMinutes} minutes`);} else line('Original booking tariff retained; see the saved fare total.');}
     if(order.scheduled_at) line('Requested pickup: '+localTime(order.scheduled_at));
     if(order.return_address) line('Return request (separate quote, excluded from total): '+order.return_address+(order.return_at?' at '+localTime(order.return_at):''));
-    line(`Acceptance PIN: ${order.pin}`); line(`Delivery fare: ${money(order.price)} ZAR`); if(Number(order.voucher_discount_cents||0)>0)line(`Dash Rewards voucher ${order.voucher_code}: −${money(Number(order.voucher_discount_cents)/100)} ZAR (funded by SwiftHaul)`); line(`Customer total payable: ${money(order.customer_total_cents==null?order.price:Number(order.customer_total_cents)/100)} ZAR`, 13);
+    line(`Acceptance PIN: ${order.pin}`); line(`Delivery fare: ${money(order.price)} ZAR`); if(Number(order.voucher_discount_cents||0)>0)line(`Dash Rewards voucher ${order.voucher_code}: −${money(Number(order.voucher_discount_cents)/100)} ZAR (funded by SwiftHaul)`); if(Number(order.load?.platformFeeCents||0)>0)line(`SwiftHaul platform fee: ${money(Number(order.load.platformFeeCents)/100)} ZAR`); if(Number(order.load?.vatCents||0)>0)line(`VAT (15%): ${money(Number(order.load.vatCents)/100)} ZAR`); line(`Customer total payable: ${money(order.customer_total_cents==null?order.price:Number(order.customer_total_cents)/100)} ZAR`, 13);
     line('Payment option: '+(order.payment_method==='cash'?'Cash requested':'Arrange with dispatch'));
     if(order.counter_offer)line('Counteroffer: '+money(order.counter_offer)+'; status: '+order.counter_offer_status+(order.counter_offer_status==='pending'?'. Original fare remains pending company approval.':'.'));
     line('Payment status: '+(order.paid_at?'Confirmed via '+order.payment_source:order.payment_source==='pay_later'?'Pay later; repayment due':'Not confirmed'));
@@ -582,7 +582,7 @@ calculateButton.addEventListener('click', async () => {
       : 'No matching online drivers are currently visible within 30 km of this pickup. Dispatch will still search for a driver after booking.';
     document.getElementById('quote-result').hidden=false;
     document.getElementById('quote-distance').textContent=`${km(route.distance)} km`;
-    document.getElementById('quote-price').textContent=money(currentQuote.price);
+    document.getElementById('quote-price').textContent=money(Number(currentQuote.customerTotalCents||0)/100);
     const approach=currentQuote.pickupApproach||{fee:0,distanceMeters:0,driverMatched:false};
     const approachBox=document.getElementById('pickup-approach-box');
     const approachMessage=document.getElementById('pickup-approach-message');
@@ -606,16 +606,19 @@ calculateButton.addEventListener('click', async () => {
       : 'Route and fare calculated. Driver availability will be checked when dispatch receives your booking.';
     approachApproval.onchange=updateBookButton;
 
-    document.getElementById('priceBadge').textContent=money(currentQuote.price);
-    document.getElementById('quote-band').textContent=`Indicative Gauteng tariff · VAT excluded · ${currentQuote.freeMinutes} minutes loading/offloading included.`;
+    document.getElementById('priceBadge').textContent=money(Number(currentQuote.customerTotalCents||0)/100);
+    document.getElementById('quote-band').textContent=`SwiftHaul staging tariff · R60 platform fee included · 15% VAT calculated on delivery fare plus platform fee.`;
     document.getElementById('quote-locations').textContent=`Pickup: ${route.pickup.label}. Drop-off: ${route.dropoff.label}.`;
     document.getElementById('truck-route-note').hidden=currentQuote.vehicle!=='truck';
-    document.getElementById('quote-load').textContent=`${currentQuote.load.truckClass} selected · Estimated payload ${mass(currentQuote.load.chargeable)} kg. Vehicle recommendation uses item weight and packed dimensions; no separate weight fee applies.`;
+    document.getElementById('quote-load').textContent=`${currentQuote.load.truckClass} selected · Item details are used for dispatch context; the fare is calculated from vehicle class and mapped road distance.`;
     document.getElementById('fare-callout').textContent=money(currentQuote.callOutFee);
     document.getElementById('fare-rate').textContent=money(currentQuote.distanceRate)+'/km';
     document.getElementById('fare-distance').textContent=money(currentQuote.distanceFee);
+    document.getElementById('fare-delivery').textContent=money(currentQuote.price);
+    document.getElementById('fare-platform').textContent=money(currentQuote.platformFee);
+    document.getElementById('fare-vat').textContent=money(currentQuote.vat);
+    document.getElementById('fare-total').textContent=money(Number(currentQuote.customerTotalCents||0)/100);
     document.getElementById('fare-window').textContent=currentQuote.freeMinutes+' minutes included';
-    document.getElementById('fare-vat').textContent='Excluded';
     const directions=new URL('https://www.google.com/maps/dir/');directions.search=new URLSearchParams({api:'1',origin:data.pickup,destination:data.dropoff,travelmode:'driving'}).toString();
     document.getElementById('quote-directions').href=directions.href;
     const note=document.getElementById('quote-map-note');note.textContent='Planned road route. Live driver location is not included.';
