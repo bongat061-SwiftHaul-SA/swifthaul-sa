@@ -1,8 +1,4 @@
--- Keep Google rewarded-ad points in a separate gameplay-only wallet.
--- They must never enter lifetime/available Dash Rewards balances, vouchers, or cash-out eligibility.
-alter table public.customer_dash_rewards
-  add column if not exists game_boost_points integer not null default 0
-  check (game_boost_points >= 0);
+-- Google-verified rewarded ads credit the customer's eligible Dash Rewards balance.
 
 create or replace function public.customer_dash_credit_ad_reward(
   p_session_id uuid,
@@ -39,7 +35,7 @@ begin
       select * into p from public.customer_dash_rewards where user_id = s.user_id;
       return jsonb_build_object(
         'ok',true,'already_credited',true,'points_credited',0,
-        'game_boost_points',p.game_boost_points
+        'available_points',p.available_points
       );
     end if;
     raise exception 'ad_reward_session_already_used';
@@ -69,7 +65,9 @@ begin
   end if;
 
   update public.customer_dash_rewards
-  set game_boost_points = game_boost_points + 300,
+  set lifetime_points = lifetime_points + 300,
+      cycle_points = cycle_points + 300,
+      available_points = available_points + 300,
       updated_at = now()
   where user_id = s.user_id
   returning * into p;
@@ -82,7 +80,9 @@ begin
 
   return jsonb_build_object(
     'ok',true,'already_credited',false,'points_credited',300,
-    'game_boost_points',p.game_boost_points
+    'available_points',p.available_points,
+    'lifetime_points',p.lifetime_points,
+    'cycle_points',p.cycle_points
   );
 end
 $function$;
