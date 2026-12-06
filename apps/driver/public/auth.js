@@ -1,4 +1,4 @@
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.105.0';
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './supabase-config.js';
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
@@ -215,6 +215,18 @@ async function sendSignInNotification(session) {
 }
 
 async function validateAccount(session) {
+  const params = new URLSearchParams(window.location.search);
+  const intentId = params.get('driver_signup_intent') || sessionStorage.getItem('swifthaul.driver.signup.intent');
+  if (intentId && session?.access_token) {
+    const { data: claim, error: claimError } = await supabase.functions.invoke('driver-signup-claim', {
+      body: { intent_id: intentId }, headers: { Authorization: 'Bearer ' + session.access_token }
+    });
+    if (claimError || claim?.success !== true) throw new Error(claim?.error || claimError?.message || 'Driver account setup could not be completed. Please restart Driver registration.');
+    sessionStorage.removeItem('swifthaul.driver.signup.intent');
+    params.delete('driver_signup_intent');
+    const cleanUrl = window.location.pathname + (params.toString() ? '?' + params.toString() : '') + window.location.hash;
+    window.history.replaceState({}, '', cleanUrl);
+  }
   const { data, error } = await supabase.functions.invoke('account-me', {
     method: 'GET',
     headers: { Authorization: 'Bearer ' + session.access_token }
@@ -243,6 +255,12 @@ async function validateAccount(session) {
     else if (notificationResult?.success !== true) console.warn('Driver onboarding notifications were not completed.');
   }
   showWorkspace(user);
+  if (app === 'driver' && !user.driverProfile) {
+    const accountRoute = new URL(window.location.href);
+    accountRoute.searchParams.set('page', 'account');
+    window.history.replaceState({}, '', accountRoute.pathname + accountRoute.search + accountRoute.hash);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  }
   await refreshPinPanel(session);
 }
 
@@ -252,6 +270,9 @@ async function openWorkspace() {
   if (error || !session) throw new Error('Please sign in to continue.');
   await validateAccount(session);
 }
+
+
+// Google and biometric/passkey sign-in are temporarily paused. Email/password sign-in remains available.
 
 form.addEventListener('submit', async event => {
   event.preventDefault();
@@ -305,11 +326,16 @@ form.addEventListener('submit', async event => {
       const expiry = new Date(form.elements.licenseExpiry.value + 'T00:00:00');
       if (!Number.isFinite(expiry.getTime()) || expiry <= new Date(new Date().toDateString()))
         throw new Error('Enter a valid licence expiry date in the future.');
+      const { data: intentData, error: intentError } = await supabase.functions.invoke('driver-signup-intent', { body: {} });
+      if (intentError || !intentData?.intent_id) throw new Error(intentData?.error || intentError?.message || 'Secure Driver registration could not start.');
+      const signupRedirect = new URL(window.location.href.split('#')[0]);
+      signupRedirect.searchParams.set('driver_signup_intent', intentData.intent_id);
+      sessionStorage.setItem('swifthaul.driver.signup.intent', intentData.intent_id);
       const { data, error } = await supabase.auth.signUp({
         email,
         password,
         options: {
-          emailRedirectTo: window.location.href.split('#')[0],
+          emailRedirectTo: signupRedirect.toString(),
           data: {
             app_type: 'driver',
             full_name: form.elements.name.value.trim(),
@@ -411,14 +437,26 @@ function showPasswordRecovery() {
   document.body.dataset.authState = 'anonymous';
 }
 
+function readOAuthCallbackError() {
+  const query = new URLSearchParams(window.location.search);
+  const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+  const code = query.get('error_code') || hash.get('error_code') || query.get('error') || hash.get('error');
+  const description = query.get('error_description') || hash.get('error_description');
+  if (code || description) return 'Google sign-in was not completed: ' + (description || code);
+  if (query.has('code') && !query.has('driver_signup_intent')) return 'Google returned to Driver, but the secure signup step was missing. Please restart sign-in.';
+  return '';
+}
+
 async function init() {
   // Capture before getSession(): Supabase may consume the recovery URL fragment.
   const passwordRecoveryCallback = hasPasswordRecoveryCallback();
+  const oauthCallbackError = readOAuthCallbackError();
   setMode('login');
   if (restoreTimer) clearTimeout(restoreTimer);
   if (restoreScreen) restoreScreen.hidden = true;
   restoreTimer = setTimeout(() => { if (workspace.hidden) showSessionRestore(); }, 450);
   try {
+    if (oauthCallbackError) { showSignIn(oauthCallbackError); return; }
     const sessionCheck = supabase.auth.getSession();
     let sessionTimeout;
     const { data: { session }, error } = await Promise.race([

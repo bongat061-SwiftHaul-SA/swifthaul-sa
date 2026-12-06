@@ -125,5 +125,7 @@
  });
  document.addEventListener('account-ready',event=>{active=event.detail?.role==='admin';if(active)load();else status.textContent='Only active Company Admin accounts can view customer records.';});
  document.addEventListener('account-cleared',()=>{active=false;request++;rows=[];list.replaceChildren();detail.hidden=true;status.textContent='';});
+ // The auth module may finish before this deferred page script is evaluated. Recover that race safely; the Edge Function still enforces the active-admin role.
+ if(!document.getElementById('workspace')?.hidden&&document.body.dataset.guestPreview!=='true'){active=true;load();}
  window.swiftHaulCustomerDirectory={load};
 })();

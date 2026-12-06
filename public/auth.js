@@ -1,4 +1,4 @@
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.105.0';
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './supabase-config.js';
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
@@ -211,6 +211,9 @@ async function openWorkspace() {
   if (error || !session) throw new Error('Please sign in to continue.');
   await validateAccount(session);
 }
+
+// Google and biometric/passkey sign-in are temporarily paused. Email/password sign-in remains available.
+
 form.addEventListener('submit', async event => {
   event.preventDefault();
   if (mode === 'signup' && !form.elements.acceptTerms.checked) {
@@ -322,9 +325,20 @@ function showPasswordRecovery() {
   document.body.dataset.authState = 'anonymous';
 }
 
+function readOAuthCallbackError() {
+  const query = new URLSearchParams(window.location.search);
+  const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+  const code = query.get('error_code') || hash.get('error_code') || query.get('error') || hash.get('error');
+  const description = query.get('error_description') || hash.get('error_description');
+  if (code || description) return 'Google sign-in was not completed: ' + (description || code);
+  if (query.has('code')) return 'Google returned to SwiftHaul, but the sign-in session was not established. Please retry; if it repeats, contact support.';
+  return '';
+}
+
 async function init() {
   // Capture before getSession(): Supabase may consume the recovery URL fragment.
   const passwordRecoveryCallback = hasPasswordRecoveryCallback();
+  const oauthCallbackError = readOAuthCallbackError();
   if (restoreTimer) clearTimeout(restoreTimer);
   // Keep the sign-in form hidden while checking the saved session.
   // Showing it first caused a brief sign-in flash before authenticated pages appeared.
@@ -332,6 +346,7 @@ async function init() {
   try {
     setMode('login');
     submit.disabled = true;
+    if (oauthCallbackError) { showSignIn(oauthCallbackError); return; }
     const result = await withTimeout(
       supabase.auth.getSession(),
       12000,
@@ -344,9 +359,10 @@ async function init() {
     else showSignIn();
   } catch (error) {
     console.error('Customer session initialization failed:', error);
-    // A failed restore must still leave a usable sign-in route; never strand
-    // the customer behind a permanent session-restoration interstitial.
-    showSignIn(error?.message || 'We could not verify your saved session. Please sign in again.');
+    // Keep the saved session and offer retry when account validation is temporarily
+    // unavailable (for example, Android resumes while the network is reconnecting).
+    // Only an explicit sign-in action should leave this recovery screen.
+    showSessionRestore(error?.message || 'We could not verify your saved session. Check your connection and retry.', true);
   } finally {
     if (restoreTimer) clearTimeout(restoreTimer);
     restoreTimer = null;

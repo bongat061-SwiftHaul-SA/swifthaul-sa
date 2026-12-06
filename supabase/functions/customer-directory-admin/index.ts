@@ -1,7 +1,8 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.49.1";
+import { corsHeaders as sdkCorsHeaders } from "npm:@supabase/supabase-js@2.105.0/cors";
 
-const headers={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info","Access-Control-Allow-Methods":"GET, POST, OPTIONS","Content-Type":"application/json","Cache-Control":"no-store"};
+const headers={...sdkCorsHeaders,"Access-Control-Allow-Methods":"GET, POST, OPTIONS","Content-Type":"application/json","Cache-Control":"no-store"};
 const reply=(status:number,body:Record<string,unknown>)=>new Response(JSON.stringify(body),{status,headers});
 const uuid=(v:unknown)=>typeof v==="string"&&/^[0-9a-f-]{36}$/i.test(v);
 
@@ -28,7 +29,7 @@ Deno.serve(async(req:Request)=>{
   const {data:profile,error:profileError}=await admin.from("user_profiles").select("id,full_name,phone,role,account_status,created_at,updated_at").eq("id",customerId).eq("role","customer").maybeSingle();
   if(profileError)return reply(500,{error:"customer_profile_lookup_failed"});
   if(!profile)return reply(404,{error:"customer_not_found"});
-  const [{data:customer,error:customerError},{data:bookings,error:bookingError},{data:userResult,error:userError}]=await Promise.all([
+  const [{data:customer,error:customerError},{data:bookings,error:bookingError,count:bookingCount},{data:userResult,error:userError}]=await Promise.all([
    admin.from("customer_profiles").select("full_name,phone,updated_at").eq("owner_hash",customerId).maybeSingle(),
    admin.from("customer_bookings").select("waybill,pickup,dropoff,vehicle,price,customer_total_cents,voucher_discount_cents,voucher_code,payment_method,payment_source,paid_at,completed_at,scheduled_at,status,created_at,refunded_at,assigned_driver",{count:"exact"}).eq("owner_hash",customerId).order("created_at",{ascending:false}).limit(100),
    admin.auth.admin.getUserById(String(customerId))
@@ -83,7 +84,7 @@ Deno.serve(async(req:Request)=>{
   const contact:any=customerMap.get(profile.id)||{};
   const history=bookingMap.get(profile.id)||[];
   const last=history[0]||null;
-  return {id:profile.id,full_name:contact.full_name||profile.full_name||"Customer",phone:contact.phone||profile.phone||"",
+  return {id:profile.id,full_name:contact.full_name||profile.full_name||"Customer",phone:contact.phone||profile.phone||"",email:emailMap.get(profile.id)||"",
    account_status:profile.account_status,created_at:profile.created_at,total_bookings:history.length,
    active_bookings:history.filter((x:any)=>["pending","assigned","accepted","picked_up","in_transit"].includes(String(x.status))).length,
    last_booking_at:last?.created_at||null,last_booking_status:last?.status||null,

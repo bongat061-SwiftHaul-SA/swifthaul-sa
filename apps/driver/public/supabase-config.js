@@ -4,7 +4,8 @@ const isNetlifyStagingPreview = typeof window !== 'undefined' && window.location
 const isGitHubPagesStagingPreview = typeof window !== 'undefined' &&
   window.location.hostname === 'bongat061-swifthaul-sa.github.io' &&
   window.location.pathname.startsWith('/swifthaul-sa-preview/');
-const isStagingPreview = isNetlifyStagingPreview || isGitHubPagesStagingPreview;
+const isSwiftHaulDomainDriverTest = typeof window !== 'undefined' && window.location.hostname === 'swifthaul-sa.co.za';
+const isStagingPreview = isNetlifyStagingPreview || isGitHubPagesStagingPreview || isSwiftHaulDomainDriverTest;
 export const SUPABASE_URL = isStagingPreview
   ? 'https://tagkbropgzthsbjlhyvz.supabase.co'
   : 'https://jikstpnvsdjhcibtjilp.supabase.co';
