@@ -703,31 +703,32 @@ function previewLoad(){
 previewLoad();
 
 function syncPaymentPreferenceButtons(){
-  const selected=form.querySelector('[name="payment_preference"]:checked')?.value||'paystack';
+  const value=form.querySelector('#payment-preference-value');
+  const selected=value?.value||'paystack';
   form.querySelectorAll('[data-payment-value]').forEach(button=>{
     const active=button.dataset.paymentValue===selected;
     button.classList.toggle('is-selected',active);
     button.setAttribute('aria-pressed',String(active));
-    const radio=form.querySelector('[name="payment_preference"][value="'+button.dataset.paymentValue+'"]');
-    button.disabled=!!radio?.disabled;
+    button.disabled=button.dataset.paymentValue==='cash'&&!cashPaymentEligible();
   });
 }
+function cashPaymentEligible(){
+  const distance=Number(currentQuote?.route?.distance);
+  return Number.isFinite(distance)&&distance<12000;
+}
 form.querySelectorAll('[data-payment-value]').forEach(button=>button.addEventListener('click',()=>{
-  const radio=form.querySelector('[name="payment_preference"][value="'+button.dataset.paymentValue+'"]');
-  if(!radio||radio.disabled)return;
-  radio.checked=true;
-  radio.dispatchEvent(new Event('change',{bubbles:true}));
+  if(button.disabled)return;
+  const value=form.querySelector('#payment-preference-value');
+  if(value)value.value=button.dataset.paymentValue;
   syncPaymentPreferenceButtons();
+  updateBookButton();
 }));
 function updatePaymentOptions(){
   const distance=currentQuote?.route.distance;
   const counterEligible=Number.isFinite(distance)&&distance<24000;
-  const cashOption=document.getElementById('cash-payment-preference');
   const cashEligible=Number.isFinite(distance)&&distance<12000;
-  if(cashOption){
-    cashOption.disabled=!cashEligible;
-    if(!cashEligible&&cashOption.checked)form.querySelector('[name=payment_preference][value=paystack]').checked=true;
-  }
+  const preferenceValue=form.querySelector('#payment-preference-value');
+  if(preferenceValue&&!cashEligible&&preferenceValue.value==='cash')preferenceValue.value='paystack';
   document.getElementById('cash-payment-option').disabled=true;
   document.getElementById('wallet-payment-option').disabled=true;
   form.elements.payment_method.value='dispatch';
@@ -766,19 +767,7 @@ document.addEventListener('click',async event=>{
   if(button.dataset.closeBookingDialog){close(button.dataset.closeBookingDialog);return;}
   if(button.id==='open-voucher-dialog'){open('booking-voucher-dialog');return;}
   if(button.id==='close-voucher-dialog'){close('booking-voucher-dialog');return;}
-  if(button.id==='open-referral-dialog'){
-    const ownCode=document.getElementById('booking-referral-own-code');
-    if(ownCode)ownCode.textContent=customerReferralCode?'Your code: '+customerReferralCode:'Your referral code is not available yet. Reload your account or contact support.';
-    open('booking-referral-dialog');return;
-  }
-  if(button.id==='close-referral-dialog'){close('booking-referral-dialog');return;}
-  if(button.id==='copy-referral-code'){
-    if(!customerReferralCode){report('Your referral code is not available yet.',true);return;}
-    try{await navigator.clipboard.writeText(customerReferralCode);report('Referral code copied. Share it with a new SwiftHaul customer.');}
-    catch{report('Copy is unavailable on this browser. Your code is '+customerReferralCode,true);}
-    return;
-  }
-  if(button.id==='remove-voucher-preview'){
+if(button.id==='remove-voucher-preview'){
     const input=form.querySelector('[name=voucher_code]');if(input)input.value='';
     renderVoucherPricing(null);
     const status=document.getElementById('booking-perk-status');if(status)status.textContent='Voucher removed. Your original quote total is restored.';
