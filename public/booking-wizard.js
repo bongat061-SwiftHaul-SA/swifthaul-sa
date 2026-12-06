@@ -164,7 +164,34 @@
   }
   const review = document.createElement('section');
   review.className = 'booking-review-card';
-  review.innerHTML = '<h3>Delivery summary</h3><dl><div><dt>Pickup</dt><dd data-review-pickup>Not entered</dd></div><div><dt>Drop-off</dt><dd data-review-dropoff>Not entered</dd></div><div><dt>Recipient</dt><dd data-review-recipient>Not entered</dd></div><div><dt>Parcel & vehicle</dt><dd data-review-parcel>Complete parcel details</dd></div><div><dt>Fare</dt><dd data-review-fare>Calculate your route</dd></div><div><dt>Payment</dt><dd data-review-payment>Arrange with dispatch</dd></div></dl><label class="booking-voucher-field">Dash Rewards voucher code<input type="text" name="voucher_code" maxlength="40" autocomplete="off" placeholder="Enter your redeemed voucher code"><small>Valid on delivery quotes of R200 or more, before discount. One use per voucher.</small></label><p class="booking-review-note>Your request is only confirmed after SwiftHaul dispatch accepts it. Payment is not confirmed by submitting this request.</p>';
+  review.innerHTML = '<h3>Delivery summary</h3><dl><div><dt>Pickup</dt><dd data-review-pickup>Not entered</dd></div><div><dt>Drop-off</dt><dd data-review-dropoff>Not entered</dd></div><div><dt>Recipient</dt><dd data-review-recipient>Not entered</dd></div><div><dt>Parcel & vehicle</dt><dd data-review-parcel>Complete parcel details</dd></div><div><dt>Fare</dt><dd data-review-fare>Calculate your route</dd></div><div><dt>Payment</dt><dd data-review-payment>Arrange with dispatch</dd></div></dl><section class="booking-pricing-perks">
+    <h4>Offers & rewards</h4>
+    <div class="booking-perk-actions">
+      <button type="button" class="booking-perk-button" id="open-voucher-dialog">Dash Rewards voucher</button>
+      <button type="button" class="booking-perk-button booking-perk-secondary" id="open-referral-dialog">Referral code</button>
+    </div>
+    <p class="booking-perk-status" id="booking-perk-status" role="status" aria-live="polite">Add a redeemed voucher to preview its discount. Referral rewards are wallet credits, not an instant fare discount.</p>
+  </section>
+  <dialog class="booking-perk-dialog" id="booking-voucher-dialog" aria-labelledby="booking-voucher-title">
+    <h4 id="booking-voucher-title">Apply a Dash Rewards voucher</h4>
+    <p>Enter a voucher already redeemed in Dash Rewards. It is checked against your account and is not reserved until you submit the booking.</p>
+    <label>Voucher code<input type="text" name="voucher_code" maxlength="40" autocomplete="off" placeholder="Enter redeemed voucher code"></label>
+    <div class="booking-voucher-preview" id="booking-voucher-preview" aria-live="polite">Calculate your route first. Vouchers require a delivery fare of at least R200.</div>
+    <div class="booking-perk-dialog-actions">
+      <button type="button" id="apply-voucher-preview" class="booking-perk-primary">Check & apply</button>
+      <button type="button" id="remove-voucher-preview" class="booking-perk-secondary">Remove voucher</button>
+      <button type="button" id="close-voucher-dialog" class="booking-perk-secondary">Close</button>
+    </div>
+  </dialog>
+  <dialog class="booking-perk-dialog" id="booking-referral-dialog" aria-labelledby="booking-referral-title">
+    <h4 id="booking-referral-title">SwiftHaul referral rewards</h4>
+    <p>Referral rewards are credited to the SwiftHaul wallet after a referred new customer completes their first paid delivery. They do not reduce this booking's fare immediately.</p>
+    <p class="booking-referral-own-code" id="booking-referral-own-code">Your referral code is loading…</p>
+    <div class="booking-perk-dialog-actions">
+      <button type="button" id="copy-referral-code" class="booking-perk-primary">Copy my referral code</button>
+      <button type="button" id="close-referral-dialog" class="booking-perk-secondary">Close</button>
+    </div>
+  </dialog><p class="booking-review-note>Your request is only confirmed after SwiftHaul dispatch accepts it. Payment is not confirmed by submitting this request.</p>';
   // Keep the required terms acknowledgement visible on the review step,
   // even though the larger protection card is removed from the booking flow.
   const termsLabel=protection?.querySelector('label:has(#booking-terms-accepted)');
