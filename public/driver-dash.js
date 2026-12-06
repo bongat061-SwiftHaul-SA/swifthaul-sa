@@ -245,7 +245,7 @@
     }
     if(rewardSaved){
       for(let remaining=10;remaining>0;remaining--){
-        message.textContent='Calculating your Dash Rewards… '+remaining+'s · '+rewardPoints.toLocaleString()+' points earned'+(streakBonus>0?' · +'+streakBonus+' streak bonus':'');
+        message.textContent='Calculating your Dash Rewards… '+remaining+'s · '+rewardPoints.toLocaleString()+' total points saved'+(streakBonus>0?' · includes +'+streakBonus+' streak bonus':'');
         await new Promise(resolve=>setTimeout(resolve,1000));
       }
       message.textContent='Your round is complete. '+rewardPoints.toLocaleString()+' Dash Rewards points have been saved.';
