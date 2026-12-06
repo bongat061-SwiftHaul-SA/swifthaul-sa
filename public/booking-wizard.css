@@ -366,3 +366,26 @@ body[data-app="customer"] #booking-form .booking-referral-own-code{
  body[data-app="customer"] #booking-form .booking-perk-actions{grid-template-columns:1fr}
  body[data-app="customer"] #booking-form .booking-perk-dialog{padding:16px}
 }
+
+/* Ensure the booking-step quote action remains prominent after the wizard relocates it. */
+body[data-app="customer"] #booking-form .booking-step #calculate-route{
+  display:block!important;width:100%!important;min-height:52px!important;margin:4px 0!important;
+  border:1px solid #f4f7fa!important;border-radius:13px!important;
+  background:linear-gradient(180deg,#f8fafc,#cbd4de)!important;color:#111820!important;
+  font-size:13px!important;font-weight:850!important;letter-spacing:.01em!important;cursor:pointer
+}
+body[data-app="customer"] #booking-form .booking-step #calculate-route:disabled{opacity:.55;cursor:wait}
+body[data-app="customer"] #booking-form .booking-step #quote-status{min-height:22px;margin:0;color:#b8c3cf;font-size:11px;line-height:1.5}
+@media(max-width:600px){
+ body[data-app="customer"] #booking-form .vehicles{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ body[data-app="customer"] #booking-form .vehicle.vehicle-3d{display:grid!important;grid-template-columns:minmax(0,1fr)!important;align-items:start!important;min-width:0!important;min-height:0!important;overflow:hidden!important}
+ body[data-app="customer"] #booking-form .vehicle-3d-art{box-sizing:border-box;width:100%;min-width:0;min-height:104px;height:104px;margin:0!important;padding:4px 6px;overflow:hidden}
+ body[data-app="customer"] #booking-form .vehicle-3d-art svg{box-sizing:border-box;width:100%!important;max-width:220px;height:100px!important;max-height:100px;object-fit:contain}
+ body[data-app="customer"] #booking-form .vehicle-copy{width:100%;min-width:0;overflow-wrap:anywhere}
+}
+@media(max-width:360px){
+ body[data-app="customer"] #booking-form .vehicles{grid-template-columns:minmax(0,1fr)!important}
+ body[data-app="customer"] #booking-form .vehicle.vehicle-3d{grid-template-columns:112px minmax(0,1fr)!important;align-items:center!important}
+ body[data-app="customer"] #booking-form .vehicle-3d-art{height:94px;min-height:94px}
+ body[data-app="customer"] #booking-form .vehicle-3d-art svg{height:88px!important}
+}
