@@ -17,27 +17,46 @@
   }
   function mount(){
     if(document.body.dataset.guestPreview==='true'||!supported())return;
-    const account=document.querySelector('.topbar .account');
+    const account=document.querySelector('#account-details, #account-settings, [data-account-page], .account-settings');
     if(!account)return;
     if(!button){
+      const panel=document.createElement('section');
+      panel.className='push-alert-settings';
+      panel.setAttribute('aria-labelledby','push-alert-settings-title');
+      panel.style.cssText='margin-top:18px;padding:18px;border:1px solid var(--line,#dfe6e2);border-radius:14px;background:rgba(127,139,153,.06);display:grid;gap:10px';
+      const heading=document.createElement('h3');
+      heading.id='push-alert-settings-title';
+      heading.textContent='Delivery notifications';
+      heading.style.cssText='margin:0;font-size:15px;font-weight:800';
+      const description=document.createElement('p');
+      description.textContent='Manage delivery alerts on this device. Alerts can arrive while SwiftHaul is in the background, subject to browser and device settings.';
+      description.style.cssText='margin:0;font-size:12px;line-height:1.6;color:var(--muted,#87919c)';
+      const actions=document.createElement('div');
+      actions.style.cssText='display:flex;gap:9px;flex-wrap:wrap';
       button=document.createElement('button');
       button.type='button';button.className='quiet push-alert-toggle';
       button.textContent='Enable alerts';
-      button.style.cssText='margin-right:8px;white-space:nowrap';
-      status=document.createElement('span');status.className='push-alert-status';status.setAttribute('role','status');status.setAttribute('aria-live','polite');
       button.addEventListener('click',enable);
       testButton=document.createElement('button');
       testButton.type='button';testButton.className='quiet push-alert-test';
       testButton.textContent='Send test alert';
-      testButton.style.cssText='margin-right:8px;white-space:nowrap';
       testButton.addEventListener('click',sendTest);
-      account.insertBefore(button,account.querySelector('#sign-out')||account.firstChild);
-      account.insertBefore(testButton,account.querySelector('#sign-out')||null);
-      account.append(status);
+      status=document.createElement('p');status.className='push-alert-status';
+      status.setAttribute('role','status');status.setAttribute('aria-live','polite');
+      status.style.cssText='margin:0;font-size:12px;line-height:1.6';
+      actions.append(button,testButton);
+      panel.append(heading,description,actions,status);
+      account.append(panel);
     }
     button.hidden=false;
     testButton.hidden=Notification.permission!=='granted';
-    if(Notification.permission==='granted')button.textContent='Turn on delivery alerts';
+    if(Notification.permission==='granted'){
+      button.textContent='Delivery alerts permitted';
+      status.textContent='Notification permission is allowed on this device. Use Send test alert to confirm delivery.';
+    }else{
+      button.textContent='Enable alerts';
+      if(Notification.permission==='denied')status.textContent='Notifications are blocked in browser settings. Allow them there, then return here.';
+    }
     if(/iPhone|iPad|iPod/i.test(navigator.userAgent)&&!standalone()){
       button.title='On iPhone or iPad, add SwiftHaul to your Home Screen before enabling web push.';
     }
