@@ -16,6 +16,7 @@ as $function$
 declare
   s public.customer_dash_ad_reward_sessions%rowtype;
   p public.customer_dash_rewards%rowtype;
+  next_cycle_points integer := 0;
 begin
   if p_session_id is null or nullif(trim(coalesce(p_transaction_id,'')),'') is null
      or p_ad_unit_id <> 'ca-app-pub-3147406245010207/3903796306'
@@ -64,13 +65,44 @@ begin
     raise exception 'cashout_pending';
   end if;
 
+  next_cycle_points := least(5000, p.cycle_points + 300);
+
   update public.customer_dash_rewards
   set lifetime_points = lifetime_points + 300,
-      cycle_points = cycle_points + 300,
+      cycle_points = next_cycle_points,
       available_points = available_points + 300,
       updated_at = now()
   where user_id = s.user_id
   returning * into p;
+
+  -- Keep voucher milestones in sync when an ad reward crosses a cycle threshold.
+  if next_cycle_points >= 1000 then
+    insert into public.customer_dash_milestones(
+      user_id, cycle_number, milestone_points, reward_cents, status
+    ) values (s.user_id, p.cycle_number, 1000, 1000, 'approved')
+    on conflict (user_id, cycle_number, milestone_points) do nothing;
+  end if;
+
+  if next_cycle_points >= 2500 then
+    insert into public.customer_dash_milestones(
+      user_id, cycle_number, milestone_points, reward_cents, status
+    ) values (s.user_id, p.cycle_number, 2500, 2000, 'approved')
+    on conflict (user_id, cycle_number, milestone_points) do nothing;
+  end if;
+
+  if next_cycle_points >= 5000 then
+    insert into public.customer_dash_milestones(
+      user_id, cycle_number, milestone_points, reward_cents, status
+    ) values (s.user_id, p.cycle_number, 5000, 4000, 'approved')
+    on conflict (user_id, cycle_number, milestone_points) do nothing;
+
+    update public.customer_dash_rewards
+    set cycle_points = 0,
+        cycle_number = cycle_number + 1,
+        updated_at = now()
+    where user_id = s.user_id
+    returning * into p;
+  end if;
 
   update public.customer_dash_ad_reward_sessions
   set status = 'verified', verified_at = now(), transaction_id = p_transaction_id,
