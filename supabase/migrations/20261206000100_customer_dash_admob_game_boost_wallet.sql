@@ -61,6 +61,13 @@ begin
   values (s.user_id) on conflict (user_id) do nothing;
   select * into p from public.customer_dash_rewards where user_id = s.user_id for update;
 
+  if exists (
+    select 1 from public.customer_dash_cashouts
+    where user_id = s.user_id and status = 'pending'
+  ) then
+    raise exception 'cashout_pending';
+  end if;
+
   update public.customer_dash_rewards
   set game_boost_points = game_boost_points + 300,
       updated_at = now()
