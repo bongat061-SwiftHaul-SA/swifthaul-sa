@@ -699,7 +699,9 @@ if (app === 'driver' || app === 'company') {
       const heading = document.createElement('h4');
       heading.textContent = 'Customer counteroffer awaiting your decision';
       const details = document.createElement('p');
-      details.textContent = 'Original fare: ' + money(order.price) + ' · Customer offer: ' + money(order.counter_offer);
+      const previewTotal = Number(order.load?.counterOfferPreview?.customerTotalCents || 0) / 100;
+      details.textContent = 'Original fare: ' + money(order.price) + ' · Customer offer: ' + money(order.counter_offer) +
+        (previewTotal > 0 ? ' · Proposed total incl. platform fee & VAT: ' + money(previewTotal) : '');
       const note = document.createElement('p');
       note.textContent = 'Choose whether to accept the offered fare or keep the original fare. Driver assignment is paused until this decision is saved.';
       const controls = document.createElement('div');
