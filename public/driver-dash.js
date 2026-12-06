@@ -245,7 +245,7 @@
     }
     if(rewardSaved){
       for(let remaining=10;remaining>0;remaining--){
-        message.textContent='Calculating your Dash Rewards… '+remaining+'s · '+rewardPoints.toLocaleString()+' total points saved'+(streakBonus>0?' · includes +'+streakBonus+' streak bonus':'');
+        const countedPoints=Math.floor(rewardPoints*(11-remaining)/10);message.textContent='Counting your Dash Rewards… '+countedPoints.toLocaleString()+' / '+rewardPoints.toLocaleString()+' points · '+remaining+'s remaining'+(streakBonus>0?' · includes +'+streakBonus+' streak bonus':'');
         await new Promise(resolve=>setTimeout(resolve,1000));
       }
       message.textContent='Your round is complete. '+rewardPoints.toLocaleString()+' Dash Rewards points have been saved.';
