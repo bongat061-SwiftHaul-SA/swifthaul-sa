@@ -117,6 +117,7 @@ function placementPrompt(options){
  const watch=document.createElement('button');watch.type='button';watch.textContent=TEST_BUILD?'Watch test ad':'Watch full ad · Earn 300 Dash Rewards points';watch.style.cssText='grid-column:1/-1;border:0;border-radius:12px;padding:13px;font-weight:800;background:linear-gradient(135deg,#d9dde2,#9ba3ad);color:#111';
  const skip=document.createElement('button');skip.type='button';skip.textContent='Skip';skip.style.cssText='grid-column:1/-1;border:1px solid #87919d;border-radius:12px;padding:11px;background:transparent;color:#fff';
  const status=document.createElement('p');status.setAttribute('role','status');status.style.cssText='margin:0;font-size:.84rem;opacity:.85';
+ let promptTimer=null;
  const closePrompt=()=>{if(promptTimer)clearInterval(promptTimer);modal.remove();placementOpen=false;const next=placementQueue.shift();if(next)setTimeout(()=>placementPrompt(next),0);};
  watch.addEventListener('click',async()=>{if(promptTimer)clearInterval(promptTimer);watch.disabled=true;skip.disabled=true;await watchReward(watch,status,counter,{format});if(status.textContent.startsWith('Verified!')||status.textContent.startsWith('Test ad completed successfully'))closePrompt();else skip.disabled=false;});
  skip.addEventListener('click',closePrompt);
