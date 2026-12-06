@@ -9,7 +9,13 @@
     .swift-terms-dialog-head strong{font-size:14px;letter-spacing:.02em}
     .swift-terms-dialog-close{width:40px;height:40px;flex:0 0 40px;border:1px solid #758294;border-radius:50%;background:#202b39;color:#fff;font-size:28px;line-height:1;cursor:pointer}
     .swift-terms-dialog-content{max-height:calc(min(88dvh,900px) - 68px);overflow:auto;padding:10px 18px 24px}
-    .swift-terms-dialog-content .terms-page{max-width:100%;margin:0 auto;padding:14px 4px 28px;color:inherit}
+    .swift-terms-dialog-content{background:#0c1521!important;color:#eef3f8!important}
+    .swift-terms-dialog-content .terms-page{max-width:100%;margin:0 auto;padding:14px 4px 28px;color:#eef3f8!important;background:#0c1521!important}
+    .swift-terms-dialog-content .terms-page *{color:#e6edf5!important}
+    .swift-terms-dialog-content .terms-page h1,.swift-terms-dialog-content .terms-page h2,.swift-terms-dialog-content .terms-page h3,.swift-terms-dialog-content .terms-page strong{color:#fff!important}
+    .swift-terms-dialog-content .terms-page a{color:#9ce8f5!important;text-decoration:underline!important}
+    .swift-terms-dialog-content .terms-page .panel{background:#172536!important;border:1px solid #52647a!important;border-radius:14px!important;padding:16px!important}
+    .swift-terms-dialog-content .terms-page table,.swift-terms-dialog-content .terms-page th,.swift-terms-dialog-content .terms-page td{background:#142132!important;color:#e6edf5!important;border-color:#42546a!important}
     .swift-terms-dialog-content h1,.swift-terms-dialog-content h2,.swift-terms-dialog-content h3{color:#fff}
     .swift-terms-dialog-content p,.swift-terms-dialog-content li{line-height:1.7}
     .swift-terms-dialog-content a{color:#dce7f3}
