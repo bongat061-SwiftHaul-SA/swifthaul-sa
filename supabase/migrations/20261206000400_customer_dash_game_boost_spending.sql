@@ -41,7 +41,15 @@ begin
   end if;
 
   select * into r from public.customer_dash_rewards where user_id=p_user_id for update;
-  if not found or coalesce(r.game_boost_points,0)<expected then
+  if not found then raise exception 'insufficient_game_boost_points'; end if;
+  -- Recheck idempotency after taking the wallet lock to serialize simultaneous retries.
+  select * into spend from public.customer_dash_game_boost_spends
+    where user_id=p_user_id and request_id=p_request_id;
+  if found then
+    return jsonb_build_object('ok',true,'already_spent',true,'points_spent',spend.points_spent,
+      'game_boost_points',coalesce(r.game_boost_points,0));
+  end if;
+  if coalesce(r.game_boost_points,0)<expected then
     raise exception 'insufficient_game_boost_points';
   end if;
 
