@@ -1,4 +1,10 @@
 -- Extend authenticated Driver Dash rounds to support 60-second gameplay scoring.
+-- Later stages can score up to 20 per collected item; keep the table check aligned with the RPC.
+alter table public.customer_dash_rounds
+  drop constraint if exists customer_dash_rounds_score_check;
+alter table public.customer_dash_rounds
+  add constraint customer_dash_rounds_score_check
+  check (score is null or (score >= 0 and score <= 3200));
 create or replace function public.customer_dash_submit_round(
   p_user_id uuid,
   p_round_id uuid,
@@ -19,7 +25,7 @@ declare
   earned integer := 0;
   next_cycle_points integer := 0;
 begin
-  if p_user_id is null or p_round_id is null or p_score is null or p_score < 0 or p_score > 1200 then
+  if p_user_id is null or p_round_id is null or p_score is null or p_score < 0 or p_score > 3200 then
     raise exception 'score_out_of_range';
   end if;
 
