@@ -399,3 +399,85 @@ body[data-app="customer"] #booking-form .booking-step #quote-status{min-height:2
 .booking-perk-button{min-width:0;min-height:44px}
 .booking-perk-status{font-size:12px;line-height:1.55}
 @media(max-width:420px){.booking-perk-actions{grid-template-columns:1fr}.booking-perk-dialog{width:calc(100vw - 20px);padding:20px 14px}}
+
+
+/* Payment preference: clear, accessible button choices (radio inputs remain the form source of truth). */
+body[data-app="customer"] #booking-form .payment-preference-buttons{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0 12px;
+}
+body[data-app="customer"] #booking-form .payment-preference-radio{
+  position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;
+  overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important;
+}
+body[data-app="customer"] #booking-form .payment-preference-button{
+  display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:6px;
+  min-width:0;min-height:82px;padding:14px;border:1px solid #667384;border-radius:14px;
+  background:linear-gradient(145deg,#202b38,#131c27);color:#eaf0f6;text-align:left;cursor:pointer;
+  box-shadow:inset 0 1px 0 #ffffff0b;transition:border-color .18s,background .18s,transform .18s;
+}
+body[data-app="customer"] #booking-form .payment-preference-button .payment-preference-button-title{font-size:15px;font-weight:850;color:#f7f9fb}
+body[data-app="customer"] #booking-form .payment-preference-button .payment-preference-button-detail{font-size:10px;line-height:1.45;color:#b8c4d1}
+body[data-app="customer"] #booking-form .payment-preference-button.is-selected{
+  border:2px solid #e2e8ef;background:linear-gradient(145deg,#354252,#202a36);
+  box-shadow:0 0 0 3px #dbe4ed20,inset 0 1px 0 #ffffff18;
+}
+body[data-app="customer"] #booking-form .payment-preference-button:focus-visible{outline:3px solid #8bdcf0;outline-offset:3px}
+body[data-app="customer"] #booking-form .payment-preference-button:disabled{opacity:.42;cursor:not-allowed;filter:saturate(.45)}
+@media(max-width:420px){body[data-app="customer"] #booking-form .payment-preference-buttons{gap:8px}body[data-app="customer"] #booking-form .payment-preference-button{min-height:88px;padding:11px}}
+
+/* Review-step terms: high-contrast silver-on-graphite surfaces, visible links and consent copy. */
+body[data-app="customer"] #booking-form .booking-review-consent,
+body[data-app="customer"] #booking-form .booking-general-terms-block{
+  display:grid!important;gap:11px;margin:14px 0;padding:16px!important;
+  border:1px solid #687789!important;border-radius:15px!important;
+  background:linear-gradient(145deg,#202b38,#111a25)!important;color:#f0f4f8!important;
+  box-shadow:inset 0 1px 0 #ffffff0d,0 10px 24px #0003!important;
+}
+body[data-app="customer"] #booking-form .booking-review-consent p,
+body[data-app="customer"] #booking-form .booking-general-terms-block p,
+body[data-app="customer"] #booking-form .booking-general-terms-consent{
+  margin:0!important;color:#e7edf3!important;font-size:12px!important;line-height:1.65!important;
+}
+body[data-app="customer"] #booking-form .booking-terms-link,
+body[data-app="customer"] #booking-form .booking-general-terms-block>a{
+  display:inline-flex!important;align-items:center;justify-content:center;align-self:start;
+  width:fit-content;max-width:100%;min-height:42px;padding:10px 13px!important;
+  border:1px solid #d6dee7!important;border-radius:10px!important;
+  background:linear-gradient(180deg,#f2f5f8,#cbd4de)!important;color:#111923!important;
+  font-size:12px!important;font-weight:850!important;line-height:1.4!important;
+  text-decoration:none!important;overflow-wrap:anywhere;
+}
+body[data-app="customer"] #booking-form .booking-general-terms-consent{
+  display:flex!important;align-items:flex-start!important;gap:11px!important;
+  padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important;
+}
+body[data-app="customer"] #booking-form .booking-general-terms-consent input[type="checkbox"],
+body[data-app="customer"] #booking-form .booking-review-consent input[type="checkbox"]{
+  flex:0 0 20px;width:20px!important;height:20px!important;min-width:20px!important;
+  margin:1px 0 0!important;accent-color:#d9e1e9!important;
+}
+body[data-app="customer"] #booking-form .booking-review-consent label{
+  display:flex!important;align-items:flex-start!important;gap:10px!important;
+  color:#f0f4f8!important;font-size:12px!important;line-height:1.6!important;
+}
+body[data-app="customer"] #booking-form .booking-general-terms-consent:focus-within,
+body[data-app="customer"] #booking-form .booking-review-consent:focus-within{
+  outline:2px solid #8bdcf0;outline-offset:3px;
+}
+.swift-terms-dialog-content .terms-page{background:#0d1622!important;color:#e8eef5!important}
+.swift-terms-dialog-content .terms-page .panel{
+  border:1px solid #3c4c60!important;background:#152131!important;color:#e8eef5!important;
+}
+.swift-terms-dialog-content .terms-page h1,
+.swift-terms-dialog-content .terms-page h2,
+.swift-terms-dialog-content .terms-page h3{color:#f7f9fb!important}
+.swift-terms-dialog-content .terms-page p,
+.swift-terms-dialog-content .terms-page li,
+.swift-terms-dialog-content .terms-page td{color:#d4deea!important}
+.swift-terms-dialog-content .terms-page a{color:#9fe5f2!important}
+@media(max-width:420px){
+  body[data-app="customer"] #booking-form .booking-review-consent,
+  body[data-app="customer"] #booking-form .booking-general-terms-block{padding:13px!important}
+  body[data-app="customer"] #booking-form .booking-terms-link,
+  body[data-app="customer"] #booking-form .booking-general-terms-block>a{width:100%;box-sizing:border-box}
+}
