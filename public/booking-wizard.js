@@ -173,6 +173,7 @@
     <p class="booking-perk-status" id="booking-perk-status" role="status" aria-live="polite">Add a redeemed voucher to preview its discount. Referral rewards are wallet credits, not an instant fare discount.</p>
   </section>
   <dialog class="booking-perk-dialog" id="booking-voucher-dialog" aria-labelledby="booking-voucher-title">
+    <button type="button" class="booking-perk-dialog-close" data-close-booking-dialog="booking-voucher-dialog" aria-label="Close voucher window">×</button>
     <h4 id="booking-voucher-title">Apply a Dash Rewards voucher</h4>
     <p>Enter a voucher already redeemed in Dash Rewards. It is checked against your account and is not reserved until you submit the booking.</p>
     <label>Voucher code<input type="text" name="voucher_code" maxlength="40" autocomplete="off" placeholder="Enter redeemed voucher code"></label>
@@ -184,8 +185,9 @@
     </div>
   </dialog>
   <dialog class="booking-perk-dialog" id="booking-referral-dialog" aria-labelledby="booking-referral-title">
+    <button type="button" class="booking-perk-dialog-close" data-close-booking-dialog="booking-referral-dialog" aria-label="Close referral window">×</button>
     <h4 id="booking-referral-title">SwiftHaul referral rewards</h4>
-    <p>Referral rewards are credited to the SwiftHaul wallet after a referred new customer completes their first paid delivery. They do not reduce this booking's fare immediately.</p>
+    <p>Share your code with a new customer. After their first paid delivery is completed and payment is verified, both of you receive promotional wallet credit equal to 15% of that delivery fare. Referral credit is not an instant discount and does not reduce this booking's displayed total.</p>
     <p class="booking-referral-own-code" id="booking-referral-own-code">Your referral code is loading…</p>
     <div class="booking-perk-dialog-actions">
       <button type="button" id="copy-referral-code" class="booking-perk-primary">Copy my referral code</button>
@@ -217,6 +219,9 @@
   const generalCopy=document.createElement('span');generalCopy.textContent='I have read and agree to the SwiftHaul Terms and Conditions, including the pricing and counter-offer rules.';
   const generalLink=document.createElement('a');generalLink.href='terms.html#pricing';generalLink.target='_blank';generalLink.rel='noopener noreferrer';generalLink.textContent='View Terms & Conditions and pricing';
   const generalWrap=document.createElement('div');generalWrap.className='booking-general-terms-block';generalWrap.append(generalLink,generalConsent);generalConsent.append(generalCheckbox,generalCopy);review.append(generalWrap);
+  // Show voucher and referral actions beside the live quote, not hidden until the final review step.
+  const pricingPerks=review.querySelector('.booking-pricing-perks');
+  if(pricingPerks) quote.append(pricingPerks);
   panes[3].append(review,submit,counterSubmit,message);
 
   let active = 0;
