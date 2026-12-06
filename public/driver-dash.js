@@ -49,6 +49,7 @@
   const startBtn=overlay.querySelector('[data-dash-start]'), message=overlay.querySelector('.driver-dash-message');
   const rewardsPanel=overlay.querySelector('[data-dash-rewards]'), rewardProgress=overlay.querySelector('[data-reward-progress]'), rewardFill=overlay.querySelector('[data-reward-fill]'), rewardBest=overlay.querySelector('[data-reward-best]'), rewardHistory=overlay.querySelector('[data-reward-history]'), rewardWallet=overlay.querySelector('[data-reward-wallet]');
   let rewardRoundId=null, rewardEligible=false, rewardSubmitting=false, rewardSummary=null, lifetimeRewardPoints=0, currentStage=1, eligibleScore=0, continueUsed=false, practiceStageOverride=0, nextRunPracticeOnly=false;
+  const gameBoostRequestIds=new Map();
   const REWARD_TERMS_VERSION='2026-12-06-v2';
   function confirmRewardTerms(action){
     return new Promise(resolve=>{
@@ -130,8 +131,10 @@
   }
   async function spendGameBoost(benefit){
     if(!signedInCustomer())throw new Error('Sign in to use Game Boost Points.');
-    const {data,error}=await window.swiftHaulSupabase.functions.invoke('customer-dash-rewards',{body:{action:'spend_game_boost',benefit,request_id:crypto.randomUUID()}});
+    const requestId=gameBoostRequestIds.get(benefit)||crypto.randomUUID();gameBoostRequestIds.set(benefit,requestId);
+    const {data,error}=await window.swiftHaulSupabase.functions.invoke('customer-dash-rewards',{body:{action:'spend_game_boost',benefit,request_id:requestId}});
     if(error)throw error;if(data?.error)throw new Error(data.error);
+    gameBoostRequestIds.delete(benefit);
     const remaining=Number(data.game_boost_points||0);boostEl.textContent=remaining.toLocaleString();return remaining;
   }
   async function refreshRewards(options={}){
@@ -145,7 +148,7 @@
       const boostTitle=document.createElement('strong');boostTitle.textContent='Use Game Boost Points';boostTitle.style.cssText='display:block;margin-top:10px;font-size:13px;color:#eef2f6';rewardWallet.append(boostTitle);
       const boostCopy=document.createElement('p');boostCopy.textContent='These points are for gameplay only. They never count toward vouchers, Dash Rewards or cash-out.';rewardWallet.append(boostCopy);
       const boostActions=document.createElement('div');boostActions.style.cssText='display:grid;grid-template-columns:1fr;gap:8px';
-      const makeBoostButton=(label,cost,benefit,apply)=>{const button=document.createElement('button');button.type='button';button.textContent=label+' · '+cost+' Boost Points';button.style.cssText='min-height:42px;padding:10px 12px;border:1px solid #687585;border-radius:11px;background:#26313d;color:#f5f6f8;font-weight:750';button.disabled=boostPoints<cost;button.addEventListener('click',async()=>{button.disabled=true;try{if((benefit==='score_100'||benefit==='continue_20')&&!running)throw new Error('Start a run before using this boost.');if(benefit==='continue_20'&&continueUsed)throw new Error('Continue can be used only once per run.');await spendGameBoost(benefit);apply();message.textContent=label+' activated.';await refreshRewards();}catch(error){message.textContent=error?.message||'Unable to use Game Boost Points.';button.disabled=false;}});boostActions.append(button);};
+      const makeBoostButton=(label,cost,benefit,apply)=>{const button=document.createElement('button');button.type='button';button.textContent=label+' · '+cost+' Boost Points';button.style.cssText='min-height:42px;padding:10px 12px;border:1px solid #687585;border-radius:11px;background:#26313d;color:#f5f6f8;font-weight:750';button.disabled=boostPoints<cost||(benefit==='skip_stage'&&lifetimeRewardPoints>=15000);button.addEventListener('click',async()=>{button.disabled=true;try{if(benefit==='skip_stage'&&(currentStage>=4||lifetimeRewardPoints>=15000))throw new Error('You have already reached the final permanent stage.');if((benefit==='score_100'||benefit==='continue_20')&&!running)throw new Error('Start a run before using this boost.');if(benefit==='continue_20'&&continueUsed)throw new Error('Continue can be used only once per run.');await spendGameBoost(benefit);apply();message.textContent=label+' activated.';await refreshRewards();}catch(error){message.textContent=error?.message||'Unable to use Game Boost Points.';button.disabled=false;}});boostActions.append(button);};
       makeBoostButton('Add 100 game score',100,'score_100',()=>{if(!running)throw new Error('Start a run before adding game score.');score=Math.min(3200,score+100);scoreEl.textContent=String(score);saveBestIfNeeded();});
       makeBoostButton('Continue · add 20 seconds',150,'continue_20',()=>{if(!running)throw new Error('Use Continue while a run is active.');if(continueUsed)throw new Error('Continue can be used only once per run.');continueUsed=true;frame=Math.max(0,frame-20000);timeEl.textContent=String(Math.max(0,Math.ceil((60000-frame)/1000)));});
       makeBoostButton('Skip to the next practice stage',300,'skip_stage',()=>{if(running){running=false;cancelAnimationFrame(raf);rewardRoundId=null;rewardEligible=false;}practiceStageOverride=Math.min(4,currentStage+1);nextRunPracticeOnly=true;void start();});
