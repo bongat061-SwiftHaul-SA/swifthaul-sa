@@ -190,12 +190,10 @@
       try{
         let features=resultCache.get(cacheKey);
         if(!features){
-          let googleSearchError=null;
           try{
             features=await googlePlacesSearch(query,activeController.signal);
           }catch(error){
             if(error.name==='AbortError'||activeController.signal.aborted)throw error;
-            googleSearchError=error;
             features=null;
           }
           const fromGoogle=features!==null;
