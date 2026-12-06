@@ -2,6 +2,8 @@ import { Capacitor } from '@capacitor/core';
 import { AdMob, AdmobConsentStatus, BannerAdPluginEvents, BannerAdPosition, BannerAdSize } from '@capacitor-community/admob';
 const PRODUCTION_REWARDED_UNIT='ca-app-pub-3147406245010207/3903796306';
 const GOOGLE_TEST_REWARDED_UNIT='ca-app-pub-3940256099942544/5224354917';
+const PRODUCTION_REWARDED_INTERSTITIAL_UNIT='ca-app-pub-3147406245010207/6387479095';
+const GOOGLE_TEST_REWARDED_INTERSTITIAL_UNIT='ca-app-pub-3940256099942544/5354046379';
 const PRODUCTION_BANNER_UNIT='ca-app-pub-3147406245010207/4727978728';
 const GOOGLE_TEST_BANNER_UNIT='ca-app-pub-3940256099942544/6300978111';
 const TEST_BUILD=__SWIFTHAUL_AD_TEST_MODE__;
@@ -40,15 +42,19 @@ async function verifyReward(sessionId,statusNode,button,counterNode){
  setStatus(statusNode,'Your ad finished. Google is still confirming the reward; check Dash Rewards again shortly.');
  button.disabled=false;button.textContent='Check reward status';button.dataset.sessionId=sessionId;return false;
 }
-async function watchReward(button,statusNode,counterNode){
+async function watchReward(button,statusNode,counterNode,options={}){
+ const adFormat=options.format==='rewarded-interstitial'?'rewarded-interstitial':'rewarded-video';
+ const productionUnit=adFormat==='rewarded-interstitial'?PRODUCTION_REWARDED_INTERSTITIAL_UNIT:PRODUCTION_REWARDED_UNIT;
+ const testUnit=adFormat==='rewarded-interstitial'?GOOGLE_TEST_REWARDED_INTERSTITIAL_UNIT:GOOGLE_TEST_REWARDED_UNIT;
  if(active)return;active=true;button.disabled=true;
  try{
-  setStatus(statusNode,'Checking ad consent and preparing a rewarded video…');await initializeAds();
+  setStatus(statusNode,'Checking ad consent and preparing your optional rewarded ad…');await initializeAds();
   let sessionId=null;
-  if(!TEST_BUILD){const session=await invoke('start_ad_reward');sessionId=session.session_id||session.ad_reward_session_id;setStatus(counterNode,`${Number(session.used_today||0)+1} of 3 ads used today · ${Math.max(0,2-Number(session.used_today||0))} remaining after this ad is verified`);if(!sessionId)throw new Error('The reward session could not be created. Please try again.');}
+  if(!TEST_BUILD){const session=await invoke('start_ad_reward',{ad_unit_id:productionUnit});sessionId=session.session_id||session.ad_reward_session_id;setStatus(counterNode,`${Number(session.used_today||0)+1} of 3 ads used today · ${Math.max(0,2-Number(session.used_today||0))} remaining after this ad is verified`);if(!sessionId)throw new Error('The reward session could not be created. Please try again.');}
   try{
-   await AdMob.prepareRewardVideoAd({adId:TEST_BUILD?GOOGLE_TEST_REWARDED_UNIT:PRODUCTION_REWARDED_UNIT,isTesting:TEST_BUILD,immersiveMode:true,...(sessionId?{ssv:{customData:sessionId}}:{})});
-   const reward=await AdMob.showRewardVideoAd();if(!reward)throw new Error('The ad did not return a completed reward.');
+   const adOptions={adId:TEST_BUILD?testUnit:productionUnit,isTesting:TEST_BUILD,immersiveMode:true,...(sessionId?{ssv:{customData:sessionId}}:{})};
+   if(adFormat==='rewarded-interstitial')await AdMob.prepareRewardInterstitialAd(adOptions);else await AdMob.prepareRewardVideoAd(adOptions);
+   const reward=adFormat==='rewarded-interstitial'?await AdMob.showRewardInterstitialAd():await AdMob.showRewardVideoAd();if(!reward)throw new Error('The ad did not return a completed reward.');
    if(TEST_BUILD){setStatus(statusNode,'Test ad completed successfully. Preview builds do not credit points; verified production ads award 300 Dash Rewards points.');button.textContent='Watch test ad again';button.disabled=false;}
    else{setStatus(statusNode,'Ad completed. Waiting for Google’s secure reward verification…');await verifyReward(sessionId,statusNode,button,counterNode);}
   }catch(error){
@@ -104,5 +110,41 @@ function mountRewardButton(panel){
  button.addEventListener('click',()=>{if(button.dataset.sessionId){const id=button.dataset.sessionId;button.dataset.sessionId='';button.disabled=true;verifyReward(id,status,button,counter).catch(error=>{setStatus(status,error?.message||'Unable to check reward status.');button.disabled=false;});return;}watchReward(button,status,counter);});
  section.append(title,copy,button,status);const history=panel.querySelector('[data-reward-history]');if(!panel.contains(counter)){if(history)history.insertAdjacentElement('afterend',counter);else panel.append(counter);}counter.insertAdjacentElement('afterend',section);refreshDailyCounter(counter);
 }
-function observeRewards(){observeDashBanner();const observer=new MutationObserver(()=>{const panel=document.querySelector('[data-dash-rewards]');if(panel)mountRewardButton(panel);});observer.observe(document.body,{childList:true,subtree:true});const panel=document.querySelector('[data-dash-rewards]');if(panel)mountRewardButton(panel);}
+
+function placementPrompt({eventName,format,title,copy,countdown=0}){
+ if(!nativeAndroid())return;
+ if(document.querySelector('[data-dash-ad-placement-prompt]'))return;
+ const panel=document.querySelector('[data-dash-rewards]');
+ const counter=panel?.querySelector('[data-ad-reward-counter]')||document.createElement('p');
+ const modal=document.createElement('section');modal.dataset.dashAdPlacementPrompt='true';
+ modal.setAttribute('role','dialog');modal.setAttribute('aria-modal','true');modal.setAttribute('aria-label',title);
+ modal.style.cssText='position:fixed;inset:0;z-index:11000;display:grid;place-items:center;padding:18px;background:rgba(5,10,16,.82);';
+ const card=document.createElement('div');card.style.cssText='width:min(100%,420px);padding:22px;border:1px solid #aeb6c0;border-radius:20px;background:#1c2732;color:#fff;display:grid;gap:12px;box-shadow:0 18px 60px #0009';
+ const heading=document.createElement('h3');heading.textContent=title;heading.style.margin='0';
+ const description=document.createElement('p');description.textContent=copy;description.style.cssText='margin:0;opacity:.88';
+ const timer=document.createElement('p');timer.setAttribute('aria-live','polite');timer.style.cssText='margin:0;font-weight:800;text-align:center;font-size:1.05rem';
+ const actions=document.createElement('div');actions.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:8px';
+ const watch=document.createElement('button');watch.type='button';watch.textContent=TEST_BUILD?'Watch test ad':'Watch full ad · Earn 300 Dash Rewards points';watch.style.cssText='grid-column:1/-1;border:0;border-radius:12px;padding:13px;font-weight:800;background:linear-gradient(135deg,#d9dde2,#9ba3ad);color:#111';
+ const skip=document.createElement('button');skip.type='button';skip.textContent='Skip';skip.style.cssText='grid-column:1/-1;border:1px solid #87919d;border-radius:12px;padding:11px;background:transparent;color:#fff';
+ const status=document.createElement('p');status.setAttribute('role','status');status.style.cssText='margin:0;font-size:.84rem;opacity:.85';
+ watch.addEventListener('click',async()=>{watch.disabled=true;skip.disabled=true;await watchReward(watch,status,counter,{format});});
+ skip.addEventListener('click',()=>modal.remove());
+ actions.append(watch,skip);card.append(heading,description,timer,actions,status);modal.append(card);document.body.append(modal);
+ if(countdown>0){let remaining=countdown;timer.textContent='You can skip · '+remaining+' seconds';const interval=setInterval(()=>{remaining-=1;if(!modal.isConnected){clearInterval(interval);return;}timer.textContent=remaining>0?'You can skip · '+remaining+' seconds':'This optional offer has ended';if(remaining<=0){clearInterval(interval);modal.remove();}},1000);}
+ else timer.textContent='Optional · You can skip and continue playing';
+ skip.focus();
+}
+function observeDashRewardPlacements(){
+ document.addEventListener('swifthaul:dash-round-end',()=>placementPrompt({
+  eventName:'round-end',format:'rewarded-video',title:'Round complete!',
+  copy:'Watch a complete rewarded video to earn 300 Dash Rewards points. Skipping is always fine.'
+ }));
+ document.addEventListener('swifthaul:dash-milestone-reward',()=>placementPrompt({
+  eventName:'milestone-streak',format:'rewarded-interstitial',title:'Bonus Dash Rewards',
+  copy:'You reached a milestone or daily streak. Choose to watch the optional rewarded ad for 300 bonus Dash Rewards points, or skip.',
+  countdown:10
+ }));
+}
+
+function observeRewards(){observeDashBanner();observeDashRewardPlacements();const observer=new MutationObserver(()=>{const panel=document.querySelector('[data-dash-rewards]');if(panel)mountRewardButton(panel);});observer.observe(document.body,{childList:true,subtree:true});const panel=document.querySelector('[data-dash-rewards]');if(panel)mountRewardButton(panel);}
 if(nativeAndroid()){if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',observeRewards,{once:true});else observeRewards();}
