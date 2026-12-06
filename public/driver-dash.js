@@ -48,7 +48,7 @@
   const scoreEl=overlay.querySelector('[data-dash-score]'), timeEl=overlay.querySelector('[data-dash-time]'), bestEl=overlay.querySelector('[data-dash-best]'), boostEl=overlay.querySelector('[data-dash-boost]');
   const startBtn=overlay.querySelector('[data-dash-start]'), message=overlay.querySelector('.driver-dash-message');
   const rewardsPanel=overlay.querySelector('[data-dash-rewards]'), rewardProgress=overlay.querySelector('[data-reward-progress]'), rewardFill=overlay.querySelector('[data-reward-fill]'), rewardBest=overlay.querySelector('[data-reward-best]'), rewardHistory=overlay.querySelector('[data-reward-history]'), rewardWallet=overlay.querySelector('[data-reward-wallet]');
-  let rewardRoundId=null, rewardEligible=false, rewardSubmitting=false, rewardSummary=null, lifetimeRewardPoints=0, currentStage=1;
+  let rewardRoundId=null, rewardEligible=false, rewardSubmitting=false, rewardSummary=null, lifetimeRewardPoints=0, currentStage=1, eligibleScore=0, continueUsed=false, practiceStageOverride=0, nextRunPracticeOnly=false;
   const REWARD_TERMS_VERSION='2026-12-06-v2';
   function confirmRewardTerms(action){
     return new Promise(resolve=>{
@@ -128,6 +128,12 @@
       counter.textContent='Daily ad counter is temporarily unavailable. Reconnect and open Points & rules again.';
     }
   }
+  async function spendGameBoost(benefit){
+    if(!signedInCustomer())throw new Error('Sign in to use Game Boost Points.');
+    const {data,error}=await window.swiftHaulSupabase.functions.invoke('customer-dash-rewards',{body:{action:'spend_game_boost',benefit,request_id:crypto.randomUUID()}});
+    if(error)throw error;if(data?.error)throw new Error(data.error);
+    const remaining=Number(data.game_boost_points||0);boostEl.textContent=remaining.toLocaleString();return remaining;
+  }
   async function refreshRewards(options={}){
     void refreshAdRewardDailyStatus();
     rewardsPanel.hidden=false;
@@ -136,6 +142,14 @@
       rewardWallet.replaceChildren();
       if(newMilestones.length)showMilestoneCongratulations(newMilestones);
       const balance=document.createElement('p');balance.textContent='Available eligible Dash points: '+Number(s.available_points||0).toLocaleString()+' · Points used: '+Number(s.points_spent||0).toLocaleString()+' · Game Boost Points: '+boostPoints.toLocaleString()+' (gameplay only; not cash-out eligible)';rewardWallet.append(balance);
+      const boostTitle=document.createElement('strong');boostTitle.textContent='Use Game Boost Points';boostTitle.style.cssText='display:block;margin-top:10px;font-size:13px;color:#eef2f6';rewardWallet.append(boostTitle);
+      const boostCopy=document.createElement('p');boostCopy.textContent='These points are for gameplay only. They never count toward vouchers, Dash Rewards or cash-out.';rewardWallet.append(boostCopy);
+      const boostActions=document.createElement('div');boostActions.style.cssText='display:grid;grid-template-columns:1fr;gap:8px';
+      const makeBoostButton=(label,cost,benefit,apply)=>{const button=document.createElement('button');button.type='button';button.textContent=label+' · '+cost+' Boost Points';button.style.cssText='min-height:42px;padding:10px 12px;border:1px solid #687585;border-radius:11px;background:#26313d;color:#f5f6f8;font-weight:750';button.disabled=boostPoints<cost;button.addEventListener('click',async()=>{button.disabled=true;try{await spendGameBoost(benefit);apply();message.textContent=label+' activated.';await refreshRewards();}catch(error){message.textContent=error?.message||'Unable to use Game Boost Points.';button.disabled=false;}});boostActions.append(button);};
+      makeBoostButton('Add 100 game score',100,'score_100',()=>{if(!running)throw new Error('Start a run before adding game score.');score=Math.min(1200,score+100);scoreEl.textContent=String(score);saveBestIfNeeded();});
+      makeBoostButton('Continue · add 20 seconds',150,'continue_20',()=>{if(!running)throw new Error('Use Continue while a run is active.');if(continueUsed)throw new Error('Continue can be used only once per run.');continueUsed=true;frame=Math.max(0,frame-20000);timeEl.textContent=String(Math.max(0,Math.ceil((60000-frame)/1000)));});
+      makeBoostButton('Skip to the next practice stage',300,'skip_stage',()=>{if(running){running=false;cancelAnimationFrame(raf);rewardRoundId=null;rewardEligible=false;}practiceStageOverride=Math.min(4,currentStage+1);nextRunPracticeOnly=true;void start();});
+      rewardWallet.append(boostActions);
       const availablePoints=Number(s.available_points||0);
       const cashoutSection=document.createElement('section');cashoutSection.className='driver-dash-cashout-showcase';cashoutSection.setAttribute('aria-label','R150 to R500 cash-out challenge');
       const visual=document.createElement('div');visual.className='driver-dash-cashout-visual';visual.setAttribute('aria-hidden','true');
@@ -230,7 +244,7 @@
     if(rewardEligible&&rewardRoundId&&!rewardSubmitting){
       rewardSubmitting=true;
       try{
-        const {data,error}=await window.swiftHaulSupabase.functions.invoke('customer-dash-rewards',{body:{action:'submit_round',round_id:rewardRoundId,score}});
+        const {data,error}=await window.swiftHaulSupabase.functions.invoke('customer-dash-rewards',{body:{action:'submit_round',round_id:rewardRoundId,score:eligibleScore}});
         if(error)throw error;
         message.textContent+=' Your reward points have been saved automatically to your account.';
         const previousMilestoneIds=new Set((rewardSummary?.milestones||[]).map(m=>m.id));
@@ -246,13 +260,13 @@
     if(frame-lastSpawn>(currentStage>=4?390:currentStage>=3?450:currentStage>=2?540:650)){const roll=Math.random();let type='parcel';if(currentStage===1){type=roll<.72?'parcel':'cone';}else if(currentStage===2){type=roll<.48?'parcel':roll<.68?'coin':roll<.86?'car':'cone';}else if(currentStage===3){type=roll<.42?'parcel':roll<.62?'coin':roll<.84?'car':'tree';}else{type=roll<.34?'parcel':roll<.54?'coin':roll<.79?'car':roll<.9?'tree':'cone';}items.push({lane:Math.floor(Math.random()*3),y:-20,type});lastSpawn=frame}
     items.forEach(o=>o.y+=dt*(currentStage>=4?.36:currentStage>=3?.32:currentStage>=2?.27:.23));
     const hit=items.find(o=>o.y>375&&o.y<445&&o.lane===lane);
-    if(hit){if(hit.type==='parcel'){score+=10;scoreEl.textContent=score;saveBestIfNeeded();items=items.filter(x=>x!==hit)}else if(hit.type==='coin'){score+=20;scoreEl.textContent=score;saveBestIfNeeded();items=items.filter(x=>x!==hit)}else{score=Math.max(0,score-20);scoreEl.textContent=score;if(hit.type!=='car'){seconds=Math.max(0,seconds-3);timeEl.textContent=seconds;}items=items.filter(x=>x!==hit);message.textContent=hit.type==='car'?'Traffic collision! −20 points.':'You hit an obstacle! −20 points and 3 seconds.'}}
+    if(hit){if(hit.type==='parcel'){score+=10;eligibleScore+=10;scoreEl.textContent=score;saveBestIfNeeded();items=items.filter(x=>x!==hit)}else if(hit.type==='coin'){score+=20;eligibleScore+=20;scoreEl.textContent=score;saveBestIfNeeded();items=items.filter(x=>x!==hit)}else{score=Math.max(0,score-20);eligibleScore=Math.max(0,eligibleScore-20);scoreEl.textContent=score;if(hit.type!=='car'){seconds=Math.max(0,seconds-3);timeEl.textContent=seconds;}items=items.filter(x=>x!==hit);message.textContent=hit.type==='car'?'Traffic collision! −20 points.':'You hit an obstacle! −20 points and 3 seconds.'}}
     items=items.filter(o=>o.y<510);
     if(frame>=60000){endGame();return}
     timeEl.textContent=Math.max(0,Math.ceil((60000-frame)/1000));
     draw();raf=requestAnimationFrame(tick);
   }
-  async function start(){cancelAnimationFrame(raf);rewardRoundId=null;rewardEligible=false;if(signedInCustomer()){if(!rewardSummary)await refreshRewards();try{const {data,error}=await window.swiftHaulSupabase.functions.invoke('customer-dash-rewards',{body:{action:'start_round'}});if(error)throw error;rewardRoundId=data.round_id;rewardEligible=true;}catch{message.textContent='Rewards connection unavailable — this run is for fun only.';}}currentStage=lifetimeRewardPoints>=15000?4:lifetimeRewardPoints>=10000?3:lifetimeRewardPoints>=5000?2:1;lane=1;score=0;seconds=60;frame=0;lastSpawn=0;lastTime=0;items=[];scoreEl.textContent='0';timeEl.textContent='60';running=true;startBtn.textContent='Restart';const stageNames=['Rookie Driver','City Driver','Highway Pro','SwiftHaul Legend'];message.textContent='Stage '+currentStage+' · '+stageNames[currentStage-1]+'. '+(currentStage===1?'Collect parcels and avoid cones.':currentStage===2?'Traffic is entering the road. Collect coins for +20 points.':'Heavy traffic ahead. Collect coins for +20 points and avoid collisions.');raf=requestAnimationFrame(tick)}
+  async function start(){cancelAnimationFrame(raf);rewardRoundId=null;rewardEligible=false;if(signedInCustomer()&&!nextRunPracticeOnly){if(!rewardSummary)await refreshRewards();try{const {data,error}=await window.swiftHaulSupabase.functions.invoke('customer-dash-rewards',{body:{action:'start_round'}});if(error)throw error;rewardRoundId=data.round_id;rewardEligible=true;}catch{message.textContent='Rewards connection unavailable — this run is for fun only.';}}currentStage=practiceStageOverride|| (lifetimeRewardPoints>=15000?4:lifetimeRewardPoints>=10000?3:lifetimeRewardPoints>=5000?2:1);practiceStageOverride=0;nextRunPracticeOnly=false;lane=1;score=0;eligibleScore=0;continueUsed=false;seconds=60;frame=0;lastSpawn=0;lastTime=0;items=[];scoreEl.textContent='0';timeEl.textContent='60';running=true;startBtn.textContent='Restart';const stageNames=['Rookie Driver','City Driver','Highway Pro','SwiftHaul Legend'];message.textContent='Stage '+currentStage+' · '+stageNames[currentStage-1]+'. '+(currentStage===1?'Collect parcels and avoid cones.':currentStage===2?'Traffic is entering the road. Collect coins for +20 points.':'Heavy traffic ahead. Collect coins for +20 points and avoid collisions.');raf=requestAnimationFrame(tick)}
   function move(dir){if(running)lane=Math.max(0,Math.min(2,lane+dir))}
   overlay.querySelector('[data-dash-left]').addEventListener('click',()=>move(-1));
   overlay.querySelector('[data-dash-right]').addEventListener('click',()=>move(1));
