@@ -48,7 +48,7 @@
   const scoreEl=overlay.querySelector('[data-dash-score]'), timeEl=overlay.querySelector('[data-dash-time]'), bestEl=overlay.querySelector('[data-dash-best]'), boostEl=overlay.querySelector('[data-dash-boost]');
   const startBtn=overlay.querySelector('[data-dash-start]'), message=overlay.querySelector('.driver-dash-message');
   const rewardsPanel=overlay.querySelector('[data-dash-rewards]'), rewardProgress=overlay.querySelector('[data-reward-progress]'), rewardFill=overlay.querySelector('[data-reward-fill]'), rewardBest=overlay.querySelector('[data-reward-best]'), rewardHistory=overlay.querySelector('[data-reward-history]'), rewardWallet=overlay.querySelector('[data-reward-wallet]');
-  let rewardRoundId=null, rewardEligible=false, rewardSubmitting=false, rewardSummary=null, lifetimeRewardPoints=0, hardMode=false;
+  let rewardRoundId=null, rewardEligible=false, rewardSubmitting=false, rewardSummary=null, lifetimeRewardPoints=0, currentStage=1;
   const REWARD_TERMS_VERSION='2026-12-05-v1';
   function confirmRewardTerms(action){
     return new Promise(resolve=>{
@@ -186,7 +186,7 @@
   }
   refreshRewards();
   document.addEventListener('account-ready',refreshRewards);document.addEventListener('account-cleared',refreshRewards);document.addEventListener('swifthaul:refresh-dash-rewards',refreshRewards);
-  const lanes=[76,180,284]; let lane=1, score=0, seconds=30, running=false, items=[], lastSpawn=0, frame=0, raf=0, lastTime=0;
+  const lanes=[76,180,284]; let lane=1, score=0, seconds=60, running=false, items=[], lastSpawn=0, frame=0, raf=0, lastTime=0;
   let best=0; try{best=Number(localStorage.getItem('swifthaul-driver-dash-best')||0)}catch{}
   bestEl.textContent=best;
   function saveBestIfNeeded(){
@@ -200,7 +200,7 @@
     ctx.fillStyle='#303a45';ctx.fillRect(26,0,308,480);
     ctx.strokeStyle='#7e8996';ctx.lineWidth=3;ctx.setLineDash([22,20]);
     ctx.beginPath();ctx.moveTo(128,0);ctx.lineTo(128,480);ctx.moveTo(232,0);ctx.lineTo(232,480);ctx.stroke();ctx.setLineDash([]);
-    items.forEach(o=>{ctx.font=o.type==='tree'?'30px sans-serif':'26px sans-serif';ctx.textAlign='center';const glyph=o.type==='parcel'?'📦':o.type==='car'?'🚗':o.type==='tree'?'🌳':'🚧';ctx.fillText(glyph,lanes[o.lane],o.y)});
+    items.forEach(o=>{ctx.font=o.type==='tree'?'30px sans-serif':'26px sans-serif';ctx.textAlign='center';const glyph=o.type==='parcel'?'📦':o.type==='coin'?'🪙':o.type==='car'?'🚗':o.type==='tree'?'🌳':'🚧';ctx.fillText(glyph,lanes[o.lane],o.y)});
     ctx.font='38px sans-serif';ctx.textAlign='center';ctx.fillText('🚚',lanes[lane],410);
     ctx.fillStyle='#f4f6f8';ctx.font='12px system-ui';ctx.fillText('SWIFTHAUL DELIVERY RUN',180,24);
   }
@@ -224,16 +224,16 @@
   function tick(now){
     if(!running)return;
     const dt=Math.min(40,now-lastTime||16);lastTime=now;frame+=dt;
-    if(frame-lastSpawn>(hardMode?500:650)){items.push({lane:Math.floor(Math.random()*3),y:-20,type:hardMode?(Math.random()<.56?'parcel':Math.random()<.37?'cone':Math.random()<.5?'car':'tree'):(Math.random()<.68?'parcel':'cone')});lastSpawn=frame}
-    items.forEach(o=>o.y+=dt*(hardMode?.29:.23));
+    if(frame-lastSpawn>(currentStage>=4?390:currentStage>=3?450:currentStage>=2?540:650)){const roll=Math.random();let type='parcel';if(currentStage===1){type=roll<.72?'parcel':'cone';}else if(currentStage===2){type=roll<.48?'parcel':roll<.68?'coin':roll<.86?'car':'cone';}else if(currentStage===3){type=roll<.42?'parcel':roll<.62?'coin':roll<.84?'car':'tree';}else{type=roll<.34?'parcel':roll<.54?'coin':roll<.79?'car':roll<.9?'tree':'cone';}items.push({lane:Math.floor(Math.random()*3),y:-20,type});lastSpawn=frame}
+    items.forEach(o=>o.y+=dt*(currentStage>=4?.36:currentStage>=3?.32:currentStage>=2?.27:.23));
     const hit=items.find(o=>o.y>375&&o.y<445&&o.lane===lane);
-    if(hit){if(hit.type==='parcel'){score+=10;scoreEl.textContent=score;saveBestIfNeeded();items=items.filter(x=>x!==hit)}else{score=Math.max(0,score-20);scoreEl.textContent=score;seconds=Math.max(0,seconds-3);timeEl.textContent=seconds;items=items.filter(x=>x!==hit);message.textContent='You hit an obstacle! −20 points and 3 seconds.'}}
+    if(hit){if(hit.type==='parcel'){score+=10;scoreEl.textContent=score;saveBestIfNeeded();items=items.filter(x=>x!==hit)}else if(hit.type==='coin'){score+=20;scoreEl.textContent=score;saveBestIfNeeded();items=items.filter(x=>x!==hit)}else{score=Math.max(0,score-20);scoreEl.textContent=score;if(hit.type!=='car'){seconds=Math.max(0,seconds-3);timeEl.textContent=seconds;}items=items.filter(x=>x!==hit);message.textContent=hit.type==='car'?'Traffic collision! −20 points.':'You hit an obstacle! −20 points and 3 seconds.'}}
     items=items.filter(o=>o.y<510);
-    if(frame>=30000){endGame();return}
-    timeEl.textContent=Math.max(0,Math.ceil((30000-frame)/1000));
+    if(frame>=60000){endGame();return}
+    timeEl.textContent=Math.max(0,Math.ceil((60000-frame)/1000));
     draw();raf=requestAnimationFrame(tick);
   }
-  async function start(){cancelAnimationFrame(raf);rewardRoundId=null;rewardEligible=false;if(signedInCustomer()){if(!rewardSummary)await refreshRewards();try{const {data,error}=await window.swiftHaulSupabase.functions.invoke('customer-dash-rewards',{body:{action:'start_round'}});if(error)throw error;rewardRoundId=data.round_id;rewardEligible=true;}catch{message.textContent='Rewards connection unavailable — this run is for fun only.';}}hardMode=lifetimeRewardPoints>=15000;lane=1;score=0;seconds=30;frame=0;lastSpawn=0;lastTime=0;items=[];scoreEl.textContent='0';timeEl.textContent='30';running=true;startBtn.textContent='Restart';message.textContent=hardMode?'Challenge stage unlocked! Faster traffic, cars and trees are on the road. Collect parcels and avoid collisions.':'Collect the parcels and avoid the cones!';raf=requestAnimationFrame(tick)}
+  async function start(){cancelAnimationFrame(raf);rewardRoundId=null;rewardEligible=false;if(signedInCustomer()){if(!rewardSummary)await refreshRewards();try{const {data,error}=await window.swiftHaulSupabase.functions.invoke('customer-dash-rewards',{body:{action:'start_round'}});if(error)throw error;rewardRoundId=data.round_id;rewardEligible=true;}catch{message.textContent='Rewards connection unavailable — this run is for fun only.';}}currentStage=lifetimeRewardPoints>=15000?4:lifetimeRewardPoints>=10000?3:lifetimeRewardPoints>=5000?2:1;lane=1;score=0;seconds=60;frame=0;lastSpawn=0;lastTime=0;items=[];scoreEl.textContent='0';timeEl.textContent='60';running=true;startBtn.textContent='Restart';const stageNames=['Rookie Driver','City Driver','Highway Pro','SwiftHaul Legend'];message.textContent='Stage '+currentStage+' · '+stageNames[currentStage-1]+'. '+(currentStage===1?'Collect parcels and avoid cones.':currentStage===2?'Traffic is entering the road. Collect coins for +20 points.':'Heavy traffic ahead. Collect coins for +20 points and avoid collisions.');raf=requestAnimationFrame(tick)}
   function move(dir){if(running)lane=Math.max(0,Math.min(2,lane+dir))}
   overlay.querySelector('[data-dash-left]').addEventListener('click',()=>move(-1));
   overlay.querySelector('[data-dash-right]').addEventListener('click',()=>move(1));
