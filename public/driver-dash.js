@@ -227,16 +227,30 @@
     running=false;document.dispatchEvent(new CustomEvent('swifthaul:dash-game-state',{detail:{active:false,visible:true}}));cancelAnimationFrame(raf);startBtn.textContent='Play again';
     message.textContent='Run complete! You collected '+score+' parcel points.'+(score>best?' New personal best!':'');
     saveBestIfNeeded();
+    let streakBonus=0, milestoneEarned=false, rewardPoints=0, rewardSaved=false;
     if(rewardEligible&&rewardRoundId&&!rewardSubmitting){
       rewardSubmitting=true;
       try{
         const {data,error}=await window.swiftHaulSupabase.functions.invoke('customer-dash-rewards',{body:{action:'submit_round',round_id:rewardRoundId,score:eligibleScore}});
         if(error)throw error;
-        message.textContent+=' Your reward points have been saved automatically to your account.';
+        const summary=data?.summary||{};
+        rewardPoints=Number(summary.points_credited||0);
+        streakBonus=Number(summary.streak_bonus_points||0);
         const previousMilestoneIds=new Set((rewardSummary?.milestones||[]).map(m=>m.id));
         await refreshRewards({announceNew:true,previousMilestoneIds});
+        milestoneEarned=(rewardSummary?.milestones||[]).some(m=>!previousMilestoneIds.has(m.id)&&[1000,2500,5000].includes(Number(m.milestone_points)));
+        rewardSaved=true;
       }catch{message.textContent+=' Reward points could not be submitted; this run will not count.';}
       finally{rewardSubmitting=false;rewardRoundId=null;rewardEligible=false;}
+    }
+    if(rewardSaved){
+      for(let remaining=10;remaining>0;remaining--){
+        message.textContent='Calculating your Dash Rewards… '+remaining+'s · '+rewardPoints.toLocaleString()+' points earned'+(streakBonus>0?' · +'+streakBonus+' streak bonus':'');
+        await new Promise(resolve=>setTimeout(resolve,1000));
+      }
+      message.textContent='Your round is complete. '+rewardPoints.toLocaleString()+' Dash Rewards points have been saved.';
+      if(signedInCustomer())document.dispatchEvent(new CustomEvent('swifthaul:dash-round-end'));
+      if(signedInCustomer()&&(streakBonus>0||milestoneEarned))document.dispatchEvent(new CustomEvent('swifthaul:dash-milestone-reward'));
     }
     draw();
   }
