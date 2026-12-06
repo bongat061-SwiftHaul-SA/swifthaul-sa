@@ -202,3 +202,30 @@ body[data-app="customer"] #booking-form .booking-general-terms-block>a{color:#dc
 body[data-app="customer"] #booking-form .booking-general-terms-consent{display:flex;align-items:flex-start;gap:10px;color:#e4eaf0;font-size:12px;line-height:1.5}
 body[data-app="customer"] #booking-form .booking-general-terms-consent input{flex:0 0 19px;width:19px;height:19px;margin:1px 0 0;accent-color:#e4eaf0}
 @media(max-width:430px){body[data-app="customer"] .counter-offer-dialog{padding:17px;border-radius:18px}body[data-app="customer"] .counter-offer-dialog-actions{grid-template-columns:1fr}}
+
+
+/* Mobile-safe silver vehicle cards: keep the full illustration visible above its copy. */
+@media(max-width:600px){
+ body[data-app="customer"] #booking-form .vehicles{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}
+ body[data-app="customer"] #booking-form .vehicle.vehicle-3d{
+   display:grid!important;grid-template-columns:minmax(0,1fr)!important;align-items:start!important;
+   min-width:0!important;min-height:0!important;padding:10px!important;overflow:hidden!important
+ }
+ body[data-app="customer"] #booking-form .vehicle-3d-art{
+   box-sizing:border-box;width:100%;min-width:0;min-height:104px;height:104px;margin:0!important;
+   padding:4px 6px;overflow:hidden
+ }
+ body[data-app="customer"] #booking-form .vehicle-3d-art svg{
+   box-sizing:border-box;width:100%!important;max-width:220px;height:100px!important;
+   max-height:100px;object-fit:contain;transform:perspective(500px) rotateY(-7deg)!important
+ }
+ body[data-app="customer"] #booking-form .vehicle-copy{width:100%;min-width:0;overflow-wrap:anywhere}
+ body[data-app="customer"] #booking-form .vehicle-copy strong{font-size:12px;line-height:1.35}
+ body[data-app="customer"] #booking-form .vehicle-copy small{font-size:10px;line-height:1.45}
+}
+@media(max-width:360px){
+ body[data-app="customer"] #booking-form .vehicles{grid-template-columns:minmax(0,1fr)!important}
+ body[data-app="customer"] #booking-form .vehicle.vehicle-3d{grid-template-columns:112px minmax(0,1fr)!important;align-items:center!important}
+ body[data-app="customer"] #booking-form .vehicle-3d-art{height:94px;min-height:94px}
+ body[data-app="customer"] #booking-form .vehicle-3d-art svg{height:88px!important}
+}
