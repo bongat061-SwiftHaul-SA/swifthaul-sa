@@ -6,6 +6,7 @@ on:
     branches:
       - feature/dark-premium-customer-driver-staging
       - feature/sa-sms-whatsapp-notifications-staging
+      - staging/company-admin-push-alerts-20261206
     paths:
       - 'public/**'
       - 'apps/driver/public/**'
