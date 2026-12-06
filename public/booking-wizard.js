@@ -43,7 +43,7 @@
   const steps = [
     {title:'Confirm pickup & drop-off',hint:'Type each address and tap the correct suggestion. Then continue to your parcel details.'},
     {title:'Items & vehicle',hint:'Add preset items or describe your own delivery, then choose the vehicle you want. Fare is based on kilometres and vehicle.'},
-    {title:'More options & protection',hint:'Open More options for pickup time, return delivery and payment. You can also make a counter-offer here.'},
+    {title:'More options & payment',hint:'Choose your preferred payment method and add any optional booking requests.'},
     {title:'Review & book',hint:'Check your delivery details, fare and any counteroffer before submitting.'}
   ];
   const shell = document.createElement('section');
@@ -87,25 +87,63 @@
   counterButton.disabled=false;
   counterToggle?.setAttribute('hidden','');
   counterPanel.append(counterButton);
-  const counterHelp=document.createElement('p');counterHelp.className='counter-offer-help';counterHelp.setAttribute('role','status');counterHelp.textContent='Tap to make an offer. A calculated route under 24 km is required; payment will be switched to Arrange payment with dispatch.';counterPanel.append(counterHelp);
-  [counterField,counterNote].forEach(node=>{if(node)counterPanel.append(node);});
+  const counterHelp=document.createElement('p');counterHelp.className='counter-offer-help';counterHelp.setAttribute('role','status');counterHelp.textContent='A calculated route under 24 km is required. Your offer is reviewed by SwiftHaul Admin and does not trigger payment.';counterPanel.append(counterHelp);
+  const counterDialog=document.createElement('dialog');counterDialog.id='counter-offer-dialog';counterDialog.className='counter-offer-dialog';counterDialog.setAttribute('aria-labelledby','counter-offer-title');
+  const dialogTitle=document.createElement('h3');dialogTitle.id='counter-offer-title';dialogTitle.textContent='Your counter-offer';
+  const dialogIntro=document.createElement('p');dialogIntro.className='counter-offer-dialog-intro';dialogIntro.textContent='Enter the delivery fare you are proposing. The calculator adds the R60 SwiftHaul platform fee and 15% VAT automatically. No payment is taken now.';
+  const original=document.createElement('div');original.className='counter-offer-calc-row';original.innerHTML='<span>Current quoted delivery fare</span><strong id="counter-offer-original">—</strong>';
+  if(counterField){counterField.hidden=false;counterField.classList.add('counter-offer-amount-field');}
+  if(counterNote){counterNote.hidden=false;counterNote.textContent='Your offer is submitted with the booking and remains pending until SwiftHaul Admin accepts or rejects it. The original quote remains in effect until accepted.';}
+  const breakdown=document.createElement('div');breakdown.className='counter-offer-calculator';breakdown.setAttribute('aria-live','polite');
+  breakdown.innerHTML='<div class="counter-offer-calc-row"><span>Proposed delivery fare</span><strong id="counter-offer-fare">—</strong></div><div class="counter-offer-calc-row"><span>SwiftHaul platform fee</span><strong id="counter-offer-platform">R60.00</strong></div><div class="counter-offer-calc-row"><span>VAT (15%)</span><strong id="counter-offer-vat">—</strong></div><div class="counter-offer-calc-row counter-offer-grand-total"><span>Proposed customer total</span><strong id="counter-offer-total">—</strong></div>';
+  const dialogActions=document.createElement('div');dialogActions.className='counter-offer-dialog-actions';
+  const addOffer=document.createElement('button');addOffer.type='button';addOffer.className='counter-offer-add';addOffer.textContent='Add counter-offer';
+  const cancelOffer=document.createElement('button');cancelOffer.type='button';cancelOffer.className='counter-offer-cancel';cancelOffer.textContent='Cancel';
+  dialogActions.append(addOffer,cancelOffer);
+  counterDialog.append(dialogTitle,dialogIntro,original,counterField,breakdown,counterNote,dialogActions);
+  form.append(counterDialog);
+  const offerInput=form.elements.counter_offer;
+  const moneyValue=value=>new Intl.NumberFormat('en-ZA',{style:'currency',currency:'ZAR'}).format(Number(value)||0);
+  let previousOfferValue='';
+  const updateCounterCalculator=()=>{
+    const value=Number(offerInput.value);
+    const valid=Number.isFinite(value)&&value>0;
+    const platform=60;
+    const subtotalCents=Math.round(value*100)+6000;
+    const vatCents=Math.round(subtotalCents*0.15);
+    const totalCents=subtotalCents+vatCents;
+    document.getElementById('counter-offer-fare').textContent=valid?moneyValue(value):'Enter an offer';
+    document.getElementById('counter-offer-platform').textContent=moneyValue(platform);
+    document.getElementById('counter-offer-vat').textContent=valid?moneyValue(vatCents/100):'—';
+    document.getElementById('counter-offer-total').textContent=valid?moneyValue(totalCents/100):'—';
+    document.getElementById('counter-offer-original').textContent=document.getElementById('fare-delivery')?.textContent||'—';
+    addOffer.disabled=!valid;
+  };
+  offerInput.addEventListener('input',updateCounterCalculator);
   counterButton.addEventListener('click',()=>{
-    if(!counterCheckbox)return;
-    const paymentSelect=form.elements.payment_method;
-    if(paymentSelect.value!=='dispatch'){
-      paymentSelect.value='dispatch';
-      paymentSelect.dispatchEvent(new Event('change',{bubbles:true}));
+    if(!counterCheckbox||counterCheckbox.disabled){counterHelp.textContent='Counter-offers require a valid calculated route under 24 km. Calculate or refresh your route, then try again.';return;}
+    previousOfferValue=counterCheckbox.checked?offerInput.value:'';
+    if(!offerInput.value){
+      const quoted=Number(String(document.getElementById('fare-delivery')?.textContent||'').replace(/[^0-9.]/g,''));
+      if(quoted>0)offerInput.value=quoted.toFixed(2);
     }
-    if(counterCheckbox.disabled){
-      counterHelp.textContent='Counter-offers require a valid calculated route under 24 km. Calculate or refresh your route, then try again.';
-      return;
-    }
-    counterCheckbox.checked=!counterCheckbox.checked;
-    counterCheckbox.dispatchEvent(new Event('change',{bubbles:true}));
-    counterButton.setAttribute('aria-pressed',String(counterCheckbox.checked));
-    counterButton.textContent=counterCheckbox.checked?'Cancel counter-offer':'Make a counter-offer';
-    counterHelp.textContent=counterCheckbox.checked?'Enter your offered fare below. Your offer will be reviewed by SwiftHaul dispatch.':'You can make a counter-offer again before submitting your booking.';
+    offerInput.disabled=false;updateCounterCalculator();
+    if(typeof counterDialog.showModal==='function')counterDialog.showModal();else counterDialog.setAttribute('open','');
   });
+  addOffer.addEventListener('click',()=>{
+    if(!offerInput.checkValidity()||Number(offerInput.value)<=0){offerInput.reportValidity();return;}
+    counterCheckbox.checked=true;counterCheckbox.dispatchEvent(new Event('change',{bubbles:true}));
+    counterButton.textContent='Edit counter-offer';counterButton.setAttribute('aria-pressed','true');
+    counterHelp.textContent='Counter-offer added. It will be sent with your booking for Admin confirmation; no payment is taken now.';
+    counterDialog.close?.();counterDialog.removeAttribute('open');
+  });
+  cancelOffer.addEventListener('click',()=>{
+    offerInput.value=previousOfferValue;
+    if(!counterCheckbox.checked)offerInput.value='';
+    counterDialog.close?.();counterDialog.removeAttribute('open');updateCounterCalculator();
+  });
+  counterDialog.addEventListener('click',event=>{if(event.target===counterDialog){offerInput.value=previousOfferValue;counterDialog.close?.();counterDialog.removeAttribute('open');updateCounterCalculator();}});
+  
   // The location picker builds a map stage containing the pickup/drop-off inputs.
   // Keep that stage intact on step one so the map and selected address markers stay together. The previous implementation moved
   // the input wrappers out of the map sheet, leaving a large empty map behind.
@@ -146,6 +184,11 @@
     consent.append(termsRead,consentText,termsLabel);
     review.append(consent);
   }
+  const generalConsent=document.createElement('label');generalConsent.className='booking-general-terms-consent';
+  const generalCheckbox=document.createElement('input');generalCheckbox.type='checkbox';generalCheckbox.id='terms-conditions-accepted';generalCheckbox.name='terms_conditions_accepted';generalCheckbox.value='true';generalCheckbox.required=true;
+  const generalCopy=document.createElement('span');generalCopy.textContent='I have read and agree to the SwiftHaul Terms and Conditions, including the pricing and counter-offer rules.';
+  const generalLink=document.createElement('a');generalLink.href='terms.html#pricing';generalLink.target='_blank';generalLink.rel='noopener noreferrer';generalLink.textContent='View Terms & Conditions and pricing';
+  const generalWrap=document.createElement('div');generalWrap.className='booking-general-terms-block';generalWrap.append(generalLink,generalConsent);generalConsent.append(generalCheckbox,generalCopy);review.append(generalWrap);
   panes[3].append(review,submit,counterSubmit,message);
 
   let active = 0;
@@ -170,7 +213,8 @@
     const presetItems=form.querySelector('[name=preset_items]')?.value.trim();
     set('parcel',[vehicleValue,[customItems,presetItems].filter(Boolean).join(' · ')].filter(Boolean).join(' · ') || 'Add item details and choose a vehicle');
     set('fare',quote.hidden ? (document.body.dataset.guestPreview === 'true' ? 'Sign in to calculate your live fare' : 'Calculate your route') : (form.querySelector('#quote-price')?.textContent || 'Quote ready'));
-    set('payment',form.elements.payment_method.selectedOptions[0]?.textContent || 'Arrange with dispatch');
+    const preference=form.querySelector('[name=payment_preference]:checked')?.value;
+    set('payment',preference==='cash'?'Cash after driver acceptance':'Paystack after driver acceptance');
     set('assistance',form.querySelector('#assistance-requested').checked ? 'Requested · subject to dispatch approval' : 'Not requested');
   };
   const show = index => {
