@@ -702,6 +702,23 @@ function previewLoad(){
 }
 previewLoad();
 
+function syncPaymentPreferenceButtons(){
+  const selected=form.querySelector('[name="payment_preference"]:checked')?.value||'paystack';
+  form.querySelectorAll('[data-payment-value]').forEach(button=>{
+    const active=button.dataset.paymentValue===selected;
+    button.classList.toggle('is-selected',active);
+    button.setAttribute('aria-pressed',String(active));
+    const radio=form.querySelector('[name="payment_preference"][value="'+button.dataset.paymentValue+'"]');
+    button.disabled=!!radio?.disabled;
+  });
+}
+form.querySelectorAll('[data-payment-value]').forEach(button=>button.addEventListener('click',()=>{
+  const radio=form.querySelector('[name="payment_preference"][value="'+button.dataset.paymentValue+'"]');
+  if(!radio||radio.disabled)return;
+  radio.checked=true;
+  radio.dispatchEvent(new Event('change',{bubbles:true}));
+  syncPaymentPreferenceButtons();
+}));
 function updatePaymentOptions(){
   const distance=currentQuote?.route.distance;
   const counterEligible=Number.isFinite(distance)&&distance<24000;
@@ -727,6 +744,7 @@ function updatePaymentOptions(){
   form.elements.counter_offer.disabled=!counterEligible;
   form.elements.counter_offer.required=show;
   if(!show)form.elements.counter_offer.value='';
+  syncPaymentPreferenceButtons();
   updateBookButton();
   document.getElementById('payment-eligibility').textContent=!currentQuote
     ?'Choose Paystack or cash. Payment is only actioned after the booking is approved and your driver accepts.'
