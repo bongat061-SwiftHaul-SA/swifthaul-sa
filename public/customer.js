@@ -617,10 +617,13 @@ calculateButton.addEventListener('click', async () => {
   if(!form.querySelector('[name=vehicle]:checked')){quoteStatus.textContent='Choose a vehicle before calculating your fare.';form.querySelector('[name=vehicle]')?.focus();return;}
   const data=Object.fromEntries(new FormData(form));
   if (!data.pickup.trim() || !data.dropoff.trim()) {quoteStatus.textContent='Enter both pickup and drop-off addresses.';return;}
-  const requestedWait=waitForCloserDriver;resetQuote();waitForCloserDriver=requestedWait;const active=new AbortController();quoteRequest=active;calculateButton.disabled=true;
+  const requestedWait=waitForCloserDriver;resetQuote();waitForCloserDriver=requestedWait;const active=new AbortController();quoteRequest=active;calculateButton.disabled=true;calculateButton.textContent='Calculating route…';
   quoteStatus.textContent='Mapping the addresses and calculating your fare…';
   try {
-    const result=await customerApi('POST',{action:'quote',pickup:data.pickup,dropoff:data.dropoff,pickup_location:data.pickup_latitude?{latitude:Number(data.pickup_latitude),longitude:Number(data.pickup_longitude)}:null,dropoff_location:data.dropoff_latitude?{latitude:Number(data.dropoff_latitude),longitude:Number(data.dropoff_longitude)}:null,selected_vehicle:form.querySelector('[name=vehicle]:checked')?.value,item_description:[data.item_description,data.preset_items].filter(value=>typeof value==='string'&&value.trim()).join(' | '),wait_for_closer_driver:waitForCloserDriver,parcel:{}});
+    const result=await Promise.race([
+      customerApi('POST',{action:'quote',pickup:data.pickup,dropoff:data.dropoff,pickup_location:data.pickup_latitude?{latitude:Number(data.pickup_latitude),longitude:Number(data.pickup_longitude)}:null,dropoff_location:data.dropoff_latitude?{latitude:Number(data.dropoff_latitude),longitude:Number(data.dropoff_longitude)}:null,selected_vehicle:form.querySelector('[name=vehicle]:checked')?.value,item_description:[data.item_description,data.preset_items].filter(value=>typeof value==='string'&&value.trim()).join(' | '),wait_for_closer_driver:waitForCloserDriver,parcel:{}}),
+      new Promise((_,reject)=>setTimeout(()=>reject(new Error('Route calculation is taking too long. Check your connection and try again.')),25000))
+    ]);
     if (quoteRequest!==active || active.signal.aborted) return;
     if (!result.quote) throw new Error('Unable to calculate the route.');
     currentQuote=result.quote;renderVoucherPricing(null);assistanceQuote();updatePaymentOptions();window.swiftHaulUpdateVehiclePreview?.(currentQuote.vehicle,currentQuote.load?.chargeable,currentQuote.load?.truckClass || (currentQuote.vehicle||'').toUpperCase());const route=currentQuote.route;window.swiftHaulSetRoadRoute?.(route);
@@ -677,7 +680,7 @@ calculateButton.addEventListener('click', async () => {
     quoteStatus.textContent=currentQuote.pickupApproach?.driverMatched?'Route and nearest-driver pickup quote calculated · valid for 5 minutes. Review the total and approve any additional pickup charge before booking.':'Route calculated · review the locations and fare before booking.';
     updateBookButton();
   } catch(error) {if (!active.signal.aborted && quoteRequest===active) quoteStatus.textContent=error.message || 'Unable to calculate the quote. Please try again.';}
-  finally {if (quoteRequest===active) calculateButton.disabled=false;}
+  finally {if (quoteRequest===active) {calculateButton.disabled=false;calculateButton.textContent='Calculate kilometres & fare';}}
 });
 
 function toggleBookingOptions(){
