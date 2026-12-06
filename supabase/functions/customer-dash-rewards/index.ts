@@ -55,7 +55,9 @@ Deno.serve(async(req:Request)=>{
   }
   if(action==="ad_reward_daily_status"){
    if(admin)return reply(403,{error:"customer_account_required"});
-   const date=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Johannesburg",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+   const dateParts=new Intl.DateTimeFormat("en-US",{timeZone:"Africa/Johannesburg",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());
+   const datePart=(type:string)=>dateParts.find(part=>part.type===type)?.value??"";
+   const date=datePart("year")+"-"+datePart("month")+"-"+datePart("day");
    const dayStart=new Date(date+"T00:00:00+02:00").toISOString();
    const dayEnd=new Date(new Date(dayStart).getTime()+24*60*60*1000).toISOString();
    const {data:rows,error}=await db.from("customer_dash_ad_reward_sessions").select("status,expires_at").eq("user_id",user.id).gte("created_at",dayStart).lt("created_at",dayEnd);
