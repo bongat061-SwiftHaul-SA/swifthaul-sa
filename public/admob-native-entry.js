@@ -111,7 +111,7 @@ function placementPrompt(options){
  modal.style.cssText='position:fixed;inset:0;z-index:11000;display:grid;place-items:center;padding:18px;background:rgba(5,10,16,.82);';
  const card=document.createElement('div');card.style.cssText='width:min(100%,420px);padding:22px;border:1px solid #aeb6c0;border-radius:20px;background:#1c2732;color:#fff;display:grid;gap:12px;box-shadow:0 18px 60px #0009';
  const heading=document.createElement('h3');heading.textContent=title;heading.style.margin='0';
- const description=document.createElement('p');description.textContent=copy;description.style.cssText='margin:0;opacity:.88';
+ const description=document.createElement('p');description.textContent=TEST_BUILD?'Preview test only: this Google test ad checks that the placement works. Test ads do not add Dash Rewards points.':copy;description.style.cssText='margin:0;opacity:.88';
  const timer=document.createElement('p');timer.setAttribute('aria-live','polite');timer.style.cssText='margin:0;font-weight:800;text-align:center;font-size:1.05rem';
  const actions=document.createElement('div');actions.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:8px';
  const watch=document.createElement('button');watch.type='button';watch.textContent=TEST_BUILD?'Watch test ad':'Watch full ad · Earn 300 Dash Rewards points';watch.style.cssText='grid-column:1/-1;border:0;border-radius:12px;padding:13px;font-weight:800;background:linear-gradient(135deg,#d9dde2,#9ba3ad);color:#111';
