@@ -35,6 +35,14 @@ for (const app of ['customer', 'driver', 'company']) {
   // on an older booking form when they open /customer/ instead.
   if (app === 'customer') {
     fs.copyFileSync(path.join(source, 'customer.html'), path.join(target, 'index.html'));
+    // The root 404 page links into the Customer bundle; inside /customer/ use local paths.
+    const customer404 = path.join(target, '404.html');
+    if (fs.existsSync(customer404)) {
+      const page = fs.readFileSync(customer404, 'utf8')
+        .replaceAll('customer/customer.html', 'customer.html')
+        .replaceAll('customer/track.html', 'track.html');
+      fs.writeFileSync(customer404, page);
+    }
   }
 }
  
