@@ -159,3 +159,46 @@ body[data-app="customer"] #booking-form .customer-counteroffer-button{
 }
 body[data-app="customer"] #booking-form #handling-assistance,
 body[data-app="customer"] #booking-form .customer-terms-acknowledgement{display:none!important}
+
+/* SwiftHaul 3D-inspired silver vehicle selection. */
+body[data-app="customer"] #booking-form .vehicles{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+body[data-app="customer"] #booking-form .vehicle.vehicle-3d{position:relative;display:grid;grid-template-columns:minmax(0,1fr);gap:7px;min-width:0;padding:11px;border:1px solid #465363;border-radius:17px;background:linear-gradient(150deg,#202a36 0%,#111923 62%,#0b1119 100%);box-shadow:inset 0 1px 0 #ffffff16,0 9px 18px #0005;overflow:hidden;transition:transform .18s,border-color .18s,box-shadow .18s}
+body[data-app="customer"] #booking-form .vehicle.vehicle-3d:before{content:"";position:absolute;inset:0 0 auto;height:1px;background:linear-gradient(90deg,transparent,#eef3f8aa,transparent)}
+body[data-app="customer"] #booking-form .vehicle.vehicle-3d:has(input:checked){border:1px solid #f0f4f8;background:linear-gradient(150deg,#394655,#1a2531 65%,#101721);box-shadow:0 0 0 2px #dce4ec33,inset 0 1px 0 #fff6,0 14px 25px #0007;transform:translateY(-2px)}
+body[data-app="customer"] #booking-form .vehicle-3d-art{display:flex;align-items:center;justify-content:center;min-height:88px;margin:-2px -2px 0;border-radius:12px;background:radial-gradient(ellipse at 50% 65%,#8493a533,transparent 64%),linear-gradient(140deg,#293746,#101721 75%);perspective:650px;overflow:hidden}
+body[data-app="customer"] #booking-form .vehicle-3d-art svg{display:block;width:min(100%,190px);height:90px;filter:drop-shadow(0 10px 7px #0009);transform:perspective(500px) rotateY(-13deg) rotateX(3deg);transition:transform .2s}
+body[data-app="customer"] #booking-form .vehicle-3d:has(input:checked) .vehicle-3d-art svg{transform:perspective(500px) rotateY(-7deg) rotateX(0deg) translateY(-2px) scale(1.04)}
+body[data-app="customer"] #booking-form .vehicle-copy{display:grid;gap:4px;min-width:0;padding:0 2px}
+body[data-app="customer"] #booking-form .vehicle-copy strong{color:#f4f7fa;font-size:13px;letter-spacing:-.2px}
+body[data-app="customer"] #booking-form .vehicle-copy small{color:#bdc7d2;font-size:10px;line-height:1.4}
+body[data-app="customer"] #booking-form .vehicle-copy em{color:#8f9eae;font-size:9px;font-style:normal;letter-spacing:.02em}
+body[data-app="customer"] #booking-form .vehicle-3d input{position:absolute;top:12px;left:12px;z-index:2;accent-color:#e3e9ef}
+body[data-app="customer"] #booking-form .vehicle-3d.vehicle-unavailable{opacity:.45;filter:saturate(.5)}
+body[data-app="customer"] #booking-form .vehicle-3d:has(input:disabled){cursor:not-allowed}
+@media(max-width:560px){body[data-app="customer"] #booking-form .vehicles{grid-template-columns:1fr}body[data-app="customer"] #booking-form .vehicle.vehicle-3d{grid-template-columns:116px minmax(0,1fr);align-items:center;min-height:106px}body[data-app="customer"] #booking-form .vehicle-3d-art{min-height:88px;margin:0}body[data-app="customer"] #booking-form .vehicle-3d-art svg{height:82px}}
+/* Counter-offer modal calculator. */
+body[data-app="customer"] .counter-offer-dialog{width:min(540px,calc(100vw - 28px));max-width:none;max-height:min(86dvh,760px);overflow:auto;margin:auto;padding:22px;border:1px solid #637183;border-radius:22px;background:linear-gradient(155deg,#202a36,#0d141e 72%);color:#f4f7fa;box-shadow:0 28px 80px #000c}
+body[data-app="customer"] .counter-offer-dialog::backdrop{background:#03070dcc;backdrop-filter:blur(7px)}
+body[data-app="customer"] .counter-offer-dialog h3{margin:0 0 7px;font-size:20px;letter-spacing:-.5px}
+body[data-app="customer"] .counter-offer-dialog-intro{margin:0 0 16px;color:#b8c3cf;font-size:12px;line-height:1.55}
+body[data-app="customer"] .counter-offer-dialog .counter-offer-amount-field{display:grid;gap:7px;margin:14px 0;color:#e8edf3;font-size:12px;font-weight:750}
+body[data-app="customer"] .counter-offer-dialog input[type=number]{box-sizing:border-box;width:100%;min-height:52px;padding:12px 14px;border:1px solid #738294;border-radius:13px;background:#090f17;color:#fff;font-size:21px;font-weight:800}
+body[data-app="customer"] .counter-offer-calculator{padding:12px 14px;border:1px solid #435162;border-radius:15px;background:#0b121c}
+body[data-app="customer"] .counter-offer-calc-row{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:9px 0;border-bottom:1px solid #2b3745;color:#bdc7d2;font-size:12px}
+body[data-app="customer"] .counter-offer-calc-row strong{color:#f3f6f9;font-size:13px;font-variant-numeric:tabular-nums;text-align:right}
+body[data-app="customer"] .counter-offer-grand-total{border:0;padding-top:14px;color:#fff;font-weight:850}
+body[data-app="customer"] .counter-offer-grand-total strong{font-size:21px;color:#fff}
+body[data-app="customer"] .counter-offer-dialog #counter-offer-note{display:block!important;margin:12px 0;color:#aab7c5;font-size:11px;line-height:1.5}
+body[data-app="customer"] .counter-offer-dialog-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+body[data-app="customer"] .counter-offer-dialog-actions button{min-height:48px;border-radius:12px;font-weight:850}
+body[data-app="customer"] .counter-offer-add{background:linear-gradient(180deg,#f7fafc,#cbd4de);color:#111821;border:1px solid #fff}
+body[data-app="customer"] .counter-offer-add:disabled{opacity:.4}
+body[data-app="customer"] .counter-offer-cancel{background:#182330;color:#e5ebf1;border:1px solid #586779}
+/* Booking terms acceptance and payment preference. */
+body[data-app="customer"] #booking-form .payment-preference-option{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid #3a4655;border-radius:12px;background:#111923;color:#e6ebf1}
+body[data-app="customer"] #booking-form .payment-preference-option input{accent-color:#e4eaf0}
+body[data-app="customer"] #booking-form .booking-general-terms-block{display:grid;gap:10px;margin-top:16px;padding:14px;border:1px solid #536171;border-radius:14px;background:#111a25}
+body[data-app="customer"] #booking-form .booking-general-terms-block>a{color:#dce7f2;text-decoration:underline;font-size:12px;font-weight:800}
+body[data-app="customer"] #booking-form .booking-general-terms-consent{display:flex;align-items:flex-start;gap:10px;color:#e4eaf0;font-size:12px;line-height:1.5}
+body[data-app="customer"] #booking-form .booking-general-terms-consent input{flex:0 0 19px;width:19px;height:19px;margin:1px 0 0;accent-color:#e4eaf0}
+@media(max-width:430px){body[data-app="customer"] .counter-offer-dialog{padding:17px;border-radius:18px}body[data-app="customer"] .counter-offer-dialog-actions{grid-template-columns:1fr}}
