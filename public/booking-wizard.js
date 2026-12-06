@@ -90,7 +90,7 @@
   const counterHelp=document.createElement('p');counterHelp.className='counter-offer-help';counterHelp.setAttribute('role','status');counterHelp.textContent='A calculated route under 24 km is required. Your offer is reviewed by SwiftHaul Admin and does not trigger payment.';counterPanel.append(counterHelp);
   const counterDialog=document.createElement('dialog');counterDialog.id='counter-offer-dialog';counterDialog.className='counter-offer-dialog';counterDialog.setAttribute('aria-labelledby','counter-offer-title');
   const dialogTitle=document.createElement('h3');dialogTitle.id='counter-offer-title';dialogTitle.textContent='Your counter-offer';
-  const dialogIntro=document.createElement('p');dialogIntro.className='counter-offer-dialog-intro';dialogIntro.textContent='Enter the delivery fare you are proposing. The calculator adds the R60 SwiftHaul platform fee and 15% VAT automatically. No payment is taken now.';
+  const dialogIntro=document.createElement('p');dialogIntro.className='counter-offer-dialog-intro';dialogIntro.textContent='Enter the delivery fare you are proposing. The calculator adds the R60 SwiftHaul platform fee and 15% VAT automatically. Any Dash Rewards voucher entered later is applied at booking review. No payment is taken now.';
   const original=document.createElement('div');original.className='counter-offer-calc-row';original.innerHTML='<span>Current quoted delivery fare</span><strong id="counter-offer-original">—</strong>';
   if(counterField){counterField.hidden=false;counterField.classList.add('counter-offer-amount-field');}
   if(counterNote){counterNote.hidden=false;counterNote.textContent='Your offer is submitted with the booking and remains pending until SwiftHaul Admin accepts or rejects it. The original quote remains in effect until accepted.';}
@@ -143,6 +143,7 @@
     counterDialog.close?.();counterDialog.removeAttribute('open');updateCounterCalculator();
   });
   counterDialog.addEventListener('click',event=>{if(event.target===counterDialog){offerInput.value=previousOfferValue;counterDialog.close?.();counterDialog.removeAttribute('open');updateCounterCalculator();}});
+  counterDialog.addEventListener('close',()=>{if(!counterCheckbox.checked)offerInput.value='';updateCounterCalculator();});
   
   // The location picker builds a map stage containing the pickup/drop-off inputs.
   // Keep that stage intact on step one so the map and selected address markers stay together. The previous implementation moved
