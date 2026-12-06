@@ -52,7 +52,7 @@
     testButton.hidden=Notification.permission!=='granted';
     if(Notification.permission==='granted'){
       button.textContent='Delivery alerts permitted';
-      status.textContent='Notification permission is allowed on this device. Use Send test alert to confirm delivery.';
+      status.textContent='Notification permission is allowed. Tap Enable alerts to register this account on this device, then send a test alert.';
     }else{
       button.textContent='Enable alerts';
       if(Notification.permission==='denied')status.textContent='Notifications are blocked in browser settings. Allow them there, then return here.';
@@ -76,6 +76,7 @@
       const subscription=existing||await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:encodeKey(config.public_key)});
       await invoke({action:'subscribe',subscription:subscription.toJSON()});
       button.textContent='Delivery alerts enabled';
+      testButton.hidden=false;
       if(status)status.textContent='You can receive delivery updates while SwiftHaul is closed, subject to device and browser settings.';
     }catch(error){
       if(status)status.textContent=error.message||'Could not enable notifications.';
