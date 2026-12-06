@@ -123,7 +123,7 @@
     try{
       const {data,error}=await window.swiftHaulSupabase.functions.invoke('customer-dash-rewards',{method:'POST',body:{action:'ad_reward_daily_status'}});
       if(error)throw error;
-      counter.textContent=Number(data.used_today||0)+' of 3 rewarded ads used today · '+Number(data.remaining_today||0)+' remaining · '+Number(data.points_earned_today||0)+' ad-earned points today. Rewarded video playback is available in the Android app.';
+      counter.textContent=Number(data.used_today||0)+' of 3 rewarded ads used today · '+Number(data.remaining_today||0)+' remaining · '+Number(data.points_earned_today||0)+' Game Boost Points earned from ads today. Rewarded video playback is available in the Android app.';
     }catch{
       counter.textContent='Daily ad counter is temporarily unavailable. Reconnect and open Points & rules again.';
     }
