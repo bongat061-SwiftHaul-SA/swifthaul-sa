@@ -320,3 +320,49 @@ body[data-app="customer"] #booking-form .vehicle:has(input:disabled){opacity:.42
  body[data-app="customer"] #booking-form .vehicle{transition:none}
  body[data-app="customer"] #booking-form .vehicle:has(input:checked){transform:none}
 }
+
+
+/* Booking review: voucher and referral pop-ups. */
+body[data-app="customer"] #booking-form .booking-pricing-perks{
+  display:grid;gap:10px;margin:0;padding:15px;border:1px solid #354252;border-radius:16px;
+  background:linear-gradient(145deg,#171f2a,#101721);color:#f3f6f9
+}
+body[data-app="customer"] #booking-form .booking-pricing-perks h4{margin:0;color:#f6f8fb;font-size:14px}
+body[data-app="customer"] #booking-form .booking-perk-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+body[data-app="customer"] #booking-form .booking-perk-button,
+body[data-app="customer"] #booking-form .booking-perk-dialog-actions button{
+  min-width:0;min-height:44px;padding:10px 12px;border:1px solid #dce3eb;border-radius:11px;
+  background:linear-gradient(180deg,#f4f7fa,#cbd4de);color:#111821;font-size:11px;font-weight:850
+}
+body[data-app="customer"] #booking-form .booking-perk-button.booking-perk-secondary,
+body[data-app="customer"] #booking-form .booking-perk-dialog-actions .booking-perk-secondary{
+  border-color:#526174;background:#1b2633;color:#e8edf3
+}
+body[data-app="customer"] #booking-form .booking-perk-status{margin:0;color:#aab7c5;font-size:11px;line-height:1.5}
+body[data-app="customer"] #booking-form .booking-perk-dialog{
+  box-sizing:border-box;width:min(480px,calc(100vw - 28px));max-width:none;max-height:85dvh;
+  margin:auto;padding:20px;border:1px solid #68788a;border-radius:19px;
+  background:linear-gradient(155deg,#202a36,#0d141e 72%);color:#f4f7fa;box-shadow:0 25px 70px #000c
+}
+body[data-app="customer"] #booking-form .booking-perk-dialog::backdrop{background:#03070dcc;backdrop-filter:blur(6px)}
+body[data-app="customer"] #booking-form .booking-perk-dialog h4{margin:0 0 9px;font-size:18px}
+body[data-app="customer"] #booking-form .booking-perk-dialog p{color:#b8c3cf;font-size:12px;line-height:1.55}
+body[data-app="customer"] #booking-form .booking-perk-dialog label{display:grid;gap:7px;margin:14px 0;color:#e8edf3;font-size:12px;font-weight:750}
+body[data-app="customer"] #booking-form .booking-perk-dialog input{
+  box-sizing:border-box;width:100%;min-height:48px;padding:11px 13px;border:1px solid #637184;
+  border-radius:11px;background:#090f17;color:#fff;font-size:15px
+}
+body[data-app="customer"] #booking-form .booking-voucher-preview{
+  margin:12px 0;padding:12px;border:1px solid #435162;border-radius:12px;
+  background:#0a111b;color:#d7e0e9;font-size:11px;line-height:1.55
+}
+body[data-app="customer"] #booking-form .booking-perk-dialog-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:15px}
+body[data-app="customer"] #booking-form .booking-perk-dialog-actions .booking-perk-primary{grid-column:1/-1}
+body[data-app="customer"] #booking-form .booking-referral-own-code{
+  padding:12px;border:1px dashed #8292a5;border-radius:11px;background:#111b27;
+  color:#fff!important;font-weight:850;letter-spacing:.06em
+}
+@media(max-width:380px){
+ body[data-app="customer"] #booking-form .booking-perk-actions{grid-template-columns:1fr}
+ body[data-app="customer"] #booking-form .booking-perk-dialog{padding:16px}
+}
