@@ -66,6 +66,8 @@ const server = http.createServer((req,res)=>{
             window.__smokeSupabaseClientCreated=true;\n            return {auth,functions:{invoke:async()=>({data:null,error:null})}};
           }`
         });
+         // Keep map loading deterministic in CI by testing the documented MapLibre fallback instead of consuming Google Maps quota.
+         if(url.startsWith('https://maps.googleapis.com/maps/api/js')) return route.abort();
         if(url.includes('openlocationcode/1.0.5/openlocationcode.min.js')) return route.fulfill({status:200,contentType:'application/javascript',body:'window.OpenLocationCode = window.OpenLocationCode || {};'});
         return route.continue();
       });
