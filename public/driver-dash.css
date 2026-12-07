@@ -118,3 +118,12 @@ body.driver-dash-open{overflow:hidden}
 .driver-dash-cashout-history strong{color:#eef2f6;font-size:12px}
 .driver-dash-cashout-history p{margin:0;color:#c5ced8;font-size:11px;line-height:1.5}
 .driver-dash-cashout-history small{color:#9eabb8;font-size:10px;line-height:1.45}
+
+.driver-dash-game-boost{margin:10px 0;padding:12px;border:1px solid rgba(190,198,208,.32);border-radius:14px;background:linear-gradient(135deg,rgba(220,226,233,.09),rgba(255,255,255,.025));color:#e8edf2;font-size:12px;line-height:1.5}
+.driver-dash-game-boost-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.driver-dash-game-boost-heading strong{font-size:13px;letter-spacing:.04em}
+.driver-dash-game-boost-heading span{padding:5px 9px;border:1px solid #7f8b99;border-radius:999px;background:#252e39;color:#f5f6f8;font-weight:800;font-variant-numeric:tabular-nums}
+.driver-dash-game-boost p{margin:8px 0;color:#c4ccd5}
+.driver-dash-game-boost-subtitle{display:block;margin-top:8px;color:#f5f6f8}
+.driver-dash-game-boost ul{margin:5px 0 0;padding-left:18px;color:#d4dbe3}
+.driver-dash-game-boost li{margin:3px 0}
