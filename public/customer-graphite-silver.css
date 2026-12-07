@@ -63,7 +63,7 @@ body[data-app="customer"] .wallet-activity-card{margin-top:14px}
 body[data-app="customer"] .wallet-entries p,#wallet-loans p,#wallet-withdrawals p{padding:10px 0;border-bottom:1px solid #303946;line-height:1.5}
 @media(max-width:640px){body[data-app="customer"] .wallet-heading-row{align-items:flex-start}body[data-app="customer"] .wallet-balance-cards,body[data-app="customer"] .wallet-tools-grid{grid-template-columns:1fr}body[data-app="customer"] .wallet-referral-top{gap:8px}body[data-app="customer"] .wallet-reward-mark{width:58px;height:58px;flex-basis:58px;border-radius:16px}body[data-app="customer"] .wallet-code-panel{align-items:flex-start}body[data-app="customer"] .wallet-code-panel strong{font-size:1.05rem}body[data-app="customer"] .wallet-referral-actions button{flex:1 1 100%}}
 
-/* Customer workspace tabs: keep the Workspaces section visible at the top on every screen. */
+/* Customer workspace tabs: match the Driver app's always-visible top navigation. */
 body[data-app="customer"] #workspace .workspace-navigation{
   position:sticky!important;top:8px!important;z-index:40!important;
   display:block!important;margin:0 0 20px!important;padding:12px 14px!important;
@@ -73,31 +73,40 @@ body[data-app="customer"] #workspace .workspace-navigation{
 }
 body[data-app="customer"] #workspace .workspace-navigation>summary{display:none!important}
 body[data-app="customer"] #workspace .workspace-navigation::before{
-  content:"WORKSPACES";display:block;margin:0 0 9px 2px;
+  content:"WORKSPACES";display:block;margin:0 0 10px 2px;
   color:#aeb8c6;font-size:10px;font-weight:850;letter-spacing:1.7px
 }
 body[data-app="customer"] #workspace .workspace-navigation>.section-links{
-  display:flex!important;position:static!important;flex-wrap:wrap!important;
-  align-items:center!important;gap:7px!important;max-height:none!important;
-  overflow:visible!important;margin:0!important;padding:0!important;
-  border:0!important;background:transparent!important;white-space:normal!important
+  display:flex!important;position:static!important;flex-wrap:nowrap!important;
+  align-items:center!important;gap:8px!important;max-height:none!important;
+  overflow-x:auto!important;overflow-y:hidden!important;margin:0!important;
+  padding:0 0 3px!important;border:0!important;background:transparent!important;
+  white-space:nowrap!important;scrollbar-width:thin
 }
 body[data-app="customer"] #workspace .workspace-navigation>.section-links>a,
 body[data-app="customer"] #workspace .workspace-navigation>.section-links>button{
   display:inline-flex!important;align-items:center!important;justify-content:center!important;
-  flex:1 1 auto!important;min-width:max-content!important;min-height:40px!important;
-  padding:9px 13px!important;border:1px solid #3a4553!important;border-radius:11px!important;
+  flex:0 0 auto!important;min-width:max-content!important;min-height:42px!important;
+  padding:10px 16px!important;border:1px solid #3a4553!important;border-radius:999px!important;
   background:#1a212b!important;color:#cbd2dc!important;text-decoration:none!important;
   font-size:11px!important;font-weight:800!important;white-space:nowrap!important
 }
+body[data-app="customer"] #workspace .workspace-navigation>.section-links>a:hover,
 body[data-app="customer"] #workspace .workspace-navigation>.section-links>a.is-active,
 body[data-app="customer"] #workspace .workspace-navigation>.section-links>a[aria-current="page"]{
   background:linear-gradient(180deg,#f5f7f9,#dce2e9)!important;
   border-color:#f5f7f9!important;color:#10151b!important
 }
-@media(max-width:600px){
- body[data-app="customer"] #workspace .workspace-navigation{top:4px!important;margin-bottom:14px!important;padding:10px!important}
- body[data-app="customer"] #workspace .workspace-navigation>.section-links{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:7px!important}
+@media(max-width:760px){
+ body[data-app="customer"] #workspace .workspace-navigation{
+   top:4px!important;margin-bottom:14px!important;padding:10px 11px!important
+ }
+ body[data-app="customer"] #workspace .workspace-navigation>.section-links{
+   gap:6px!important;scrollbar-width:none
+ }
+ body[data-app="customer"] #workspace .workspace-navigation>.section-links::-webkit-scrollbar{display:none}
  body[data-app="customer"] #workspace .workspace-navigation>.section-links>a,
- body[data-app="customer"] #workspace .workspace-navigation>.section-links>button{min-width:0!important;width:100%!important;min-height:42px!important;padding:8px 6px!important;font-size:10px!important}
+ body[data-app="customer"] #workspace .workspace-navigation>.section-links>button{
+   min-height:40px!important;padding:9px 13px!important;font-size:10px!important
+ }
 }
