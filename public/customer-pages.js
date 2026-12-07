@@ -24,6 +24,31 @@
   if (!nav || !grid || !bookingColumn || !activityColumn) return;
 
   nav.innerHTML = '';
+  const navItems = [
+    ['book','Book'],['activity','Activity'],['tracking','Track delivery'],
+    ['wallet','Wallet'],['account','Account']
+  ];
+  navItems.forEach(([key,label]) => {
+    const link = document.createElement('a');
+    link.href = '?page=' + key;
+    link.dataset.page = key;
+    link.textContent = label;
+    nav.append(link);
+  });
+  const helpLink = document.createElement('a');
+  helpLink.href = 'https://wa.me/27615083880';
+  helpLink.target = '_blank';
+  helpLink.rel = 'noopener noreferrer';
+  helpLink.textContent = 'Help & support';
+  nav.append(helpLink);
+  const aiSupportLink = document.createElement('button');
+  aiSupportLink.type = 'button';
+  aiSupportLink.className = 'customer-workspace-ai-support';
+  aiSupportLink.textContent = 'AI Chat Support';
+  aiSupportLink.addEventListener('click', () => {
+    if (window.SwiftHaulCustomerSupport) window.SwiftHaulCustomerSupport.open();
+  });
+  nav.append(aiSupportLink);
   const home = document.createElement('section');
   home.className = 'customer-home';
   home.id = 'customer-home';
@@ -35,7 +60,7 @@
   home.prepend(profileWelcome);
   function applyCustomerProfile(user = {}) {
     const name = String(user.name || user.full_name || user.email || 'Customer').trim();
-    profileWelcome.querySelector('[data-customer-welcome-name]').textContent = name.split(/\s+/)[0] || 'Customer';
+    profileWelcome.querySelector('[data-customer-welcome-name]').textContent = name.split(/\\s+/)[0] || 'Customer';
     const photo = user.photo_url || user.avatar_url || user.profile_photo_url || '';
     const avatar = profileWelcome.querySelector('.customer-profile-avatar');
     const fallback = profileWelcome.querySelector('.customer-profile-fallback');
@@ -123,10 +148,11 @@
   const bottomNav = document.createElement('nav');
   bottomNav.className = 'customer-bottom-nav';
   bottomNav.setAttribute('aria-label','Customer navigation');
-  const navItems = [
-    ['home','Home','⌂'],['book','Book','＋'],['activity','Orders','↗'],['tracking','Track','⌖']
+  const bottomItems = [
+    ['home','Home','⌂'],['book','Book','＋'],['activity','Orders','↗'],
+    ['tracking','Track','⌖'],['wallet','Wallet','R'],['account','Account','◎']
   ];
-  navItems.forEach(([key,label,icon]) => {
+  bottomItems.forEach(([key,label,icon]) => {
     const link = document.createElement('a');
     const params = new URLSearchParams(location.search);
     params.set('page',key);
@@ -138,53 +164,6 @@
     bottomNav.append(link);
   });
   root.append(bottomNav);
-  const moreButton = document.createElement('button');
-  moreButton.type = 'button';
-  moreButton.className = 'customer-bottom-nav-link customer-more-button';
-  moreButton.setAttribute('aria-expanded','false');
-  moreButton.innerHTML = '<span aria-hidden="true">•••</span><small>More</small>';
-  bottomNav.append(moreButton);
-  const morePanel = document.createElement('div');
-  morePanel.className = 'customer-more-panel';
-  morePanel.hidden = true;
-  [['wallet','Wallet','R'],['account','Account','◎']].forEach(([key,label,icon]) => {
-    const link = document.createElement('a');
-    const params = new URLSearchParams(location.search); params.set('page',key);
-    link.href = location.pathname + '?' + params.toString();
-    link.className = 'customer-more-link'; link.dataset.morePage = key; link.dataset.page = key;
-    link.innerHTML = '<span aria-hidden="true">'+icon+'</span><span>'+label+'</span>';
-    morePanel.append(link);
-  });
-  const helpLink = document.createElement('a');
-  helpLink.className = 'customer-more-link';
-  helpLink.href = 'https://wa.me/27615083880';
-  helpLink.target = '_blank';
-  helpLink.rel = 'noopener noreferrer';
-  helpLink.innerHTML = '<span aria-hidden="true">↗</span><span>Help &amp; support</span>';
-  morePanel.append(helpLink);
-  const aiSupportButton = document.createElement('button');
-  aiSupportButton.type = 'button';
-  aiSupportButton.className = 'customer-more-link customer-ai-support-link';
-  aiSupportButton.innerHTML = '<span aria-hidden="true">✦</span><span>AI Chat Support</span>';
-  aiSupportButton.addEventListener('click', () => {
-    morePanel.hidden = true;
-    moreButton.setAttribute('aria-expanded','false');
-    if (window.SwiftHaulCustomerSupport) window.SwiftHaulCustomerSupport.open();
-  });
-  morePanel.append(aiSupportButton);
-  root.append(morePanel);
-  moreButton.addEventListener('click', () => {
-    const open = morePanel.hidden; morePanel.hidden = !open;
-    moreButton.setAttribute('aria-expanded',String(open));
-  });
-  document.addEventListener('click', event => {
-    if (!bottomNav.contains(event.target) && !morePanel.contains(event.target)) {
-      morePanel.hidden = true; moreButton.setAttribute('aria-expanded','false');
-    }
-  });
-  document.addEventListener('keydown', event => {
-    if (event.key === 'Escape') { morePanel.hidden = true; moreButton.setAttribute('aria-expanded','false'); }
-  });
   function render(key, updateUrl) {
     const selected = pages[key] ? key : 'home';
     const page = pages[selected];
@@ -204,14 +183,6 @@
       link.classList.toggle('is-active',active);
       if(active) link.setAttribute('aria-current','page'); else link.removeAttribute('aria-current');
     });
-    const moreActive = ['wallet','account'].includes(selected);
-    moreButton.classList.toggle('is-active',moreActive);
-    morePanel.querySelectorAll('a[data-more-page]').forEach(link => {
-      const active = link.dataset.morePage === selected;
-      link.classList.toggle('is-active',active);
-      if(active) link.setAttribute('aria-current','page'); else link.removeAttribute('aria-current');
-    });
-    morePanel.hidden = true; moreButton.setAttribute('aria-expanded','false');
     nav.querySelectorAll('a[data-page]').forEach(link => {
       const active = link.dataset.page === selected;
       link.classList.toggle('is-active', active);
