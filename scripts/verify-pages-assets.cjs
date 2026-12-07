@@ -77,6 +77,7 @@ requireText(dashCss, 'public/driver-dash.css', '100dvh', 'dynamic full-height mo
 const admobClient = readSource('public/admob-native-entry.js');
 const rewardsFunction = readSource('supabase/functions/customer-dash-rewards/index.ts');
 const ssvFunction = readSource('supabase/functions/admob-reward-ssv/index.ts');
+const rewardsMigration = readSource('supabase/migrations/20261207000432_allow_rewarded_interstitial_ad_units.sql');
 for (const unit of ['ca-app-pub-3147406245010207/3903796306', 'ca-app-pub-3147406245010207/6387479095']) {
   requireText(admobClient, 'public/admob-native-entry.js', unit, 'approved rewarded ad unit');
   requireText(rewardsFunction, 'supabase/functions/customer-dash-rewards/index.ts', unit, 'server-approved rewarded ad unit');
@@ -85,6 +86,9 @@ for (const unit of ['ca-app-pub-3147406245010207/3903796306', 'ca-app-pub-314740
 requireText(admobClient, 'public/admob-native-entry.js', 'verifyReward(sessionId', 'server-verified reward credit');
 requireText(admobClient, 'public/admob-native-entry.js', 'rewarded-interstitial', 'rewarded-interstitial placement');
 requireText(rewardsFunction, 'supabase/functions/customer-dash-rewards/index.ts', 'p_ad_unit_id:adUnitId', 'per-placement server-side session binding');
+requireText(rewardsMigration, 'supabase/migrations/20261207000432_allow_rewarded_interstitial_ad_units.sql', 'p_ad_unit_id not in', 'database allow-list for rewarded ad units');
+requireText(rewardsMigration, 'supabase/migrations/20261207000432_allow_rewarded_interstitial_ad_units.sql', 'p_reward_amount is distinct from 300', 'strict verified reward amount');
+forbidText(rewardsMigration, 'supabase/migrations/20261207000432_allow_rewarded_interstitial_ad_units.sql', '8038482432', 'ordinary interstitial in database reward allow-list');
 requireText(ssvFunction, 'supabase/functions/admob-reward-ssv/index.ts', 'Google-AdMob-Reward-Verification', 'Google dashboard URL-verification probe');
 requireText(ssvFunction, 'supabase/functions/admob-reward-ssv/index.ts', '["Reward","Dash points"]', 'generic and configured dashboard reward labels');
 requireText(ssvFunction, 'supabase/functions/admob-reward-ssv/index.ts', 'verification_test:true,credited:0', 'non-crediting dashboard probe response');
