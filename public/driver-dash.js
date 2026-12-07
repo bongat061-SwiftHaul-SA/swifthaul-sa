@@ -161,7 +161,7 @@
   function renderGameBoostActions(){
     if(!gameBoostActions)return;
     gameBoostActions.replaceChildren();
-    const extra=makeBoostButton('Extra life after collision',100,!!pendingCollisionRestore&&!extraLifeUsed,async()=>{
+    const extra=makeBoostButton('Extra life after collision',100,running&&!!pendingCollisionRestore&&!extraLifeUsed,async()=>{
       const restore=pendingCollisionRestore;await spendGameBoost('extra_life');
       score=restore.score;eligibleScore=restore.eligibleScore;seconds=restore.seconds;scoreEl.textContent=score;timeEl.textContent=seconds;
       pendingCollisionRestore=null;extraLifeUsed=true;gameBoostStatus.textContent='Extra life used. Your last collision has been reversed.';message.textContent='Extra life activated — collision penalty restored.';
