@@ -143,8 +143,7 @@ const server = http.createServer((req,res)=>{
             dropoff:'10 Rivonia Road, Sandton, Johannesburg',
             recipient:'Test recipient · 071 000 0000',
             pickup_latitude:'-26.1076',pickup_longitude:'28.0567',pickup_plus_code:'5G5C+X8 Sandton',
-            dropoff_latitude:'-26.1022',dropoff_longitude:'28.0586',dropoff_plus_code:'5G5C+W9 Sandton',
-            weight:'3'
+            dropoff_latitude:'-26.1022',dropoff_longitude:'28.0586',dropoff_plus_code:'5G5C+W9 Sandton'
           };
           for(const [name,value] of Object.entries(values)){
             let input=form.querySelector('[name="'+name+'"]');
@@ -165,29 +164,32 @@ const server = http.createServer((req,res)=>{
         await page.waitForFunction(()=>document.querySelector('[data-wizard-count]')?.textContent==='STEP 2 OF 4');
         assert.equal(await page.locator('#cargo-estimator').count(),1,'Customer booking must retain the parcel and vehicle estimator');
         assert.equal(await page.locator('#cargo-vehicle-tag').count(),1,'Customer booking must show its recommended vehicle selector');
-        assert.equal(await page.locator('#quote-breakdown .fare-row').count(),5,'Customer quote must show the call-out fee, distance rate, distance charge, free loading window and VAT status');
+        assert.equal(await page.locator('#quote-breakdown .fare-row').count(),6,'Customer quote must show pickup approach, call-out fee, distance rate, distance charge, free loading window and VAT status');
         const breakdownText=await page.locator('#quote-breakdown').textContent();
-        for(const lineItem of ['Base call-out fee','Distance rate','Mapped distance charge','Free loading / offloading window','VAT']) assert.ok(breakdownText.includes(lineItem),'Customer quote breakdown must include '+lineItem);
+        for(const lineItem of ['Pickup approach','Base call-out fee','Distance rate','Mapped distance charge','Free loading / offloading window','VAT']) assert.ok(breakdownText.includes(lineItem),'Customer quote breakdown must include '+lineItem);
         const next=page.locator('[data-wizard-next]');
-        await page.locator('[name="length"]').fill('30');
-        await page.locator('[name="width"]').fill('20');
-        await page.locator('[name="height"]').fill('15');
+        await page.locator('.cargo-category[data-category="boxes"]').click();
+        await page.locator('#cargo-item').selectOption('0');
+        await page.locator('#cargo-add-item').click();
+        assert.match(await page.locator('#cargo-vehicle-tag').textContent(),/Mini-Van/,'Preset parcel details must produce a recommended vehicle');
+        assert.equal(await page.locator('[name="vehicle"][value="light_commercial"]').isChecked(),true,'Recommended vehicle should be selected unless the customer chooses a larger suitable class');
         await next.click();
         await page.waitForFunction(()=>document.querySelector('[data-wizard-count]')?.textContent==='STEP 3 OF 4');
-        assert.equal(await page.locator('#booking-form .booking-step').nth(2).isVisible(),true,'Customer must advance to assistance and protection');
-        assert.equal(await page.locator('#assistance-options').isHidden(),true,'Optional assistance details must start collapsed');
-        await page.locator('#assistance-requested').check();
-        assert.equal(await page.locator('#assistance-options').isVisible(),true,'Selecting assistance must reveal duration choices');
-        await page.locator('#assistance-blocks').selectOption('2');
-        assert.match(await page.locator('#assistance-price').textContent(),/Calculate your vehicle quote first/,'Assistance pricing must not be presented as final before a live quote');
-        await page.locator('#assistance-requested').uncheck();
-        assert.equal(await page.locator('#assistance-options').isHidden(),true,'Deselecting assistance must collapse its options');
-        await next.click();
-        await page.waitForTimeout(100);
-        assert.equal(await page.locator('[data-wizard-count]').textContent(),'STEP 3 OF 4','Protection acknowledgement must be required before review');
-        await page.locator('#booking-terms-accepted').check();
+        assert.equal(await page.locator('#booking-form .booking-step').nth(2).isVisible(),true,'Customer must advance to more options and protection');
+        assert.equal(await page.locator('#schedule-field').isHidden(),true,'Scheduled pickup details must start collapsed');
+        await page.locator('#schedule-later').check();
+        assert.equal(await page.locator('#schedule-field').isVisible(),true,'Selecting schedule later must reveal date and time');
+        await page.locator('#schedule-later').uncheck();
+        assert.equal(await page.locator('#schedule-field').isHidden(),true,'Deselecting schedule later must collapse date and time');
+        assert.equal(await page.locator('#return-fields').isHidden(),true,'Return delivery details must start collapsed');
+        await page.locator('#request-return').check();
+        assert.equal(await page.locator('#return-fields').isVisible(),true,'Selecting return delivery must reveal return details');
+        await page.locator('#request-return').uncheck();
+        assert.equal(await page.locator('#return-fields').isHidden(),true,'Deselecting return delivery must collapse return details');
+        assert.equal(await page.locator('#payment-method').isVisible(),true,'Payment preference must be available in the options step');
         await next.click();
         await page.waitForFunction(()=>document.querySelector('[data-wizard-count]')?.textContent==='STEP 4 OF 4');
+        await page.locator('#booking-terms-accepted').check();
         assert.equal(await page.locator('#booking-form .booking-step').nth(3).isVisible(),true,'Customer must advance to final review');
         assert.match(await page.locator('[data-review-pickup]').textContent(),/Main Road/,'Review must show the entered pickup');
         assert.match(await page.locator('[data-review-dropoff]').textContent(),/Rivonia Road/,'Review must show the entered drop-off');
