@@ -58,7 +58,7 @@
   const startBtn=overlay.querySelector('[data-dash-start]'), message=overlay.querySelector('.driver-dash-message');
   const rewardsPanel=overlay.querySelector('[data-dash-rewards]'), rewardProgress=overlay.querySelector('[data-reward-progress]'), rewardFill=overlay.querySelector('[data-reward-fill]'), rewardBest=overlay.querySelector('[data-reward-best]'), rewardHistory=overlay.querySelector('[data-reward-history]'), rewardWallet=overlay.querySelector('[data-reward-wallet]'), gameBoostShop=overlay.querySelector('[data-game-boost-shop]'), gameBoostLocked=overlay.querySelector('[data-game-boost-locked]'), gameBoostBalance=overlay.querySelector('[data-game-boost-balance]'), gameBoostStatus=overlay.querySelector('[data-game-boost-status]'), gameBoostActions=overlay.querySelector('[data-game-boost-actions]');
   let rewardRoundId=null, rewardEligible=false, rewardSubmitting=false, rewardSummary=null, lifetimeRewardPoints=0, currentStage=1, eligibleScore=0;
-  let gameBoostPoints=0, extraLifeUsed=false, pendingCollisionRestore=null, continueUsed=false, stageSkipUsed=false;
+  let gameBoostPoints=0, extraLifeUsed=false, pendingCollisionRestore=null, continueUsed=false, stageSkipUsed=false, runHasEnded=false;
   const REWARD_TERMS_VERSION='2026-12-06-v2';
   function confirmRewardTerms(action){
     return new Promise(resolve=>{
@@ -166,8 +166,8 @@
       score=restore.score;eligibleScore=restore.eligibleScore;seconds=restore.seconds;scoreEl.textContent=score;timeEl.textContent=seconds;
       pendingCollisionRestore=null;extraLifeUsed=true;gameBoostStatus.textContent='Extra life used. Your last collision has been reversed.';message.textContent='Extra life activated — collision penalty restored.';
     });
-    const cont=makeBoostButton('Continue run (+30 sec)',150,!running&&!continueUsed,async()=>{
-      await spendGameBoost('continue_run');continueUsed=true;rewardRoundId=null;rewardEligible=false;rewardSubmitting=false;
+    const cont=makeBoostButton('Continue run (+30 sec)',150,runHasEnded&&!running&&!continueUsed,async()=>{
+      await spendGameBoost('continue_run');continueUsed=true;runHasEnded=false;rewardRoundId=null;rewardEligible=false;rewardSubmitting=false;
       seconds=30;runStartedAt=Date.now()-30000;frame=30000;lastTime=0;lastSpawn=frame;items=[];running=true;
       document.dispatchEvent(new CustomEvent('swifthaul:dash-game-state',{detail:{active:true,visible:true}}));
       startBtn.textContent='Continue';timeEl.textContent='30';message.textContent='Bonus run: 30 seconds. This extra time does not add Dash Rewards points.';renderGameBoostActions();raf=requestAnimationFrame(tick);
@@ -281,7 +281,7 @@
     ctx.fillStyle='#f4f6f8';ctx.font='12px system-ui';ctx.fillText('SWIFTHAUL DELIVERY RUN',180,24);
   }
   async function endGame(){
-    running=false;document.dispatchEvent(new CustomEvent('swifthaul:dash-game-state',{detail:{active:false,visible:true}}));cancelAnimationFrame(raf);startBtn.textContent='Play again';renderGameBoostActions();
+    running=false;runHasEnded=true;document.dispatchEvent(new CustomEvent('swifthaul:dash-game-state',{detail:{active:false,visible:true}}));cancelAnimationFrame(raf);startBtn.textContent='Play again';renderGameBoostActions();
     message.textContent='Run complete! You collected '+score+' parcel points.'+(score>best?' New personal best!':'');
     saveBestIfNeeded();
     let streakBonus=0, milestoneEarned=false, rewardPoints=0, rewardSaved=false;
@@ -323,7 +323,7 @@
     timeEl.textContent=Math.max(0,Math.ceil((60000-frame)/1000));
     draw();raf=requestAnimationFrame(tick);
   }
-  async function start(){cancelAnimationFrame(raf);rewardRoundId=null;rewardEligible=false;if(signedInCustomer()){if(!rewardSummary)await refreshRewards();try{const {data,error}=await window.swiftHaulSupabase.functions.invoke('customer-dash-rewards',{body:{action:'start_round'}});if(error)throw error;rewardRoundId=data.round_id;rewardEligible=true;}catch{message.textContent='Rewards connection unavailable — this run is for fun only.';}}currentStage=(lifetimeRewardPoints>=15000?4:lifetimeRewardPoints>=10000?3:lifetimeRewardPoints>=5000?2:1);runStartedAt=Date.now();extraLifeUsed=false;pendingCollisionRestore=null;continueUsed=false;stageSkipUsed=false;lane=1;score=0;eligibleScore=0;seconds=60;frame=0;lastSpawn=0;lastTime=0;items=[];scoreEl.textContent='0';timeEl.textContent='60';running=true;renderGameBoostActions();document.dispatchEvent(new CustomEvent('swifthaul:dash-game-state',{detail:{active:true,visible:true}}));startBtn.textContent='Restart';const stageNames=['Rookie Driver','City Driver','Highway Pro','SwiftHaul Legend'];message.textContent='Stage '+currentStage+' · '+stageNames[currentStage-1]+'. '+(currentStage===1?'Collect parcels and avoid cones.':currentStage===2?'Traffic is entering the road. Collect coins for +20 points.':'Heavy traffic ahead. Collect coins for +20 points and avoid collisions.');raf=requestAnimationFrame(tick)}
+  async function start(){cancelAnimationFrame(raf);rewardRoundId=null;rewardEligible=false;if(signedInCustomer()){if(!rewardSummary)await refreshRewards();try{const {data,error}=await window.swiftHaulSupabase.functions.invoke('customer-dash-rewards',{body:{action:'start_round'}});if(error)throw error;rewardRoundId=data.round_id;rewardEligible=true;}catch{message.textContent='Rewards connection unavailable — this run is for fun only.';}}currentStage=(lifetimeRewardPoints>=15000?4:lifetimeRewardPoints>=10000?3:lifetimeRewardPoints>=5000?2:1);runStartedAt=Date.now();extraLifeUsed=false;pendingCollisionRestore=null;continueUsed=false;stageSkipUsed=false;runHasEnded=false;lane=1;score=0;eligibleScore=0;seconds=60;frame=0;lastSpawn=0;lastTime=0;items=[];scoreEl.textContent='0';timeEl.textContent='60';running=true;renderGameBoostActions();document.dispatchEvent(new CustomEvent('swifthaul:dash-game-state',{detail:{active:true,visible:true}}));startBtn.textContent='Restart';const stageNames=['Rookie Driver','City Driver','Highway Pro','SwiftHaul Legend'];message.textContent='Stage '+currentStage+' · '+stageNames[currentStage-1]+'. '+(currentStage===1?'Collect parcels and avoid cones.':currentStage===2?'Traffic is entering the road. Collect coins for +20 points.':'Heavy traffic ahead. Collect coins for +20 points and avoid collisions.');raf=requestAnimationFrame(tick)}
   function move(dir){if(running)lane=Math.max(0,Math.min(2,lane+dir))}
   overlay.querySelector('[data-dash-left]').addEventListener('click',()=>move(-1));
   overlay.querySelector('[data-dash-right]').addEventListener('click',()=>move(1));
