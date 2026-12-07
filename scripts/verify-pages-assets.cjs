@@ -40,12 +40,6 @@ for (const htmlFile of htmlFiles) {
     }
   }
 }
-if (errors.length) {
-  console.error('Local HTML asset verification failed:');
-  for (const error of errors) console.error(' - ' + error);
-  process.exit(1);
-}
-
 const sourceRoot = path.resolve(__dirname, '..');
 function readSource(relative) {
   const file = path.join(sourceRoot, relative);
@@ -100,4 +94,9 @@ if (probePosition < 0 || signedCallbackPosition < 0 || probePosition > signedCal
 forbidText(admobClient, 'public/admob-native-entry.js', 'ca-app-pub-3147406245010207/8038482432', 'ordinary interstitial ad unit');
 forbidText(admobClient, 'public/admob-native-entry.js', 'AdMob.prepareInterstitial', 'ordinary interstitial placement');
 
-console.log(`Verified local src/href references in ${htmlFiles.length} HTML files.`);
+if (errors.length) {
+  console.error('SwiftHaul asset and feature verification failed:');
+  for (const error of errors) console.error(' - ' + error);
+  process.exit(1);
+}
+console.log(`Verified local assets in ${htmlFiles.length} HTML files plus Driver Dash offline/fullscreen and AdMob reward safeguards.`);
