@@ -127,3 +127,6 @@ body.driver-dash-open{overflow:hidden}
 .driver-dash-game-boost-subtitle{display:block;margin-top:8px;color:#f5f6f8}
 .driver-dash-game-boost ul{margin:5px 0 0;padding-left:18px;color:#d4dbe3}
 .driver-dash-game-boost li{margin:3px 0}
+
+.driver-dash-game-boost-locked{margin:10px 0;padding:10px 12px;border:1px dashed #778392;border-radius:12px;color:#d4dbe3;font-size:11px;line-height:1.5}
+.driver-dash-game-boost-locked[hidden],.driver-dash-game-boost[hidden]{display:none!important}
