@@ -56,5 +56,42 @@ const landing = `<!doctype html><html lang="en"><head><meta charset="utf-8"><met
 fs.writeFileSync(path.join(output, 'index.html'), landing);
 fs.copyFileSync(path.join(root, 'public', '404.html'), path.join(output, '404.html'));
 fs.rmSync(path.join(output, 'public', '404.html'), { force: true });
+
+// Give every published build a unique asset URL so mobile browsers and installed
+// PWAs cannot keep rendering stale CSS or JavaScript after a successful deploy.
+const buildId = execFileSync('git', ['rev-parse', '--short=12', 'HEAD'], {
+  cwd: root,
+  encoding: 'utf8'
+}).trim();
+
+function refreshAssetCacheKeys(directory) {
+  for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+    const file = path.join(directory, entry.name);
+    if (entry.isDirectory()) {
+      refreshAssetCacheKeys(file);
+      continue;
+    }
+    if (entry.isFile() && entry.name.endsWith('.html')) {
+      const html = fs.readFileSync(file, 'utf8');
+      const refreshed = html.replace(
+        /(\\b(?:src|href)\\s*=\\s*)(["'])(?!https?:|\\/\\/|data:|#)([^"']+?\\.(?:js|css))(?:\\?([^"'#]*))?(#[^"']*)?\\2/gi,
+        (_match, attribute, quote, assetPath, query = '', hash = '') => {
+          const params = new URLSearchParams(query);
+          params.set('build', buildId);
+          return `${attribute}${quote}${assetPath}?${params.toString()}${hash}${quote}`;
+        }
+      );
+      if (refreshed !== html) fs.writeFileSync(file, refreshed);
+    } else if (entry.isFile() && entry.name === 'sw.js') {
+      const worker = fs.readFileSync(file, 'utf8').replace(
+        /const CACHE = ['"]swifthaul-shell-[^'"]+['"]/,
+        `const CACHE = 'swifthaul-shell-${buildId}'`
+      );
+      fs.writeFileSync(file, worker);
+    }
+  }
+}
+
+refreshAssetCacheKeys(output);
 fs.writeFileSync(path.join(output, '.nojekyll'), '');
-console.log('Three independent SwiftHaul web bundles assembled in dist/customer, dist/driver and dist/company.');
+console.log(`Three independent SwiftHaul web bundles assembled in dist/customer, dist/driver and dist/company (asset build ${buildId}).`);
