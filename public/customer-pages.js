@@ -179,7 +179,7 @@
     activityColumn.hidden = !['activity','tracking'].includes(selected);
     syncOrderPicker();
     trackingIntro.hidden = selected !== 'tracking';
-    grid.hidden = !['book','activity','tracking'].includes(selected);
+    grid.hidden = !['book','activity','tracking','wallet','account'].includes(selected);
     wallet.hidden = selected !== 'wallet';
     if (account) account.hidden = selected !== 'account';
     helpSection.hidden = selected !== 'help';
