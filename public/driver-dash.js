@@ -208,7 +208,7 @@
         card.append(heading,detail,date);
         if(c.admin_note){const note=document.createElement('small');note.textContent='Admin note: '+c.admin_note;card.append(note);}
         rewardWallet.append(card);
-      });}catch{rewardProgress.textContent='Rewards need an internet connection. You can still play for fun.';rewardFill.style.width='0%';rewardBest.textContent='Account best score temporarily unavailable';rewardHistory.textContent='Reconnect to load your reward history.';}
+      });}catch{rewardProgress.textContent='Rewards need an internet connection. You can still play for fun.';rewardFill.style.width='0%';rewardBest.textContent='Account best score temporarily unavailable';rewardHistory.textContent='Reconnect to load your reward history.';gameBoostBalance.textContent='Balance unavailable offline.';gameBoostStatus.textContent='Offline play remains available, but Game Boost Points cannot be earned or spent until you reconnect.';}
   }
   refreshRewards();
   document.addEventListener('account-ready',refreshRewards);document.addEventListener('account-cleared',refreshRewards);document.addEventListener('swifthaul:refresh-dash-rewards',refreshRewards);
