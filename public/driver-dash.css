@@ -130,3 +130,11 @@ body.driver-dash-open{overflow:hidden}
 
 .driver-dash-game-boost-locked{margin:10px 0;padding:10px 12px;border:1px dashed #778392;border-radius:12px;color:#d4dbe3;font-size:11px;line-height:1.5}
 .driver-dash-game-boost-locked[hidden],.driver-dash-game-boost[hidden]{display:none!important}
+
+.driver-dash-game-boost-actions{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:10px 0}
+.driver-dash-game-boost-button{min-height:40px;padding:9px 10px;border:1px solid #aeb8c4;border-radius:10px;background:#dce2e9;color:#17212c;font:700 11px/1.3 system-ui,sans-serif;text-align:center;cursor:pointer}
+.driver-dash-game-boost-button:disabled{opacity:.42;cursor:not-allowed}
+.driver-dash-game-boost-button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.driver-dash-game-boost-actions small{grid-column:1/-1}
+.driver-dash-message .driver-dash-continue-offer{display:inline-block;margin:8px 0;max-width:100%}
+@media(max-width:420px){.driver-dash-game-boost-actions{grid-template-columns:1fr}}
