@@ -60,6 +60,11 @@ function forbidText(source, relative, needle, label) {
 // and use a fullscreen viewport on browsers that support the Fullscreen API.
 const dashJs = readSource('public/driver-dash.js');
 const dashCss = readSource('public/driver-dash.css');
+const androidWorkflow = readSource('.github/workflows/android-apks.yml');
+requireText(androidWorkflow, '.github/workflows/android-apks.yml', 'ca-app-pub-3147406245010207~6916972457', 'Customer Android AdMob App ID');
+requireText(androidWorkflow, '.github/workflows/android-apks.yml', 'com.google.android.gms.ads.APPLICATION_ID', 'native Android AdMob manifest metadata');
+requireText(androidWorkflow, '.github/workflows/android-apks.yml', 'staging/driver-dash-stages-boosts', 'APK build trigger for canonical staging branch');
+requireText(androidWorkflow, '.github/workflows/android-apks.yml', 'grep -Fq', 'generated manifest App ID assertion');
 requireText(dashJs, 'public/driver-dash.js', 'overlay.requestFullscreen', 'Fullscreen API launch');
 requireText(dashJs, 'public/driver-dash.js', 'driver-dash-immersive', 'immersive fullscreen fallback');
 requireText(dashJs, 'public/driver-dash.js', 'localStorage.setItem', 'local best-score persistence');
