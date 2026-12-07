@@ -83,6 +83,14 @@ for (const unit of ['ca-app-pub-3147406245010207/3903796306', 'ca-app-pub-314740
   requireText(ssvFunction, 'supabase/functions/admob-reward-ssv/index.ts', unit, 'SSV-approved rewarded ad unit');
 }
 requireText(admobClient, 'public/admob-native-entry.js', 'verifyReward(sessionId', 'server-verified reward credit');
+requireText(admobClient, 'public/admob-native-entry.js', 'Game Boost Points', 'separate non-cash AdMob reward wording');
+requireText(rewardsFunction, 'supabase/functions/customer-dash-rewards/index.ts', 'game_boost_points', 'Game Boost balance in customer reward summary');
+requireText(dashJs, 'public/driver-dash.js', 'data-game-boost-balance', 'visible Game Boost balance');
+requireText(dashJs, 'public/driver-dash.js', 'extra retry or life', 'non-cash retry benefit');
+requireText(dashJs, 'public/driver-dash.js', 'skip a difficult practice stage', 'non-cash practice-stage benefit');
+requireText(rewardsMigration, 'supabase/migrations/20261207000432_allow_rewarded_interstitial_ad_units.sql', 'game_boost_points = game_boost_points + 300', 'separate Game Boost Points credit');
+forbidText(rewardsMigration, 'supabase/migrations/20261207000432_allow_rewarded_interstitial_ad_units.sql', 'available_points = available_points + 300', 'AdMob points added to cashable Dash Rewards');
+forbidText(rewardsMigration, 'supabase/migrations/20261207000432_allow_rewarded_interstitial_ad_units.sql', 'lifetime_points = lifetime_points + 300', 'AdMob points added to lifetime Dash Rewards');
 requireText(admobClient, 'public/admob-native-entry.js', 'rewarded-interstitial', 'rewarded-interstitial placement');
 requireText(rewardsFunction, 'supabase/functions/customer-dash-rewards/index.ts', 'p_ad_unit_id:adUnitId', 'per-placement server-side session binding');
 requireText(rewardsMigration, 'supabase/migrations/20261207000432_allow_rewarded_interstitial_ad_units.sql', 'p_ad_unit_id not in', 'database allow-list for rewarded ad units');
