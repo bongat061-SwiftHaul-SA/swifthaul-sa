@@ -74,11 +74,11 @@ function refreshAssetCacheKeys(directory) {
     if (entry.isFile() && entry.name.endsWith('.html')) {
       const html = fs.readFileSync(file, 'utf8');
       const refreshed = html.replace(
-        /(\\b(?:src|href)\\s*=\\s*)(["'])(?!https?:|\\/\\/|data:|#)([^"']+?\\.(?:js|css))(?:\\?([^"'#]*))?(#[^"']*)?\\2/gi,
         /(\b(?:src|href)\s*=\s*)(["'])(?!https?:|\/\/|data:|#)([^"']+?\.(?:js|css))(?:\?([^"'#]*))?(#[^"']*)?\2/gi,
+        (_match, attribute, quote, assetPath, query = '', hash = '') => {
           const params = new URLSearchParams(query);
           params.set('build', buildId);
-          return `${attribute}${quote}${assetPath}?${params.toString()}${hash}${quote}`;
+          return attribute + quote + assetPath + '?' + params.toString() + hash + quote;
         }
       );
       if (refreshed !== html) fs.writeFileSync(file, refreshed);
