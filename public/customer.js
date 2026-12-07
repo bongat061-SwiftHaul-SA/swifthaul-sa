@@ -641,7 +641,11 @@ document.getElementById('request-return').addEventListener('change',toggleBookin
 toggleBookingOptions();
 
 function previewLoad(){
-  const values=['weight','length','width','height'].map(key=>Number(form.elements.namedItem(key).value));
+  // The preset cargo estimator removes the legacy weight/dimension grid.
+  // Keep this legacy preview harmless when those optional fields are not present.
+  const loadFields=['weight','length','width','height'].map(key=>form.elements.namedItem(key));
+  if(loadFields.some(field=>!field)) return;
+  const values=loadFields.map(field=>Number(field.value));
   let vehicle='',text='Choose your items to estimate the load and recommended vehicle.';
   let chargeable=0,label='';
   if(values.every(value=>Number.isFinite(value)&&value>0)){
