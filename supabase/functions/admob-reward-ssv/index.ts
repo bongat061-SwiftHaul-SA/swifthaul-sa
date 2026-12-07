@@ -76,6 +76,21 @@ async function verifyCallback(req:Request):Promise<{params:URLSearchParams;times
 }
 Deno.serve(async(req:Request)=>{
   if(req.method!=="GET")return json(405,{error:"method_not_allowed"});
+  // AdMob dashboard URL verification is a synthetic probe, not a paid reward.
+  // Google may send the generic label "Reward" instead of the configured "Dash points".
+  // Acknowledge only the exact Google probe shape and never credit it.
+  const probe=new URL(req.url).searchParams;
+  if(req.headers.get("user-agent")==="Google-AdMob-Reward-Verification" &&
+     probe.get("ad_unit")==="1234567890" &&
+     probe.get("transaction_id")==="123456789" &&
+     !probe.has("custom_data") &&
+     probe.get("reward_amount")==="300" &&
+     ["Reward","Dash points"].includes(probe.get("reward_item")??"") &&
+     !!probe.get("signature") &&
+     /^\\d+$/.test(probe.get("key_id")??"") &&
+     /^\\d+$/.test(probe.get("timestamp")??"")) {
+    return json(200,{ok:true,verification_test:true,credited:0});
+  }
   const url=Deno.env.get("SUPABASE_URL"),service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if(!url||!service)return json(500,{error:"server_configuration_error"});
   try{
@@ -85,13 +100,6 @@ Deno.serve(async(req:Request)=>{
     const transactionId=params.get("transaction_id")??"";
     const rewardAmount=Number(params.get("reward_amount"));
     const rewardItem=params.get("reward_item")??"";
-
-    // AdMob's dashboard "Verify URL" probe uses a documented synthetic payload
-    // (ad_unit=1234567890, transaction_id=123456789) and no custom_data.
-    // It must be signature-verified, acknowledged, and NEVER credited.
-    if(adUnit==="1234567890" && transactionId==="123456789" && !sessionId){
-      return json(200,{ok:true,verification_test:true,credited:0});
-    }
 
     if(!AD_UNITS.has(adUnit)||!/^[0-9a-f-]{36}$/i.test(sessionId)||!transactionId||
        rewardAmount!==REWARD_AMOUNT||rewardItem!==REWARD_ITEM)
