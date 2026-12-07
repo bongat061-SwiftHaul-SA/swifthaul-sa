@@ -35,8 +35,7 @@ assert.match(picker, /new ResizeObserver/,
   'The map must resize after the authenticated workspace becomes visible');
 assert.match(picker, /map\.on\('click',[\s\S]*saveLocation\(activeField,event\.lngLat\.lat,event\.lngLat\.lng/,
   'Tapping the map must save the selected pickup/drop-off pin');
-assert.match(picker, /marker\.on\('dragend'/,
-assert.match(picker, /draggable:false[\s\S]*Address markers are read-only/);
+assert.match(picker, /draggable:false[\s\S]*Address markers are read-only/, 'Selected address markers must stay read-only; map clicks and address suggestions set their positions.');
 assert.match(picker, /latitude:lat,longitude:lng,plus_code:plusCode,geohash:geohash\(lat,lng\)/,
   'Pin selection must save coordinates, Plus Code and Geohash');
 assert.match(picker, /style\.load',[\s\S]*placeMarker\(key,state\[key\]\.lat,state\[key\]\.lng\)/,
