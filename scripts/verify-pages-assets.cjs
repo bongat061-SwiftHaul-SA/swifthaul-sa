@@ -60,6 +60,11 @@ function forbidText(source, relative, needle, label) {
 // and use a fullscreen viewport on browsers that support the Fullscreen API.
 const dashJs = readSource('public/driver-dash.js');
 const dashCss = readSource('public/driver-dash.css');
+const offlineDashJs = readSource('public/driver-dash-offline.js');
+const offlinePage = readSource('public/offline.html');
+requireText(offlineDashJs, 'public/driver-dash-offline.js', 'gamePanel.requestFullscreen', 'offline game fullscreen launch');
+requireText(offlinePage, 'public/offline.html', '100dvh', 'offline full-screen mobile viewport');
+requireText(offlinePage, ':fullscreen', 'offline fullscreen styling');
 const androidWorkflow = readSource('.github/workflows/android-apks.yml');
 requireText(androidWorkflow, '.github/workflows/android-apks.yml', 'ca-app-pub-3147406245010207~6916972457', 'Customer Android AdMob App ID');
 requireText(androidWorkflow, '.github/workflows/android-apks.yml', 'com.google.android.gms.ads.APPLICATION_ID', 'native Android AdMob manifest metadata');
