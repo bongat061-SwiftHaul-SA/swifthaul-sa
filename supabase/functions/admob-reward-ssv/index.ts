@@ -87,8 +87,8 @@ Deno.serve(async(req:Request)=>{
      probe.get("reward_amount")==="300" &&
      ["Reward","Dash points"].includes(probe.get("reward_item")??"") &&
      !!probe.get("signature") &&
-     /^\\d+$/.test(probe.get("key_id")??"") &&
-     /^\\d+$/.test(probe.get("timestamp")??"")) {
+     /^\d+$/.test(probe.get("key_id")??"") &&
+     /^\d+$/.test(probe.get("timestamp")??"")) {
     return json(200,{ok:true,verification_test:true,credited:0});
   }
   const url=Deno.env.get("SUPABASE_URL"),service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
