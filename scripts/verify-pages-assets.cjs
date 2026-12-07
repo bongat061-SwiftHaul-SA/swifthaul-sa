@@ -45,4 +45,55 @@ if (errors.length) {
   for (const error of errors) console.error(' - ' + error);
   process.exit(1);
 }
+
+const sourceRoot = path.resolve(__dirname, '..');
+function readSource(relative) {
+  const file = path.join(sourceRoot, relative);
+  if (!fs.existsSync(file)) {
+    errors.push(`missing required source file: ${relative}`);
+    return '';
+  }
+  return fs.readFileSync(file, 'utf8');
+}
+function requireText(source, relative, needle, label) {
+  if (!source.includes(needle)) errors.push(`${relative}: missing ${label}`);
+}
+function forbidText(source, relative, needle, label) {
+  if (source.includes(needle)) errors.push(`${relative}: unexpected ${label}`);
+}
+
+// Driver Dash must remain playable offline, persist its local best score,
+// and use a fullscreen viewport on browsers that support the Fullscreen API.
+const dashJs = readSource('public/driver-dash.js');
+const dashCss = readSource('public/driver-dash.css');
+requireText(dashJs, 'public/driver-dash.js', 'overlay.requestFullscreen', 'Fullscreen API launch');
+requireText(dashJs, 'public/driver-dash.js', 'driver-dash-immersive', 'immersive fullscreen fallback');
+requireText(dashJs, 'public/driver-dash.js', 'localStorage.setItem', 'local best-score persistence');
+requireText(dashJs, 'public/driver-dash.js', 'Rewards connection unavailable', 'offline fun-only fallback');
+requireText(dashCss, 'public/driver-dash.css', '100dvh', 'dynamic full-height mobile layout');
+
+// Keep only the approved rewarded-video and rewarded-interstitial placements.
+// Ordinary interstitial placement 8038482432 must never return to this game.
+const admobClient = readSource('public/admob-native-entry.js');
+const rewardsFunction = readSource('supabase/functions/customer-dash-rewards/index.ts');
+const ssvFunction = readSource('supabase/functions/admob-reward-ssv/index.ts');
+for (const unit of ['ca-app-pub-3147406245010207/3903796306', 'ca-app-pub-3147406245010207/6387479095']) {
+  requireText(admobClient, 'public/admob-native-entry.js', unit, 'approved rewarded ad unit');
+  requireText(rewardsFunction, 'supabase/functions/customer-dash-rewards/index.ts', unit, 'server-approved rewarded ad unit');
+  requireText(ssvFunction, 'supabase/functions/admob-reward-ssv/index.ts', unit, 'SSV-approved rewarded ad unit');
+}
+requireText(admobClient, 'public/admob-native-entry.js', 'verifyReward(sessionId', 'server-verified reward credit');
+requireText(admobClient, 'public/admob-native-entry.js', 'rewarded-interstitial', 'rewarded-interstitial placement');
+requireText(rewardsFunction, 'supabase/functions/customer-dash-rewards/index.ts', 'p_ad_unit_id:adUnitId', 'per-placement server-side session binding');
+requireText(ssvFunction, 'supabase/functions/admob-reward-ssv/index.ts', 'Google-AdMob-Reward-Verification', 'Google dashboard URL-verification probe');
+requireText(ssvFunction, 'supabase/functions/admob-reward-ssv/index.ts', '["Reward","Dash points"]', 'generic and configured dashboard reward labels');
+requireText(ssvFunction, 'supabase/functions/admob-reward-ssv/index.ts', 'verification_test:true,credited:0', 'non-crediting dashboard probe response');
+const probePosition = ssvFunction.indexOf('Google-AdMob-Reward-Verification');
+const signedCallbackPosition = ssvFunction.indexOf('await verifyCallback(req)');
+if (probePosition < 0 || signedCallbackPosition < 0 || probePosition > signedCallbackPosition) {
+  errors.push('AdMob SSV: dashboard probe must be handled before signed reward callbacks');
+}
+forbidText(admobClient, 'public/admob-native-entry.js', 'ca-app-pub-3147406245010207/8038482432', 'ordinary interstitial ad unit');
+forbidText(admobClient, 'public/admob-native-entry.js', 'AdMob.prepareInterstitial', 'ordinary interstitial placement');
+
 console.log(`Verified local src/href references in ${htmlFiles.length} HTML files.`);
