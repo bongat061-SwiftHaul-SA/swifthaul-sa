@@ -9,6 +9,7 @@ on:
       - feature/dark-premium-customer-driver-staging
       - feature/sa-sms-whatsapp-notifications-staging
       - staging/customer-dash-auto-credit-voucher-terms
+      - staging/driver-dash-stages-boosts
   pull_request:
     paths:
       - "public/**"
@@ -136,6 +137,9 @@ jobs:
 
           print('Configured AdMob App ID; native SDK is supplied and registered by the Capacitor plugin.')
           PY
+          grep -Fq 'com.google.android.gms.ads.APPLICATION_ID' android/app/src/main/AndroidManifest.xml
+          grep -Fq 'ca-app-pub-3147406245010207~6916972457' android/app/src/main/AndroidManifest.xml
+          echo 'Verified AdMob App ID in generated Customer Android manifest.'
 
       - name: Build debug APK
         working-directory: ${{ matrix.path }}/android
