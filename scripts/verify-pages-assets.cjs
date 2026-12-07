@@ -91,7 +91,8 @@ forbidText(rewardsMigration, 'supabase/migrations/20261207000432_allow_rewarded_
 requireText(ssvFunction, 'supabase/functions/admob-reward-ssv/index.ts', 'params.get("ad_unit")==="1234567890"', 'synthetic dashboard verification ad unit');
 requireText(ssvFunction, 'supabase/functions/admob-reward-ssv/index.ts', '["Reward","Dash points"]', 'generic and configured dashboard reward labels');
 requireText(ssvFunction, 'supabase/functions/admob-reward-ssv/index.ts', 'verification_test:true,credited:0', 'non-crediting dashboard probe response');
-requireText(ssvFunction, 'supabase/functions/admob-reward-ssv/index.ts', '/^\\d+$/', 'numeric key and timestamp validation');
+requireText(ssvFunction, 'supabase/functions/admob-reward-ssv/index.ts', 'Number.isInteger(keyId)', 'numeric AdMob key ID validation');
+requireText(ssvFunction, 'supabase/functions/admob-reward-ssv/index.ts', 'Number.isFinite(timestampValue)', 'numeric callback timestamp validation');
 const probePosition = ssvFunction.indexOf('params.get("ad_unit")==="1234567890"');
 const signedCallbackPosition = ssvFunction.indexOf('await verifyCallback(req)');
 if (probePosition < 0 || signedCallbackPosition < 0 || signedCallbackPosition > probePosition) {
