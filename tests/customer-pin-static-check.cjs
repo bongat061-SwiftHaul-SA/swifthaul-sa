@@ -34,7 +34,7 @@ assert.match(picker, /new MutationObserver/,
 assert.match(picker, /new ResizeObserver/,
   'The map must resize after the authenticated workspace becomes visible');
 assert.match(picker, /function saveLocation\(input, lat, lng, message\)/, 'Selecting an address or device location must save the exact selected pickup/drop-off coordinates.');
-assert.match(picker, /draggable:false[\s\S]*Address markers are read-only/, 'Selected address markers must stay read-only; map clicks and address suggestions set their positions.');
+assert.match(picker, /draggable:false[\s\S]*Address markers are read-only/, 'Selected address markers stay read-only; address suggestions and device location set their positions.');
 assert.match(picker, /latitude:lat,longitude:lng,plus_code:plusCode,geohash:geohash\(lat,lng\)/,
   'Pin selection must save coordinates, Plus Code and Geohash');
 assert.match(picker, /style\.load',[\s\S]*placeMarker\(key,state\[key\]\.lat,state\[key\]\.lng\)/,
