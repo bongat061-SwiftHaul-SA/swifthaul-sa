@@ -641,7 +641,12 @@ document.getElementById('request-return').addEventListener('change',toggleBookin
 toggleBookingOptions();
 
 function previewLoad(){
-  const values=['weight','length','width','height'].map(key=>Number(form.elements.namedItem(key).value));
+  // The preset cargo estimator replaces the legacy dimension inputs. Guard this
+  // legacy fallback so a missing named control (notably the reserved "length"
+  // collection property) cannot break Customer booking initialization.
+  const controls=['weight','length','width','height'].map(key=>form.querySelector('[name="'+key+'"]'));
+  if(controls.some(control=>!control))return;
+  const values=controls.map(control=>Number(control.value));
   let vehicle='',text='Choose your items to estimate the load and recommended vehicle.';
   let chargeable=0,label='';
   if(values.every(value=>Number.isFinite(value)&&value>0)){
