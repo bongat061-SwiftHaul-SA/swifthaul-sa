@@ -88,13 +88,14 @@ requireText(rewardsFunction, 'supabase/functions/customer-dash-rewards/index.ts'
 requireText(rewardsMigration, 'supabase/migrations/20261207000432_allow_rewarded_interstitial_ad_units.sql', 'p_ad_unit_id not in', 'database allow-list for rewarded ad units');
 requireText(rewardsMigration, 'supabase/migrations/20261207000432_allow_rewarded_interstitial_ad_units.sql', 'p_reward_amount is distinct from 300', 'strict verified reward amount');
 forbidText(rewardsMigration, 'supabase/migrations/20261207000432_allow_rewarded_interstitial_ad_units.sql', '8038482432', 'ordinary interstitial in database reward allow-list');
-requireText(ssvFunction, 'supabase/functions/admob-reward-ssv/index.ts', 'Google-AdMob-Reward-Verification', 'Google dashboard URL-verification probe');
+requireText(ssvFunction, 'supabase/functions/admob-reward-ssv/index.ts', 'params.get("ad_unit")==="1234567890"', 'synthetic dashboard verification ad unit');
 requireText(ssvFunction, 'supabase/functions/admob-reward-ssv/index.ts', '["Reward","Dash points"]', 'generic and configured dashboard reward labels');
 requireText(ssvFunction, 'supabase/functions/admob-reward-ssv/index.ts', 'verification_test:true,credited:0', 'non-crediting dashboard probe response');
-const probePosition = ssvFunction.indexOf('Google-AdMob-Reward-Verification');
+requireText(ssvFunction, 'supabase/functions/admob-reward-ssv/index.ts', '/^\\d+$/', 'numeric key and timestamp validation');
+const probePosition = ssvFunction.indexOf('params.get("ad_unit")==="1234567890"');
 const signedCallbackPosition = ssvFunction.indexOf('await verifyCallback(req)');
-if (probePosition < 0 || signedCallbackPosition < 0 || probePosition > signedCallbackPosition) {
-  errors.push('AdMob SSV: dashboard probe must be handled before signed reward callbacks');
+if (probePosition < 0 || signedCallbackPosition < 0 || signedCallbackPosition > probePosition) {
+  errors.push('AdMob SSV: dashboard probe must be acknowledged only after signature verification');
 }
 forbidText(admobClient, 'public/admob-native-entry.js', 'ca-app-pub-3147406245010207/8038482432', 'ordinary interstitial ad unit');
 forbidText(admobClient, 'public/admob-native-entry.js', 'AdMob.prepareInterstitial', 'ordinary interstitial placement');
