@@ -25,6 +25,8 @@ assert(pages.includes("document.addEventListener('click'") && pages.includes('hi
 assert(pages.includes("render(new URLSearchParams(location.search).get('page') || 'home', false)"), 'Signed-in customer default must be the Home dashboard.');
 assert(shell.includes('const body = document.body;') && shell.includes('body.dataset.customerPage') && !shell.includes('premium-bottom-nav'), 'Customer shell must track the selected page without conflicting with dropdown navigation.');
 assert(pages.includes('navCurrent.textContent = page.current'), 'Customer navigation summary must reflect the selected page.');
+assert(!css.includes('.workspace-navigation{display:none!important}') && css.includes('.workspace-navigation{display:block!important}'), 'Customer workspace navigation fallback must remain visible so Account and Help are reachable if the enhanced menu fails.');
+assert(html.includes('data-page="account"') && html.includes('Help</a>') && html.includes('data-page="activity"'), 'Customer fallback navigation must retain Account, Help and booking activity links.');
 assert(css.includes('.workspace-grid[hidden]{display:none!important}'), 'Customer page router must hide the complete legacy booking grid on Home, Wallet and Account.');
 assert(css.includes('.customer-home-actions') && css.includes('.customer-book-cta') && css.includes('@media(min-width:760px)'), 'Customer dashboard must include responsive action cards and a prominent booking action.');
 assert(css.includes('body[data-app="customer"]') && !css.includes('body[data-app="driver"]'), 'Customer dashboard styles must be isolated from Driver and Company Admin.');
