@@ -264,3 +264,5 @@ body[data-app="customer"] #booking-form .booking-wizard-controls .booking-next{m
 @media(max-width:600px){body[data-app="customer"] #booking-form .booking-step #delivery-map-stage #global-location-map{height:250px!important;min-height:220px!important;max-height:280px!important}body[data-app="customer"] #booking-form .booking-step #delivery-map-stage .swift-location-sheet{padding:13px!important}body[data-app="customer"] #booking-form .booking-wizard-controls{bottom:5px;padding:9px}}
 /* Preserve native collapsed/hidden controls despite the premium form display rules. */
 body[data-app="customer"] #booking-form [hidden]{display:none!important}
+body[data-app="customer"] #booking-form .booking-more-options fieldset>label[hidden],
+body[data-app="customer"] #booking-form .booking-more-options fieldset>div[hidden]{display:none!important}
