@@ -29,13 +29,13 @@ async function invoke(action,payload={}){
  if(error)throw error;if(data?.error)throw new Error(data.error);return data;
 }
 async function refreshDailyCounter(counterNode){
- try{const result=await invoke('ad_reward_daily_status');setStatus(counterNode,`${result.used_today} of 3 ads used today · ${result.remaining_today} remaining · ${result.points_earned_today} Dash Rewards points earned from ads`);return result;}catch(error){setStatus(counterNode,'Daily ad count will appear after you sign in and reconnect.');return null;}
+ try{const result=await invoke('ad_reward_daily_status');setStatus(counterNode,`${result.used_today} of 3 ads used today · ${result.remaining_today} remaining · ${result.points_earned_today} Game Boost Points earned from ads`);return result;}catch(error){setStatus(counterNode,'Daily ad count will appear after you sign in and reconnect.');return null;}
 }
 async function verifyReward(sessionId,statusNode,button,counterNode){
  const deadline=Date.now()+45000;
  while(Date.now()<deadline){
   const result=await invoke('check_ad_reward',{session_id:sessionId});
-  if(result.credited){setStatus(statusNode,'Verified! 300 Dash Rewards points have been added to your account balance.');button.disabled=false;button.textContent='Watch another ad · Earn 300 Dash points';document.dispatchEvent(new CustomEvent('swifthaul:refresh-dash-rewards'));await refreshDailyCounter(counterNode);return true;}
+  if(result.credited){setStatus(statusNode,'Verified! 300 Game Boost Points have been added to your Game Boost balance.');button.disabled=false;button.textContent='Watch another ad · Earn 300 Game Boost Points';document.dispatchEvent(new CustomEvent('swifthaul:refresh-dash-rewards'));await refreshDailyCounter(counterNode);return true;}
   if(result.status==='expired'||result.status==='rejected')throw new Error('The reward could not be verified. No points were added.');
   await new Promise(resolve=>setTimeout(resolve,2000));
  }
@@ -55,7 +55,7 @@ async function watchReward(button,statusNode,counterNode,options={}){
    const adOptions={adId:TEST_BUILD?testUnit:productionUnit,isTesting:TEST_BUILD,immersiveMode:true,...(sessionId?{ssv:{customData:sessionId}}:{})};
    if(adFormat==='rewarded-interstitial')await AdMob.prepareRewardInterstitialAd(adOptions);else await AdMob.prepareRewardVideoAd(adOptions);
    const reward=adFormat==='rewarded-interstitial'?await AdMob.showRewardInterstitialAd():await AdMob.showRewardVideoAd();if(!reward)throw new Error('The ad did not return a completed reward.');
-   if(TEST_BUILD){setStatus(statusNode,'Test ad completed successfully. Preview builds do not credit points; verified production ads award 300 Dash Rewards points.');button.textContent='Watch test ad again';button.disabled=false;}
+   if(TEST_BUILD){setStatus(statusNode,'Test ad completed successfully. Preview builds do not credit points; verified production ads award 300 Game Boost Points.');button.textContent='Watch test ad again';button.disabled=false;}
    else{setStatus(statusNode,'Ad completed. Waiting for Google’s secure reward verification…');await verifyReward(sessionId,statusNode,button,counterNode);}
   }catch(error){
    if(sessionId)await invoke('cancel_ad_reward',{session_id:sessionId}).catch(()=>{});
@@ -114,7 +114,7 @@ function placementPrompt(options){
  const description=document.createElement('p');description.textContent=TEST_BUILD?'Preview test only: this Google test ad checks that the placement works. Test ads do not add Dash Rewards points.':copy;description.style.cssText='margin:0;opacity:.88';
  const timer=document.createElement('p');timer.setAttribute('aria-live','polite');timer.style.cssText='margin:0;font-weight:800;text-align:center;font-size:1.05rem';
  const actions=document.createElement('div');actions.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:8px';
- const watch=document.createElement('button');watch.type='button';watch.textContent=TEST_BUILD?'Watch test ad':'Watch full ad · Earn 300 Dash Rewards points';watch.style.cssText='grid-column:1/-1;border:0;border-radius:12px;padding:13px;font-weight:800;background:linear-gradient(135deg,#d9dde2,#9ba3ad);color:#111';
+ const watch=document.createElement('button');watch.type='button';watch.textContent=TEST_BUILD?'Watch test ad':'Watch full ad · Earn 300 Game Boost Points';watch.style.cssText='grid-column:1/-1;border:0;border-radius:12px;padding:13px;font-weight:800;background:linear-gradient(135deg,#d9dde2,#9ba3ad);color:#111';
  const skip=document.createElement('button');skip.type='button';skip.textContent='Skip';skip.style.cssText='grid-column:1/-1;border:1px solid #87919d;border-radius:12px;padding:11px;background:transparent;color:#fff';
  const status=document.createElement('p');status.setAttribute('role','status');status.style.cssText='margin:0;font-size:.84rem;opacity:.85';
  let promptTimer=null;
