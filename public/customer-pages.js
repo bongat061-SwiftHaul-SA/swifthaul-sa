@@ -36,9 +36,8 @@
     nav.append(link);
   });
   const helpLink = document.createElement('a');
-  helpLink.href = 'https://wa.me/27615083880';
-  helpLink.target = '_blank';
-  helpLink.rel = 'noopener noreferrer';
+  helpLink.href = '?page=help';
+  helpLink.dataset.page = 'help';
   helpLink.textContent = 'Help & support';
   nav.append(helpLink);
   const aiSupportLink = document.createElement('button');
@@ -137,13 +136,21 @@
   });
   if (ordersContainer) new MutationObserver(syncOrderPicker).observe(ordersContainer,{childList:true});
 
+  const helpSection = document.createElement('section');
+  helpSection.className = 'panel customer-help-page';
+  helpSection.id = 'customer-help-page';
+  helpSection.hidden = true;
+  helpSection.innerHTML = '<p class="eyebrow">CUSTOMER SUPPORT</p><h2>How can we help?</h2><p class="subtle">Quick guidance for using your SwiftHaul customer account.</p><div class="customer-help-topics"><article><h3>Bookings &amp; delivery</h3><p>Create a booking from Book. View confirmations, payment requests and delivery progress under Orders.</p></article><article><h3>Track a delivery</h3><p>Open Track to view eligible deliveries and available driver location updates.</p></article><article><h3>Payments &amp; wallet</h3><p>Use Wallet to review available balances, rewards and wallet activity. Online card checkout is handled securely by Paystack when requested.</p></article><article><h3>Account &amp; profile</h3><p>Open Account to update your customer contact and delivery details and review account settings.</p></article><article><h3>Dash Rewards</h3><p>Open Driver Dash from your customer workspace to play and view eligible game rewards. Ad-earned points are separate from cash and delivery payments.</p></article></div><div class="customer-help-contact"><h3>Still need help?</h3><p>Contact SwiftHaul support on WhatsApp. You can also open AI Chat Support from the navigation menu.</p><a class="customer-book-cta" href="https://wa.me/27615083880" target="_blank" rel="noopener noreferrer"><span><small>HUMAN SUPPORT</small><strong>Chat with SwiftHaul support</strong></span><b aria-hidden="true">↗</b></a></div>';
+  root.append(helpSection);
+
   const pages = {
     home: { title: 'Welcome to SwiftHaul.', description: 'Your deliveries, payments and account — all in one place.', current: 'Home' },
     book: { title: 'Book a delivery.', description: 'Set your pickup and destination, review the route and confirm your delivery.', current: 'Book' },
     activity: { title: 'Your bookings.', description: 'Choose one booking to view its details, payment and delivery progress.', current: 'Orders' },
     tracking: { title: 'Track a delivery.', description: 'Follow the planned route and check live driver location when it is shared.', current: 'Tracking' },
     wallet: { title: 'Your wallet.', description: 'Check refund balances, rewards, withdrawals and pay-later activity.', current: 'Wallet' },
-    account: { title: 'Your account.', description: 'Manage your profile, picture, sign-in details, PIN and preferences.', current: 'Account' }
+    account: { title: 'Your account.', description: 'Manage your profile, picture, sign-in details, PIN and preferences.', current: 'Account' },
+    help: { title: 'Help & support.', description: 'Find answers and contact SwiftHaul support.', current: 'Help' }
   };
   const bottomNav = document.createElement('nav');
   bottomNav.className = 'customer-bottom-nav';
@@ -175,6 +182,7 @@
     grid.hidden = !['book','activity','tracking'].includes(selected);
     wallet.hidden = selected !== 'wallet';
     if (account) account.hidden = selected !== 'account';
+    helpSection.hidden = selected !== 'help';
     if (heading) heading.textContent = page.title;
     if (description) description.textContent = page.description;
     if (navCurrent) navCurrent.textContent = page.current;
