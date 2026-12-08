@@ -214,23 +214,39 @@ async function sendSignInNotification(session) {
   } catch (error) { console.warn('Sign-in security email pending:', error?.message || error); }
 }
 
+function withTimeout(promise, milliseconds, message) {
+  let timer;
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(message)), milliseconds); })
+  ]).finally(() => clearTimeout(timer));
+}
+
 async function validateAccount(session) {
   const params = new URLSearchParams(window.location.search);
   const intentId = params.get('driver_signup_intent') || sessionStorage.getItem('swifthaul.driver.signup.intent');
   if (intentId && session?.access_token) {
-    const { data: claim, error: claimError } = await supabase.functions.invoke('driver-signup-claim', {
-      body: { intent_id: intentId }, headers: { Authorization: 'Bearer ' + session.access_token }
-    });
+    const { data: claim, error: claimError } = await withTimeout(
+      supabase.functions.invoke('driver-signup-claim', {
+        body: { intent_id: intentId }, headers: { Authorization: 'Bearer ' + session.access_token }
+      }),
+      12000,
+      'Driver registration is taking too long. Your saved session has been kept; please retry.'
+    );
     if (claimError || claim?.success !== true) throw new Error(claim?.error || claimError?.message || 'Driver account setup could not be completed. Please restart Driver registration.');
     sessionStorage.removeItem('swifthaul.driver.signup.intent');
     params.delete('driver_signup_intent');
     const cleanUrl = window.location.pathname + (params.toString() ? '?' + params.toString() : '') + window.location.hash;
     window.history.replaceState({}, '', cleanUrl);
   }
-  const { data, error } = await supabase.functions.invoke('account-me', {
-    method: 'GET',
-    headers: { Authorization: 'Bearer ' + session.access_token }
-  });
+  const { data, error } = await withTimeout(
+    supabase.functions.invoke('account-me', {
+      method: 'GET',
+      headers: { Authorization: 'Bearer ' + session.access_token }
+    }),
+    12000,
+    'Account verification is taking too long. Your saved session has been kept; please retry.'
+  );
   if (error) throw new Error(error.message || 'Unable to validate your account.');
   const user = data?.user;
   if (!user) throw new Error('Your account profile could not be loaded.');
@@ -243,30 +259,33 @@ async function validateAccount(session) {
   }
   if (user.accountStatus !== 'active') throw new Error('Your account is not active. Please contact SwiftHaul support.');
   if (app === 'driver') rememberPinAccount(session?.user?.email || user.email);
-  if (app === 'driver' && session?.access_token) {
-    // Only run after an authenticated session exists and account-me validates the driver.
-    // With email confirmation enabled, this first runs on sign-in after confirmation.
-    const { data: notificationResult, error: notificationError } =
-      await supabase.functions.invoke('driver-application-notify', {
-        body: {},
-        headers: { Authorization: 'Bearer ' + session.access_token }
-      });
-    if (notificationError) console.warn('Driver onboarding notifications pending:', notificationError.message);
-    else if (notificationResult?.success !== true) console.warn('Driver onboarding notifications were not completed.');
-  }
   showWorkspace(user);
+  // Onboarding notifications are best-effort and must not delay session restoration.
+  if (app === 'driver' && session?.access_token) {
+    void supabase.functions.invoke('driver-application-notify', {
+      body: {},
+      headers: { Authorization: 'Bearer ' + session.access_token }
+    }).then(({ data: notificationResult, error: notificationError }) => {
+      if (notificationError) console.warn('Driver onboarding notifications pending:', notificationError.message);
+      else if (notificationResult?.success !== true) console.warn('Driver onboarding notifications were not completed.');
+    }).catch(error => console.warn('Driver onboarding notifications pending:', error?.message || error));
+  }
   if (app === 'driver' && !user.driverProfile) {
     const accountRoute = new URL(window.location.href);
     accountRoute.searchParams.set('page', 'account');
     window.history.replaceState({}, '', accountRoute.pathname + accountRoute.search + accountRoute.hash);
     window.dispatchEvent(new PopStateEvent('popstate'));
   }
-  await refreshPinPanel(session);
+  // PIN status is secondary account UI; load it without blocking restoration.
+  void refreshPinPanel(session).catch(error => console.warn('Driver PIN status will be retried later:', error));
 }
 
 async function openWorkspace() {
   if (document.body.dataset.guestPreview === 'true') return;
-  const { data: { session }, error } = await supabase.auth.getSession();
+  const { data: { session }, error } = await withTimeout(
+    supabase.auth.getSession(), 12000,
+    'Session check timed out. Your saved session has been kept; please retry.'
+  );
   if (error || !session) throw new Error('Please sign in to continue.');
   await validateAccount(session);
 }
