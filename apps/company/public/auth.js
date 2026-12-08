@@ -135,11 +135,23 @@ async function sendSignInNotification(session) {
   } catch (error) { console.warn('Sign-in security email pending:', error?.message || error); }
 }
 
+function withTimeout(promise, milliseconds, message) {
+  let timer;
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(message)), milliseconds); })
+  ]).finally(() => clearTimeout(timer));
+}
+
 async function validateAccount(session) {
-  const { data, error } = await supabase.functions.invoke('account-me', {
-    method: 'GET',
-    headers: { Authorization: 'Bearer ' + session.access_token }
-  });
+  const { data, error } = await withTimeout(
+    supabase.functions.invoke('account-me', {
+      method: 'GET',
+      headers: { Authorization: 'Bearer ' + session.access_token }
+    }),
+    12000,
+    'Account verification is taking too long. Your saved session has been kept; please retry.'
+  );
   if (error) throw new Error(error.message || 'Unable to validate your account.');
   const user = data?.user;
   if (!user) throw new Error('Your account profile could not be loaded.');
@@ -152,12 +164,16 @@ async function validateAccount(session) {
   if (user.accountStatus !== 'active') throw new Error('Your account is not active. Please contact SwiftHaul support.');
   if (app === 'company') rememberPinAccount(session?.user?.email || user.email);
   showWorkspace(user);
-  await refreshPinPanel(session);
+  // PIN status is secondary account UI; it must not block authenticated access.
+  void refreshPinPanel(session).catch(error => console.warn('Company PIN status will be retried later:', error));
 }
 
 async function openWorkspace() {
   if (document.body.dataset.guestPreview === 'true') return;
-  const { data: { session }, error } = await supabase.auth.getSession();
+  const { data: { session }, error } = await withTimeout(
+    supabase.auth.getSession(), 12000,
+    'Session check timed out. Your saved session has been kept; please retry.'
+  );
   if (error || !session) throw new Error('Please sign in to continue.');
   await validateAccount(session);
 }
@@ -301,7 +317,10 @@ async function init() {
   if (restoreScreen) restoreScreen.hidden = true;
   restoreTimer = setTimeout(() => { if (workspace.hidden) showSessionRestore(); }, 450);
   try {
-    const { data: { session }, error } = await supabase.auth.getSession();
+    const { data: { session }, error } = await withTimeout(
+      supabase.auth.getSession(), 12000,
+      'Session restoration is taking too long. Your saved session has been kept; please retry.'
+    );
     if (error) throw error;
     if (passwordRecoveryCallback) { showPasswordRecovery(); return; }
     sessionStorage.removeItem('swifthaul-social-intent');
