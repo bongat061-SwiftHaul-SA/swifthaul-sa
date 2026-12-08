@@ -504,3 +504,11 @@ body[data-app="driver"] .tracking-map-stage.is-expanded .tracking-map-legend,
 body[data-app="company"] .company-tracking-map-stage.is-expanded .company-tracking-legend{z-index:2147483002!important;bottom:max(12px,env(safe-area-inset-bottom))!important;max-width:calc(100vw - 24px)!important}
 body[data-app="driver"] .tracking-map-expand,
 body[data-app="company"] .company-tracking-map-tools button{min-height:42px!important;padding:10px 14px!important;border:1px solid #d9e1e8!important;border-radius:999px!important;background:#fff!important;color:#172b3b!important;box-shadow:0 4px 18px #07101a35!important;font-size:12px!important;font-weight:900!important;white-space:nowrap!important}
+
+
+/* Keep map actions in separate corners so Recenter can never cover Enlarge. */
+body[data-app="driver"] #workspace .tracking-map-tools{position:absolute!important;inset:12px 12px auto 12px!important;z-index:600!important;display:block!important;height:0!important;pointer-events:none!important}
+body[data-app="driver"] #workspace .tracking-map-tools .tracking-map-tool{position:absolute!important;top:0!important;pointer-events:auto!important;max-width:calc(50vw - 30px)!important;white-space:nowrap!important}
+body[data-app="driver"] #workspace .tracking-map-tools .tracking-map-tool:first-child{left:0!important;right:auto!important}
+body[data-app="driver"] #workspace .tracking-map-tools .tracking-map-expand{right:0!important;left:auto!important}
+body[data-app="driver"] .tracking-map-stage.is-expanded .tracking-map-tools{inset:max(12px,env(safe-area-inset-top)) 12px auto 12px!important}
