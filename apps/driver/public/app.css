@@ -434,3 +434,20 @@ body[data-app="driver"] #dispatches .driver-secondary-content{display:grid;gap:1
 body[data-app="driver"] #dispatches .driver-secondary-content>.driver-performance-card,
 body[data-app="driver"] #dispatches .driver-secondary-content>.driver-itinerary-panel,
 body[data-app="driver"] #dispatches .driver-secondary-content>.driver-earnings-ledger{margin:0}
+
+
+/* Keep the live route map compact so mobile workspace navigation stays visible. */
+body[data-app="driver"] #workspace .tracking-map-stage,
+body[data-app="driver"] #dispatches .tracking-map-stage{
+  height:clamp(210px,26vw,290px)!important;
+  min-height:190px!important;
+  max-height:290px!important;
+}
+@media(max-width:600px){
+  body[data-app="driver"] #workspace .tracking-map-stage,
+  body[data-app="driver"] #dispatches .tracking-map-stage{
+    height:clamp(180px,28dvh,230px)!important;
+    min-height:180px!important;
+    max-height:230px!important;
+  }
+}
