@@ -3,7 +3,7 @@ import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './supabase-config.js';
   const app = document.body.dataset.app;
   if (!["customer", "company"].includes(app)) return;
   const styles = document.createElement("style");
-  styles.textContent = ".live-driver-view{margin-top:16px;padding:15px;border:1px solid #344253;border-radius:16px;background:linear-gradient(145deg,#17212d,#101720);color:#edf2f6;box-shadow:0 10px 24px #07101a18}.live-driver-view button{min-height:42px;border:1px solid #dce2e8;border-radius:11px;padding:10px 15px;background:#e7ecf1;color:#111923;font-weight:850;font-size:11px}.live-driver-view button:focus-visible{outline:3px solid #aeb9c5;outline-offset:3px}.live-driver-view .live-driver-map{height:250px;margin-top:12px;border:1px solid #344253;border-radius:13px;overflow:hidden;background:#e4e9ed}.live-driver-view .live-driver-status{margin:10px 0 0;font-size:11px;line-height:1.6;color:#b8c3ce}.live-driver-view .live-driver-status[data-state=live]:before{content:'LIVE · ';color:#dce4eb;font-weight:900;letter-spacing:.08em}.live-driver-view .live-driver-status[data-state=stale]{color:#e7c994}.live-driver-view .live-driver-status[data-state=error]{color:#f0aeb4}.live-driver-view[hidden]{display:none}@media(max-width:520px){.live-driver-view .live-driver-map{height:220px}.live-driver-view button{width:100%}}@media(prefers-reduced-motion:reduce){.live-driver-view *{transition:none!important}}";
+  styles.textContent = ".live-driver-view{margin-top:16px;padding:15px;border:1px solid #344253;border-radius:16px;background:linear-gradient(145deg,#17212d,#101720);color:#edf2f6;box-shadow:0 10px 24px #07101a18}.live-driver-view button{min-height:42px;border:1px solid #dce2e8;border-radius:11px;padding:10px 15px;background:#e7ecf1;color:#111923;font-weight:850;font-size:11px}.live-driver-view button:focus-visible{outline:3px solid #aeb9c5;outline-offset:3px}.live-driver-view .assigned-driver-card{display:flex;align-items:center;gap:12px;margin-top:12px;padding:11px;border:1px solid #344253;border-radius:13px;background:#202c39}.live-driver-view .assigned-driver-avatar{width:48px;height:48px;flex:0 0 48px;border-radius:50%;object-fit:cover;background:#dce2e8;color:#17212d;display:grid;place-items:center;font-weight:900}.live-driver-view .assigned-driver-meta{min-width:0;flex:1}.live-driver-view .assigned-driver-meta strong,.live-driver-view .assigned-driver-meta span{display:block;overflow-wrap:anywhere}.live-driver-view .assigned-driver-meta span{margin-top:3px;color:#c1ccd7;font-size:11px}.live-driver-view .assigned-driver-meta a{color:#fff;font-weight:800;text-decoration:underline}.live-driver-view .driver-arrival-alert{margin:10px 0 0;padding:10px 12px;border-radius:10px;background:#263b34;color:#d9f0e4;font-size:12px;font-weight:800}.live-driver-view .live-driver-map{height:250px;margin-top:12px;border:1px solid #344253;border-radius:13px;overflow:hidden;background:#e4e9ed}.live-driver-view .live-driver-status{margin:10px 0 0;font-size:11px;line-height:1.6;color:#b8c3ce}.live-driver-view .live-driver-status[data-state=live]:before{content:'LIVE · ';color:#dce4eb;font-weight:900;letter-spacing:.08em}.live-driver-view .live-driver-status[data-state=stale]{color:#e7c994}.live-driver-view .live-driver-status[data-state=error]{color:#f0aeb4}.live-driver-view[hidden]{display:none}@media(max-width:520px){.live-driver-view .live-driver-map{height:220px}.live-driver-view button{width:100%}}@media(prefers-reduced-motion:reduce){.live-driver-view *{transition:none!important}}";
   document.head.append(styles);
   let active = false;
   const viewers = new Map();
@@ -44,13 +44,33 @@ import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './supabase-config.js';
     const button = document.createElement("button");
     button.type = "button";
     button.textContent = "Track driver live";
+    const driverCard = document.createElement("div");
+    driverCard.className = "assigned-driver-card";
+    driverCard.hidden = true;
+    const avatar = document.createElement("img");
+    avatar.className = "assigned-driver-avatar";
+    avatar.alt = "Driver profile";
+    avatar.hidden = true;
+    const avatarFallback = document.createElement("span");
+    avatarFallback.className = "assigned-driver-avatar";
+    avatarFallback.textContent = "SH";
+    const driverMeta = document.createElement("div");
+    driverMeta.className = "assigned-driver-meta";
+    const driverName = document.createElement("strong");
+    const driverVehicle = document.createElement("span");
+    const driverPhone = document.createElement("span");
+    driverMeta.append(driverName, driverVehicle, driverPhone);
+    driverCard.append(avatar, avatarFallback, driverMeta);
+    const arrival = document.createElement("p");
+    arrival.className = "driver-arrival-alert";
+    arrival.hidden = true;
     const status = document.createElement("p");
     status.className = "live-driver-status";
     status.textContent = "Google Maps tracking appears while the driver has enabled location sharing.";
     const mapNode = document.createElement("div");
     mapNode.className = "live-driver-map";
     mapNode.hidden = true;
-    box.append(button, status, mapNode);
+    box.append(button, driverCard, arrival, status, mapNode);
     card.append(box);
     let map = null, maps = null, driverMarker = null, pickupMarker = null, dropoffMarker = null, routeLine = null, timer = null, trackingEnabled = false, refreshing = false;
     let routeRequested = false;
@@ -99,6 +119,37 @@ import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './supabase-config.js';
       try {
         const result = await readLocation(waybill);
         const p = result.location;
+        if (result.driver) {
+          const d = result.driver;
+          driverCard.hidden = false;
+          driverName.textContent = d.name || "Your SwiftHaul driver";
+          driverVehicle.textContent = [d.vehicle_type, d.vehicle_registration].filter(Boolean).join(" · ") || "Assigned delivery driver";
+          driverPhone.replaceChildren();
+          if (d.phone) {
+            const call = document.createElement("a");
+            call.href = "tel:" + d.phone.replace(/[^+0-9]/g, "");
+            call.textContent = d.phone;
+            call.setAttribute("aria-label", "Call your assigned driver");
+            driverPhone.append("Call driver: ", call);
+          } else driverPhone.textContent = "Contact number not available";
+          if (d.avatar_url) {
+            avatar.src = d.avatar_url;
+            avatar.alt = d.name ? d.name + " profile picture" : "Driver profile picture";
+            avatar.hidden = false;
+            avatarFallback.hidden = true;
+            avatar.onerror = () => { avatar.hidden = true; avatarFallback.hidden = false; };
+          } else {
+            avatar.hidden = true;
+            avatarFallback.hidden = false;
+            avatarFallback.textContent = (d.name || "SH").split(/\\s+/).slice(0,2).map(x=>x[0]).join("").toUpperCase();
+          }
+        }
+        if (result.arrived_pickup_at || result.arrived_dropoff_at) {
+          arrival.hidden = false;
+          arrival.textContent = result.arrived_dropoff_at
+            ? "Your driver has arrived at the drop-off location."
+            : "Your driver has arrived at the pickup location.";
+        }
         const point = p ? [Number(p.longitude), Number(p.latitude)] : null;
         if (point && !point.every(Number.isFinite)) throw new Error("Invalid location update.");
         const pickup = [Number(card.dataset.pickupLng), Number(card.dataset.pickupLat)];
