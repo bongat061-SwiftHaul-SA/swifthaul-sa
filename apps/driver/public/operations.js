@@ -463,6 +463,32 @@ if (app === 'driver' || app === 'company') {
         }
         requestAnimationFrame(() => requestAnimationFrame(() => { if (map && mapsApi) { mapsApi.event.trigger(map, 'resize'); fitRoute(); } }));
       });
+      mapStage.style.position = 'relative';
+      mapStage.style.isolation = 'isolate';
+      mapTools.style.setProperty('position','absolute','important');
+      mapTools.style.setProperty('top','12px','important');
+      mapTools.style.setProperty('left','12px','important');
+      mapTools.style.setProperty('right','12px','important');
+      mapTools.style.setProperty('width','auto','important');
+      mapTools.style.setProperty('height','44px','important');
+      mapTools.style.setProperty('display','flex','important');
+      mapTools.style.setProperty('align-items','flex-start','important');
+      mapTools.style.setProperty('justify-content','space-between','important');
+      mapTools.style.setProperty('z-index','2147483646','important');
+      mapTools.style.setProperty('pointer-events','none','important');
+      [recenter,expandMap].forEach(control=>{
+        control.style.setProperty('position','relative','important');
+        control.style.setProperty('inset','auto','important');
+        control.style.setProperty('left','auto','important');
+        control.style.setProperty('right','auto','important');
+        control.style.setProperty('top','0','important');
+        control.style.setProperty('margin','0','important');
+        control.style.setProperty('transform','none','important');
+        control.style.setProperty('max-width','calc(50% - 6px)','important');
+        control.style.setProperty('pointer-events','auto','important');
+        control.style.setProperty('z-index','2147483647','important');
+        control.style.setProperty('white-space','nowrap','important');
+      });
       mapTools.append(recenter, expandMap);
       const mapLegend = document.createElement('div');
       mapLegend.className = 'tracking-map-legend';
