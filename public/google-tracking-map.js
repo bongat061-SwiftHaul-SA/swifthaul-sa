@@ -73,7 +73,7 @@
     const bounds=new maps.LatLngBounds();bounds.extend(a);bounds.extend(b);
     const marker=(position,title,color)=>new maps.Marker({map,position,title,icon:{path:maps.SymbolPath.CIRCLE,scale:10,fillColor:color,fillOpacity:1,strokeColor:'#fff',strokeWeight:3}});
     marker(a,'Pickup','#176b52');marker(b,'Drop-off','#9eb6d4');
-    const direct=new maps.Polyline({map,path:[a,b],strokeColor:'#9eb6d4',strokeOpacity:.9,strokeWeight:5});map.fitBounds(bounds,52);
+    const direct=new maps.Polyline({map,path:[a,b],strokeColor:'#42d7ff',strokeOpacity:1,strokeWeight:6});map.fitBounds(bounds,52);
     const service=new maps.DirectionsService();
     service.route({origin:a,destination:b,travelMode:maps.TravelMode.DRIVING},(result,status)=>{
       if(status==='OK'&&result?.routes?.[0]){direct.setPath(result.routes[0].overview_path);map.fitBounds(result.routes[0].bounds,52);}
