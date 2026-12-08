@@ -296,3 +296,19 @@ body[data-app="company"] #dispatches .operations-list .order form button{min-wid
 
 body[data-app="company"] .company-tracking-map-tools{display:flex;gap:8px;flex-wrap:wrap}
 body[data-app="company"] .company-tracking-map-tools button{padding:10px 13px}
+
+
+/* Full-viewport dispatch map overlay; move-to-body keeps the expand control clear of card overflow. */
+body.sh-map-expanded{overflow:hidden!important}
+body[data-app="company"] .company-tracking-map-stage.is-expanded{
+ position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;
+ min-height:100dvh!important;max-height:100dvh!important;margin:0!important;
+ border:0!important;border-radius:0!important;overflow:hidden!important;z-index:2147483000!important;
+}
+body[data-app="company"] .company-tracking-map-stage.is-expanded .company-tracking-map{position:absolute!important;inset:0!important;width:100%!important;height:100%!important}
+body[data-app="company"] .company-tracking-map-stage.is-expanded .company-tracking-map-tools{
+ position:absolute!important;top:max(12px,env(safe-area-inset-top))!important;right:12px!important;left:auto!important;
+ z-index:2147483002!important;display:flex!important;gap:8px!important;flex-wrap:wrap!important;
+}
+body[data-app="company"] .company-tracking-map-stage.is-expanded .company-tracking-legend{z-index:2147483002!important;bottom:max(12px,env(safe-area-inset-bottom))!important;max-width:calc(100vw - 24px)!important}
+body[data-app="company"] .company-tracking-map-tools button{min-height:42px!important;padding:10px 14px!important;border:1px solid #d9e1e8!important;border-radius:999px!important;background:#fff!important;color:#172b3b!important;box-shadow:0 4px 18px #07101a35!important;font-size:12px!important;font-weight:900!important;white-space:nowrap!important}
