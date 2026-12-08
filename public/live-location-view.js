@@ -133,16 +133,21 @@ import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './supabase-config.js';
         bounds.extend({ lat: dropoff[1], lng: dropoff[0] });
       }
       if (hasPickup && hasDropoff) {
-        routeLine = new maps.Polyline({ map, path: [{ lat: pickup[1], lng: pickup[0] }, { lat: dropoff[1], lng: dropoff[0] }], strokeColor: "#42d7ff", strokeOpacity: 1, strokeWeight: 6 });
+        routeLine = new maps.Polyline({ map, path: [{ lat: pickup[1], lng: pickup[0] }, { lat: dropoff[1], lng: dropoff[0] }], strokeColor: "#42d7ff", strokeOpacity: 1, strokeWeight: 8, geodesic: true, zIndex: 1000 });
         if (!routeRequested) {
           routeRequested = true;
           const service = new maps.DirectionsService();
           service.route({ origin: { lat: pickup[1], lng: pickup[0] }, destination: { lat: dropoff[1], lng: dropoff[0] }, travelMode: maps.TravelMode.DRIVING }, (result, resultStatus) => {
             if (resultStatus === "OK" && result?.routes?.[0]) {
+              routeLine.setMap(map);
               routeLine.setPath(result.routes[0].overview_path);
+              routeLine.setOptions({strokeColor:"#42d7ff",strokeOpacity:1,strokeWeight:8,zIndex:1000});
               map.fitBounds(result.routes[0].bounds, 48);
             } else {
-              status.textContent = "Google Maps is showing the pickup-to-drop-off connection; road directions are temporarily unavailable.";
+              routeLine?.setMap(map);
+              routeLine?.setPath([{lat:pickup[1],lng:pickup[0]},{lat:dropoff[1],lng:dropoff[0]}]);
+              routeLine?.setOptions({strokeColor:"#42d7ff",strokeOpacity:1,strokeWeight:8,zIndex:1000});
+              status.textContent = "Showing a direct pickup-to-drop-off connection; road directions are temporarily unavailable.";
             }
           });
         }
