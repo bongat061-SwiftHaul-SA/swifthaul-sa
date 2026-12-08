@@ -512,3 +512,13 @@ body[data-app="driver"] #workspace .tracking-map-tools .tracking-map-tool{positi
 body[data-app="driver"] #workspace .tracking-map-tools .tracking-map-tool:first-child{left:0!important;right:auto!important}
 body[data-app="driver"] #workspace .tracking-map-tools .tracking-map-expand{right:0!important;left:auto!important}
 body[data-app="driver"] .tracking-map-stage.is-expanded .tracking-map-tools{inset:max(12px,env(safe-area-inset-top)) 12px auto 12px!important}
+
+
+/* Map overlays: keep Enlarge/Recenter controls above Google Maps location UI. */
+body[data-app="driver"] #workspace .tracking-map-stage{isolation:isolate!important;position:relative!important}
+body[data-app="driver"] #workspace .tracking-map-tools{z-index:2147483602!important;pointer-events:none!important}
+body[data-app="driver"] #workspace .tracking-map-tools .tracking-map-tool{z-index:2147483603!important;position:absolute!important;pointer-events:auto!important}
+body[data-app="driver"] #workspace .tracking-map-tools .tracking-map-expand{right:0!important;left:auto!important;top:0!important;display:inline-flex!important;visibility:visible!important;opacity:1!important}
+body[data-app="driver"] #workspace .tracking-map-tools .tracking-map-tool:first-child{left:0!important;right:auto!important;top:0!important}
+body[data-app="driver"] .tracking-map-stage.is-expanded .tracking-map-tools{z-index:2147483602!important;top:max(12px,env(safe-area-inset-top))!important}
+body[data-app="driver"] .tracking-map-stage.is-expanded .tracking-map-tools .tracking-map-tool{z-index:2147483603!important}
