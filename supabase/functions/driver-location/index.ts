@@ -139,9 +139,25 @@ Deno.serve(async (req: Request) => {
     .select("latitude,longitude,accuracy_m,updated_at").eq("waybill", waybill)
     .eq("driver_user_id", booking.driver_user_id).maybeSingle();
   if (error) return reply(500, { error: "location_lookup_failed" });
+  const driverId = booking.driver_user_id;
+  const [{ data: driverProfile }, { data: publicProfile }, authProfile] = await Promise.all([
+    admin.from("driver_profiles").select("phone,vehicle_type,vehicle_registration").eq("user_id", driverId).maybeSingle(),
+    admin.from("user_profiles").select("full_name,phone").eq("id", driverId).maybeSingle(),
+    admin.auth.admin.getUserById(driverId)
+  ]);
+  const metadata = authProfile?.data?.user?.user_metadata || {};
+  const avatar = [metadata.avatar_url, metadata.picture, metadata.profile_photo_url]
+    .find(value => typeof value === "string" && /^https:\/\//i.test(value)) || null;
+  const driver = {
+    name: publicProfile?.full_name || booking.assigned_driver || "Your SwiftHaul driver",
+    phone: driverProfile?.phone || publicProfile?.phone || null,
+    avatar_url: avatar,
+    vehicle_type: driverProfile?.vehicle_type || null,
+    vehicle_registration: driverProfile?.vehicle_registration || null
+  };
   if (!location || Date.now() - Date.parse(location.updated_at) > 120000) {
     if (location) await admin.from("driver_live_locations").delete().eq("waybill", waybill);
-    return reply(200, { sharing: false, location: null, message: "Driver location is not currently being shared." });
+    return reply(200, { sharing: false, location: null, driver, status: booking.status, message: "Driver location is not currently being shared." });
   }
-  return reply(200, { sharing: true, location });
+  return reply(200, { sharing: true, location, driver, status: booking.status });
 });
