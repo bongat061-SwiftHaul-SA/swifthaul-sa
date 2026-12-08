@@ -172,6 +172,26 @@ Deno.serve(async (req: Request) => {
   let body: Record<string, unknown>;
   try { body = JSON.parse(raw); } catch { return reply(400, { error: "invalid_json" }); }
 
+  if (body.action === "route_preview") {
+    if (typeof body.waybill !== "string" || !body.waybill.trim() || body.waybill.length > 100)
+      return reply(400, { error: "booking_reference_required" });
+    const { data: booking, error: bookingError } = await admin.from("customer_bookings")
+      .select("waybill,pickup,dropoff,pickup_latitude,pickup_longitude,dropoff_latitude,dropoff_longitude")
+      .eq("waybill", body.waybill.trim()).eq("owner_hash", owner).maybeSingle();
+    if (bookingError) return reply(503, { error: "route_booking_lookup_failed" });
+    if (!booking) return reply(404, { error: "booking_not_found" });
+    try {
+      const pickupPin = booking.pickup_latitude != null && booking.pickup_longitude != null
+        ? { latitude: Number(booking.pickup_latitude), longitude: Number(booking.pickup_longitude) } : null;
+      const dropoffPin = booking.dropoff_latitude != null && booking.dropoff_longitude != null
+        ? { latitude: Number(booking.dropoff_latitude), longitude: Number(booking.dropoff_longitude) } : null;
+      const route = await routeFor(String(booking.pickup || ""), String(booking.dropoff || ""), pickupPin, dropoffPin);
+      return reply(200, route);
+    } catch (e) {
+      return reply(e instanceof InputError ? e.status : 502, { error: e instanceof Error ? e.message : "route_preview_failed" });
+    }
+  }
+
   if (body.action === "select_cash") {
     if (typeof body.waybill !== "string" || body.waybill.length > 100)
       return reply(400, { error: "booking_reference_required" });
