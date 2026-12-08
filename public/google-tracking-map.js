@@ -47,8 +47,8 @@
   };
   const createVehicleMarker = (map, maps, initial, title='Driver live location') => {
     let previous = null, current = point(initial), angle = 0;
-    const icon = () => ({url:vehicleSvg(angle),scaledSize:new maps.Size(52,52),anchor:new maps.Point(26,26)});
-    const marker = new maps.Marker({map,position:current,title,zIndex:2000,icon:icon(),optimized:true});
+    const icon = () => ({url:vehicleSvg(angle),scaledSize:new maps.Size(64,64),anchor:new maps.Point(32,32)});
+    const marker = new maps.Marker({map,position:current,title,zIndex:10000,icon:icon(),optimized:true});
     return {
       marker,
       setPosition(value) {
