@@ -9,7 +9,10 @@ const isGitHubPagesStagingPreview = typeof window !== 'undefined' &&
   (window.location.pathname.startsWith('/swifthaul-sa-preview/') ||
    window.location.pathname.startsWith('/swifthaul-sa-staging/'));
 const isLocalBrowserPreview = typeof window !== 'undefined' && (window.location.protocol === 'file:' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
-const isStagingPreview = isNetlifyStagingPreview || isGitHubPagesStagingPreview || isLocalBrowserPreview;
+const isSwiftHaulStagingDomain = typeof window !== 'undefined' &&
+  (window.location.hostname === 'swifthaul-sa.co.za' ||
+   window.location.hostname === 'www.swifthaul-sa.co.za');
+const isStagingPreview = isNetlifyStagingPreview || isGitHubPagesStagingPreview || isLocalBrowserPreview || isSwiftHaulStagingDomain;
 export const SUPABASE_URL = isStagingPreview
   ? 'https://tagkbropgzthsbjlhyvz.supabase.co'
   : 'https://jikstpnvsdjhcibtjilp.supabase.co';
