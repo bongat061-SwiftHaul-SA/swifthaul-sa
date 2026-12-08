@@ -438,7 +438,13 @@ if (app === 'driver' || app === 'company') {
       liveGps.append(liveGpsHeading, liveGpsState, mapLink, refreshGps);
       tracking.append(head, details, note, liveGps, stage);
       card.append(tracking);
-      if (order.driver_user_id && ['accepted','picked_up','in_transit'].includes(order.status)) refreshLiveGps();
+      if (order.driver_user_id && ['accepted','picked_up','in_transit'].includes(order.status)) {
+        refreshLiveGps();
+        const liveGpsTimer = setInterval(() => {
+          if (!card.isConnected) { clearInterval(liveGpsTimer); return; }
+          if (!document.hidden) refreshLiveGps();
+        }, 10000);
+      }
 
       const points = [];
       if (validPoint(pickup)) points.push([pickup.lat, pickup.lng]);
