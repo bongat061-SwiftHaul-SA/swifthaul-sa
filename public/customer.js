@@ -102,6 +102,10 @@ async function customerApi(method, body) {
 }
 let ready = false;
 let loadVersion = 0;
+let liveTrackingRefreshPending = false;
+document.addEventListener('swifthaul:live-tracking-ended',()=>{
+  if(liveTrackingRefreshPending){liveTrackingRefreshPending=false;loadOrders(true);}
+});
 let refundRequestsByWaybill = new Map();
 const report = (text, error = false) => { message.textContent = text; message.classList.toggle('error', error); };
 function notifyCustomer(text) {
@@ -446,6 +450,7 @@ async function startPayFastCheckout(order, button) {
 
 async function loadOrders(silent = false) {
   if (document.body.dataset.guestPreview === 'true') return;
+  if (window.SwiftHaulLiveTrackingActive) { liveTrackingRefreshPending = true; return; }
   const version = ++loadVersion;
   walletAvailableCents = 0;
   updatePaymentOptions();
@@ -454,6 +459,7 @@ async function loadOrders(silent = false) {
   try {
     const data = await customerApi('GET');
     if (version !== loadVersion) return;
+    if (window.SwiftHaulLiveTrackingActive) { liveTrackingRefreshPending = true; return; }
     observeCustomerOrderUpdates(data.orders);
     void observeCustomerChatMessages(data.orders);
     document.getElementById('legacy-import').hidden = !data.canImport;
