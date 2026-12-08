@@ -456,7 +456,7 @@ if (app === 'driver' || app === 'company') {
           mapStage.style.height = '100dvh';
           mapStage.style.maxHeight = '100dvh';
           mapStage.style.minHeight = '100dvh';
-          mapStage.style.zIndex = '2147483000';
+          mapStage.style.zIndex = '2147483600';
           document.body.classList.add('sh-map-expanded');
           expandMap.textContent = '× Close map';
           expandMap.setAttribute('aria-label', 'Close full-screen route map');
@@ -580,7 +580,7 @@ if (app === 'driver' || app === 'company') {
           const point={lat:coords.latitude,lng:coords.longitude};
           if (!driverMarker) driverMarker = window.SwiftHaulGoogleMaps.createVehicleMarker(map,mapsApi,point,'Your vehicle location');
           else driverMarker.setPosition(point);
-          if (!accuracyRing) accuracyRing = new mapsApi.Circle({map,center:point,radius:Math.max(10,coords.accuracy||10),strokeColor:'#176b52',strokeOpacity:.7,strokeWeight:1,fillColor:'#176b52',fillOpacity:.10,clickable:false});
+          if (!accuracyRing) accuracyRing = new mapsApi.Circle({map,center:point,radius:Math.max(10,coords.accuracy||10),strokeColor:'#176b52',strokeOpacity:.7,strokeWeight:1,fillColor:'#176b52',fillOpacity:.06,clickable:false,zIndex:1});
           else {accuracyRing.setCenter(point);accuracyRing.setRadius(Math.max(10,coords.accuracy||10));}
         }
         trackingState.textContent = '● GPS active';
