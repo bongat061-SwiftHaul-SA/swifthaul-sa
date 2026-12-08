@@ -365,7 +365,32 @@ if (app === 'driver' || app === 'company') {
       const recenter = document.createElement('button');
       recenter.type = 'button';
       recenter.textContent = '◎  Fit route';
-      tools.append(recenter);
+      const expandMap = document.createElement('button');
+      expandMap.type = 'button';
+      expandMap.textContent = '⛶ Enlarge';
+      expandMap.setAttribute('aria-label', 'Enlarge delivery map');
+      let mapStagePlaceholder = null;
+      let mapStageOriginalParent = stage.parentNode;
+      expandMap.addEventListener('click', () => {
+        if (stage.classList.contains('is-expanded')) {
+          if (mapStagePlaceholder?.isConnected) mapStagePlaceholder.replaceWith(stage);
+          else mapStageOriginalParent?.append(stage);
+          stage.classList.remove('is-expanded');
+          document.body.classList.remove('sh-map-expanded');
+          expandMap.textContent = '⛶ Enlarge';
+          mapStagePlaceholder = null;
+        } else {
+          mapStageOriginalParent = stage.parentNode;
+          mapStagePlaceholder = document.createComment('Company map position');
+          stage.before(mapStagePlaceholder);
+          document.body.append(stage);
+          stage.classList.add('is-expanded');
+          document.body.classList.add('sh-map-expanded');
+          expandMap.textContent = '× Close map';
+        }
+        requestAnimationFrame(() => { if (googleRoute) googleRoute.fitRoute(); });
+      });
+      tools.append(recenter, expandMap);
       const legend = document.createElement('div');
       legend.className = 'company-tracking-legend';
       legend.innerHTML = '<span><i class="company-pickup-dot"></i> Pickup</span><span><i class="company-dropoff-dot"></i> Drop-off</span><span><i class="company-driver-dot"></i> Driver</span>';
