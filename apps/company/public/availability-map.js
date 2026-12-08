@@ -44,7 +44,7 @@
     try {
       const maps = await window.SwiftHaulGoogleMaps?.load();
       if (!maps) throw new Error("Google Maps is not available.");
-      map = new maps.Map(mapEl, { center: { lat: -29, lng: 24 }, zoom: 5, mapTypeControl: false, streetViewControl: false, fullscreenControl: false, zoomControl: true, gestureHandling: "greedy", clickableIcons: false });
+      map = new maps.Map(mapEl, { center: { lat: -29, lng: 24 }, zoom: 5, mapTypeControl: false, streetViewControl: false, fullscreenControl: false, zoomControl: true, gestureHandling: "greedy", clickableIcons: false, backgroundColor: "#17212b", styles: window.SwiftHaulGoogleMaps?.darkStyles || [] });
       geocoder = new maps.Geocoder();
       maps.event.addListener(map, "idle", () => { clearTimeout(timer); timer = setTimeout(() => refresh(), 450); });
       status.textContent = "Search for an area or zoom in to view approximate driver availability.";
