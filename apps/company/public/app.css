@@ -292,3 +292,7 @@ body[data-app="company"] #dispatches .operations-list .order form button{min-wid
    max-height:240px!important;
  }
 }
+
+
+body[data-app="company"] .company-tracking-map-tools{display:flex;gap:8px;flex-wrap:wrap}
+body[data-app="company"] .company-tracking-map-tools button{padding:10px 13px}
