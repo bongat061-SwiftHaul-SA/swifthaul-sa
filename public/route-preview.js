@@ -18,10 +18,16 @@
     clearMap();loading.hidden = false;retry.hidden = true;summary.hidden = true;locations.hidden = true;
     status.textContent = 'Finding your pickup, drop-off and planned driving route…';
     try {
-      const response = await fetch('/api/booking-route', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({waybill:currentOrder.waybill}),signal:active.signal,cache:'no-store'});
-      const route = await response.json();
+      const client = window.swiftHaulSupabase;
+      if (!client?.functions?.invoke) throw new Error('Customer sign-in connection is unavailable. Please reload and sign in again.');
+      const {data:route,error} = await client.functions.invoke('customer-portal', {
+        body:{action:'route_preview',waybill:currentOrder.waybill}
+      });
       if (request !== active || active.signal.aborted || !dialog.open) return;
-      if (!response.ok) throw new Error(route.error || 'The route preview is unavailable.');
+      if (error || route?.error) throw new Error(route?.error || error?.message || 'The route preview is unavailable.');
+      if (!Array.isArray(route?.coordinates) || route.coordinates.length < 2 ||
+          !Number.isFinite(Number(route.distance)) || !Number.isFinite(Number(route.duration)))
+        throw new Error('The route service returned incomplete route details. Please retry.');
       map = window.renderDeliveryMap(mapElement,route, () => {
         if (dialog.open) status.textContent = 'Some map tiles could not load. You can still open directions.';
       });
