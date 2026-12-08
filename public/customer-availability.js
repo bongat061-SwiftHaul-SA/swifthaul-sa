@@ -48,8 +48,8 @@
       const data=await response.json(); clearMarkers();
       const maps=window.google.maps;
       (data.points||[]).forEach(point=>{
-        const marker=new maps.Marker({map,position:{lat:point.latitude,lng:point.longitude},title:"Approximate online driver area",icon:{path:maps.SymbolPath.CIRCLE,scale:Math.min(15,8+Number(point.count||1)),fillColor:"#d7dde3",fillOpacity:.95,strokeColor:"#303944",strokeWeight:2}});
-        markers.push(marker);
+        const marker=window.SwiftHaulGoogleMaps?.createVehicleMarker ? window.SwiftHaulGoogleMaps.createVehicleMarker(map,maps,{lat:point.latitude,lng:point.longitude},"Approximate online driver area").marker : new maps.Marker({map,position:{lat:point.latitude,lng:point.longitude},title:"Approximate online driver area",icon:{path:maps.SymbolPath.CIRCLE,scale:Math.min(15,8+Number(point.count||1)),fillColor:"#d7dde3",fillOpacity:.95,strokeColor:"#303944",strokeWeight:2}});
+        if(marker.setOptions)marker.setOptions({zIndex:5000});markers.push(marker);
       });
       const n=Number(data.onlineCount||0);
       if(n>0){setStatus(n+" online driver"+(n===1?"":"s")+" showing in this area","Updated "+new Date(data.updatedAt).toLocaleTimeString("en-ZA")+" · Approximate locations");window.dispatchEvent(new CustomEvent("swifthaul:drivers-available",{detail:{count:n}}));}
