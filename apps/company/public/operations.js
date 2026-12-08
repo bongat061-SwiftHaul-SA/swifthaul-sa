@@ -10,12 +10,67 @@ if (app === 'driver' || app === 'company') {
   refresh.textContent = 'Refresh deliveries';
   const qualityPanel = document.createElement('section');
   qualityPanel.className = 'admin-quality-panel';
+  const overview = document.createElement('section');
+  overview.className = 'dispatch-overview';
+  const filters = document.createElement('div');
+  filters.className = 'dispatch-toolbar';
+  const search = document.createElement('input');
+  search.type = 'search';
+  search.placeholder = 'Search waybill, pickup, drop-off or driver…';
+  search.setAttribute('aria-label', 'Search deliveries');
+  const statusFilter = document.createElement('select');
+  statusFilter.setAttribute('aria-label', 'Filter deliveries by status');
+  statusFilter.innerHTML = '<option value="all">All deliveries</option><option value="pending">Awaiting assignment</option><option value="assigned">Assigned</option><option value="accepted">Accepted</option><option value="picked_up">Picked up</option><option value="in_transit">In transit</option><option value="delivered">Delivered</option><option value="failed">Failed delivery</option><option value="cancelled">Cancelled</option>';
+  filters.append(search, statusFilter);
   const list = document.createElement('div');
   list.className = 'operations-list';
-  panel.replaceChildren(heading, refresh, message, qualityPanel, list);
+  panel.replaceChildren(heading, refresh, message, overview, filters, qualityPanel, list);
+
+  function filterDispatchCards() {
+    const query = search.value.trim().toLowerCase();
+    for (const card of list.children) {
+      const statusMatch = statusFilter.value === 'all' || card.dataset.deliveryStatus === statusFilter.value;
+      const queryMatch = !query || (card.dataset.searchText || '').includes(query);
+      card.hidden = !(statusMatch && queryMatch);
+    }
+  }
+  search.addEventListener('input', filterDispatchCards);
+  statusFilter.addEventListener('change', filterDispatchCards);
+
+  function drawDispatchOverview(orders = []) {
+    const counts = {
+      pending: orders.filter(o => ['pending','awaiting_assignment'].includes(o.status) && !o.driver_user_id).length,
+      assigned: orders.filter(o => o.status === 'assigned').length,
+      active: orders.filter(o => ['accepted','picked_up','in_transit'].includes(o.status)).length,
+      delivered: orders.filter(o => o.status === 'delivered').length
+    };
+    overview.replaceChildren();
+    const head = document.createElement('div');
+    head.className = 'dispatch-overview-heading';
+    const label = document.createElement('strong'); label.textContent = 'Live dispatch overview';
+    const hint = document.createElement('span'); hint.textContent = 'Refresh to sync latest booking activity';
+    head.append(label,hint);
+    const tiles = document.createElement('div'); tiles.className = 'dispatch-stat-grid';
+    for (const [labelText,value,key] of [['Needs assignment',counts.pending,'pending'],['Assigned',counts.assigned,'assigned'],['In progress',counts.active,'active'],['Delivered',counts.delivered,'delivered']]) {
+      const tile = document.createElement('button'); tile.type = 'button'; tile.className = 'dispatch-stat-tile';
+      const name = document.createElement('span'); name.textContent = labelText;
+      const count = document.createElement('strong'); count.textContent = value;
+      const hint = document.createElement('small'); hint.textContent = 'View deliveries';
+      tile.append(name,count,hint);
+      tile.addEventListener('click', () => {
+        statusFilter.value = key === 'active' ? 'all' : key;
+        filterDispatchCards();
+        if (key === 'active') for (const card of list.children) card.hidden = !(['accepted','picked_up','in_transit'].includes(card.dataset.deliveryStatus) && (!search.value.trim() || (card.dataset.searchText||'').includes(search.value.trim().toLowerCase())));
+        list.scrollIntoView({behavior:'smooth',block:'start'});
+      });
+      tiles.append(tile);
+    }
+    overview.append(head,tiles);
+  }
 
   let active = false;
   let requestNumber = 0;
+  let gpsRefreshTimer = null;
   const money = value => 'R' + Number(value || 0).toFixed(2);
   const statusLabel = value => ({
     pending: 'Awaiting dispatch', assigned: 'Assigned', accepted: 'Accepted',
@@ -30,7 +85,13 @@ if (app === 'driver' || app === 'company') {
       method,
       ...(body ? { body } : {})
     });
-    if (error) throw new Error(data?.error || error.message || 'Dispatch request failed.');
+    if (error) {
+      let detail = data?.error;
+      if (!detail && error.context && typeof error.context.json === 'function') {
+        try { detail = (await error.context.json())?.error; } catch {}
+      }
+      throw new Error(detail || error.message || 'Dispatch request failed.');
+    }
     if (data?.error) throw new Error(data.error);
     return data;
   }
@@ -51,6 +112,9 @@ if (app === 'driver' || app === 'company') {
       qFilter.addEventListener('change',drawQuality);qualityPanel.append(qHead,qFilter,qList);drawQuality();
       list.replaceChildren();
       if(app==='company'){
+        drawDispatchOverview(data.orders || []);
+        search.value = '';
+        statusFilter.value = 'all';
         const waybillInput=document.getElementById('offer-waybill');
         if(waybillInput){
           let choices=document.getElementById('offer-waybill-options');
@@ -71,25 +135,44 @@ if (app === 'driver' || app === 'company') {
         empty.textContent = 'No deliveries are currently assigned to this account.';
         list.append(empty);
       }
-      for (const order of data.orders || []) render(order, data.driverOrderCounts || {}, data.orders || [], data.fleetRouteStops || [], data.approvedDrivers || []);
+      for (const order of data.orders || []) render(order, data.driverOrderCounts || {}, data.orders || [], data.fleetRouteStops || [], data.approvedDrivers || [], data.stagingTestDrivers || []);
       message.textContent = '';
     } catch (error) {
       if (current === requestNumber) message.textContent = error.message || 'Unable to load deliveries.';
     }
   }
 
-  async function action(body, button) {
+  async function action(body, button, feedback = null) {
     const current = requestNumber;
+    const originalLabel = button.textContent;
     button.disabled = true;
+    button.textContent = body.action === 'assign' ? 'Assigning…' : 'Saving…';
+    message.textContent = body.action === 'assign' ? 'Assigning driver…' : 'Updating delivery…';
+    if (feedback) feedback.textContent = 'Sending the assignment request securely…';
     try {
-      await invoke('POST', body);
+      const result = await invoke('POST', body);
+      if (body.action === 'assign' && result?.assigned !== true) {
+        throw new Error('The server did not confirm this assignment. Refresh the dispatch list and try again.');
+      }
+      if (body.action === 'counter_offer_decision' && result?.updated !== true) {
+        throw new Error('The server did not confirm the counteroffer decision. Refresh and try again.');
+      }
       if (current !== requestNumber) return;
+      if (feedback) feedback.textContent = body.action === 'assign'
+        ? 'Assignment confirmed. Refreshing the dispatch list…'
+        : 'Update saved. Refreshing the dispatch list…';
       await load();
-      message.textContent = 'Delivery updated.';
+      message.textContent = body.action === 'assign' ? 'Driver assignment confirmed.' : 'Delivery updated.';
+      if (feedback) feedback.textContent = body.action === 'assign'
+        ? 'Driver assigned successfully. The booking should now show as Assigned.'
+        : 'Update saved successfully.';
     } catch (error) {
-      if (current === requestNumber) message.textContent = error.message || 'Unable to update delivery.';
+      const detail = error.message || 'Unable to update delivery.';
+      if (current === requestNumber) message.textContent = detail;
+      if (feedback) feedback.textContent = detail;
     } finally {
       button.disabled = false;
+      button.textContent = originalLabel;
     }
   }
 
@@ -102,10 +185,48 @@ if (app === 'driver' || app === 'company') {
     return button;
   }
 
-  function render(order, driverOrderCounts = {}, allOrders = [], fleetRouteStops = [], approvedDrivers = []) {
+  function appendAdminDeliveryProgress(card, order) {
+    const stages = ['Booking received','Driver assigned','Driver accepted','Picked up','On the way','Delivered'];
+    const status = order.status;
+    const stageIndex = ({pending:0,awaiting_assignment:0,assigned:1,accepted:2,picked_up:3,in_transit:4,delivered:5})[status] ?? (order.completed_at ? 5 : 0);
+    const section = document.createElement('section');
+    section.className = 'admin-delivery-progress';
+    section.setAttribute('aria-label','Recorded delivery progress');
+    const heading = document.createElement('div');
+    heading.className = 'admin-progress-heading';
+    const title = document.createElement('strong'); title.textContent = 'Delivery progress';
+    const current = document.createElement('span');
+    current.textContent = status === 'failed' ? 'Delivery issue' : status === 'cancelled' ? 'Cancelled' : statusLabel(status);
+    heading.append(title,current);
+    const list = document.createElement('ol');
+    list.className = 'admin-progress-steps';
+    stages.forEach((label,index)=>{
+      const item=document.createElement('li');
+      item.className=index<stageIndex?'is-complete':index===stageIndex?'is-current':'';
+      if(index===stageIndex)item.setAttribute('aria-current','step');
+      const marker=document.createElement('span');marker.className='admin-progress-marker';marker.setAttribute('aria-hidden','true');
+      const text=document.createElement('span');text.textContent=label;
+      item.append(marker,text);list.append(item);
+    });
+    const note=document.createElement('p');
+    note.className='admin-progress-note';
+    note.textContent=status==='failed'?'Delivery is marked failed. Review the delivery record and any submitted evidence.'
+      :status==='cancelled'?'This booking is cancelled.'
+      :status==='delivered'||order.completed_at?'Delivery is marked complete in the saved booking record.'
+      :status==='in_transit'?'Driver has started the delivery journey.'
+      :status==='picked_up'?'Pickup has been recorded. Delivery has not yet been marked in transit.'
+      :status==='accepted'?'Driver acceptance is saved. The next recorded stage is pickup.'
+      :status==='assigned'?'Driver assigned. Waiting for acceptance.'
+      :'Booking received. Awaiting driver assignment.';
+    section.append(heading,list,note);
+    card.append(section);
+  }
+
+  function render(order, driverOrderCounts = {}, allOrders = [], fleetRouteStops = [], approvedDrivers = [], stagingTestDrivers = []) {
     const card = document.createElement('article');
     card.className = 'order';
   card.dataset.deliveryStatus = order.status || '';
+    card.dataset.searchText = [order.waybill,order.pickup,order.dropoff,order.vehicle,order.status,order.driver_user_id].filter(Boolean).join(' ').toLowerCase();
     const title = document.createElement('h3');
     title.textContent = order.waybill;
     const route = document.createElement('p');
@@ -118,6 +239,7 @@ if (app === 'driver' || app === 'company') {
       order.paid_at ? 'Paid' : 'Payment pending'
     ].filter(Boolean).join(' · ');
     card.append(title, route, summary);
+    if (app === 'company') appendAdminDeliveryProgress(card, order);
     if(app==='company'&&order.waybill){
       const waybillRow=document.createElement('p');
       waybillRow.className='dispatch-waybill-reference';
@@ -129,7 +251,7 @@ if (app === 'driver' || app === 'company') {
     }
     if(app==='company'&&order.driver_user_id){
       const assigned=document.createElement('p');
-      const selectedDriver=approvedDrivers.find(d=>d.user_id===order.driver_user_id);
+      const selectedDriver=[...approvedDrivers,...stagingTestDrivers].find(d=>d.user_id===order.driver_user_id);
       assigned.textContent='Assigned driver account: '+(selectedDriver?.user_profiles?.full_name||'Driver')+' · '+order.driver_user_id;
       card.append(assigned);
     }
@@ -164,10 +286,10 @@ if (app === 'driver' || app === 'company') {
         const actions = document.createElement('div');
         actions.className = 'order-actions';
         makeButton(actions, 'Accept counteroffer', {
-          waybill: order.waybill, action: 'counteroffer_decision', decision: 'accepted'
+          waybill: order.waybill, action: 'counter_offer_decision', decision: 'accepted'
         });
         makeButton(actions, 'Reject counteroffer', {
-          waybill: order.waybill, action: 'counteroffer_decision', decision: 'declined'
+          waybill: order.waybill, action: 'counter_offer_decision', decision: 'rejected'
         });
         offer.append(actions);
       }
@@ -231,7 +353,7 @@ if (app === 'driver' || app === 'company') {
       details.append(stop('pickup', 'PICKUP', order.pickup), stop('dropoff', 'DROP-OFF', order.dropoff));
       const note = document.createElement('p');
       note.className = 'company-tracking-note';
-      note.textContent = 'Planned road route preview · this view does not represent live driver GPS or live traffic.';
+      note.textContent = 'Planned road route · live driver position appears here while sharing is active. Live traffic is not included.';
       const stage = document.createElement('div');
       stage.className = 'company-tracking-map-stage';
       const mapElement = document.createElement('div');
@@ -246,20 +368,86 @@ if (app === 'driver' || app === 'company') {
       tools.append(recenter);
       const legend = document.createElement('div');
       legend.className = 'company-tracking-legend';
-      legend.innerHTML = '<span><i class="company-pickup-dot"></i> Pickup</span><span><i class="company-dropoff-dot"></i> Drop-off</span>';
+      legend.innerHTML = '<span><i class="company-pickup-dot"></i> Pickup</span><span><i class="company-dropoff-dot"></i> Drop-off</span><span><i class="company-driver-dot"></i> Driver</span>';
       stage.append(mapElement, tools, legend);
-      tracking.append(head, details, note, stage);
+      const liveGps = document.createElement('section');
+      liveGps.className = 'company-live-gps';
+      const liveGpsHeading = document.createElement('strong');
+      liveGpsHeading.textContent = 'Driver location';
+      const liveGpsState = document.createElement('p');
+      liveGpsState.setAttribute('role', 'status');
+      liveGpsState.textContent = order.status === 'assigned'
+        ? 'GPS tracking becomes available after the driver accepts the delivery and starts sharing.'
+        : order.driver_user_id
+          ? 'Checking the latest driver location…'
+          : 'No driver has been assigned yet.';
+      const mapLink = document.createElement('a');
+      mapLink.className = 'company-live-gps-map-link';
+      mapLink.textContent = 'View driver on map';
+      mapLink.target = '_blank';
+      mapLink.rel = 'noopener noreferrer';
+      mapLink.hidden = true;
+      const refreshGps = document.createElement('button');
+      refreshGps.type = 'button';
+      refreshGps.textContent = 'Refresh GPS';
+      refreshGps.disabled = !order.driver_user_id || !['accepted','picked_up','in_transit'].includes(order.status);
+      let googleRoute = null;
+      let latestDriverPoint = null;
+      const refreshLiveGps = async () => {
+        if (!order.driver_user_id || !['accepted','picked_up','in_transit'].includes(order.status)) return;
+        refreshGps.disabled = true;
+        liveGpsState.textContent = 'Checking the latest driver location…';
+        try {
+          const client = window.swiftHaulSupabase;
+          if (!client) throw new Error('Secure account connection is unavailable.');
+          const { data, error } = await client.functions.invoke(
+            'driver-location?waybill=' + encodeURIComponent(order.waybill),
+            { method: 'GET' }
+          );
+          if (error || data?.error) throw new Error(data?.error || error?.message || 'Location lookup failed.');
+          const location = data?.location;
+          if (data?.sharing === true && location &&
+              Number.isFinite(Number(location.latitude)) && Number.isFinite(Number(location.longitude))) {
+            const updated = new Date(location.updated_at);
+            const time = Number.isNaN(updated.getTime()) ? 'time unavailable' :
+              updated.toLocaleString('en-ZA', { dateStyle: 'medium', timeStyle: 'short' });
+            const accuracy = Number.isFinite(Number(location.accuracy_m))
+              ? ' · accuracy ±' + Math.round(Number(location.accuracy_m)) + ' m' : '';
+            liveGpsState.textContent = 'Live GPS · last update ' + time + accuracy;
+            latestDriverPoint = { lat: Number(location.latitude), lng: Number(location.longitude) };
+            googleRoute?.setDriverPosition(latestDriverPoint);
+            mapLink.href = 'https://www.google.com/maps/search/?api=1&query=' +
+              encodeURIComponent(Number(location.latitude) + ',' + Number(location.longitude));
+            mapLink.hidden = false;
+            liveGps.dataset.gpsState = 'live';
+          } else {
+            liveGpsState.textContent = 'GPS unavailable · the driver is not currently sharing a recent location.';
+            mapLink.hidden = true;
+            mapLink.removeAttribute('href');
+            liveGps.dataset.gpsState = 'unavailable';
+          }
+        } catch (error) {
+          liveGpsState.textContent = 'GPS status unavailable · ' + (error.message || 'Try again shortly.');
+          liveGps.dataset.gpsState = 'unavailable';
+        } finally {
+          refreshGps.disabled = false;
+        }
+      };
+      refreshGps.addEventListener('click', refreshLiveGps);
+      liveGps.refreshGps = refreshLiveGps;
+      liveGps.append(liveGpsHeading, liveGpsState, mapLink, refreshGps);
+      tracking.append(head, details, note, liveGps, stage);
       card.append(tracking);
+      if (order.driver_user_id && ['accepted','picked_up','in_transit'].includes(order.status)) refreshLiveGps();
 
       const points = [];
       if (validPoint(pickup)) points.push([pickup.lat, pickup.lng]);
       if (validPoint(dropoff)) points.push([dropoff.lat, dropoff.lng]);
-      let googleRoute = null;
       const fitRoute = () => googleRoute?.fitRoute();
       if (points.length === 2 && window.SwiftHaulGoogleMaps) {
         window.SwiftHaulGoogleMaps.createRouteMap(mapElement, pickup, dropoff, error => {
           note.textContent = error.message + ' Live driver GPS and traffic are not included.';
-        }).then(result => { googleRoute = result; recenter.disabled = false; })
+        }).then(result => { googleRoute = result; if (latestDriverPoint) googleRoute.setDriverPosition(latestDriverPoint); recenter.disabled = false; })
           .catch(error => { note.textContent = error.message + ' Pickup and drop-off details remain visible.'; });
         recenter.addEventListener('click', fitRoute);
       } else {
@@ -297,14 +485,101 @@ if (app === 'driver' || app === 'company') {
       card.append(scheduled);
     }
     if (order.proof && app === 'company') {
-      const proof = document.createElement('p');
-      proof.textContent = 'Proof of delivery received' + (order.proof.recipient_name ? ' · ' + order.proof.recipient_name : '') + '.';
-      card.append(proof);
+      const proofPanel = document.createElement('section');
+      proofPanel.className = 'admin-proof-review';
+      const proofHeading = document.createElement('h4');
+      proofHeading.textContent = 'Proof of delivery';
+      const proofMeta = document.createElement('p');
+      proofMeta.textContent = 'Uploaded ' + (order.proof.created_at ? new Date(order.proof.created_at).toLocaleString('en-ZA', { timeZone: 'Africa/Johannesburg' }) : '—') + (order.proof.recipient_name ? ' · Recipient: ' + order.proof.recipient_name : '');
+      proofPanel.append(proofHeading, proofMeta);
+      if (order.proof.review_url) {
+        const image = document.createElement('img');
+        image.src = order.proof.review_url;
+        image.alt = 'Proof-of-delivery photograph for ' + order.waybill;
+        image.loading = 'lazy';
+        image.className = 'admin-proof-image';
+        const open = document.createElement('a');
+        open.href = order.proof.review_url;
+        open.target = '_blank';
+        open.rel = 'noopener noreferrer';
+        open.textContent = 'Open full-size proof image';
+        proofPanel.append(image, open);
+      } else {
+        const unavailable = document.createElement('p');
+        unavailable.textContent = 'Proof image preview is temporarily unavailable. Refresh deliveries to request a new secure link.';
+        proofPanel.append(unavailable);
+      }
+      if (order.proof.notes) {
+        const notes = document.createElement('p');
+        notes.textContent = 'Driver notes: ' + order.proof.notes;
+        proofPanel.append(notes);
+      }
+      const verification = document.createElement('p');
+      verification.textContent = order.proof.recipient_pin_verified_at
+        ? 'Recipient PIN verified: ' + new Date(order.proof.recipient_pin_verified_at).toLocaleString('en-ZA', { timeZone: 'Africa/Johannesburg' })
+        : 'Recipient PIN has not yet been verified.';
+      proofPanel.append(verification);
+      card.append(proofPanel);
     }
     if (order.status === 'failed' && order.failure_reason) {
       const reason = document.createElement('p');
       reason.textContent = 'Failure reason: ' + order.failure_reason;
       card.append(reason);
+    }
+    if (app === 'company' && order.status === 'failed') {
+      const recovery = document.createElement('section');
+      recovery.className = 'failed-delivery-recovery';
+      const heading = document.createElement('h4');
+      heading.textContent = 'Dispatch recovery';
+      const explanation = document.createElement('p');
+      explanation.textContent = 'Review the recorded failure, then reassign this delivery to a different approved driver who is available and cleared to accept work.';
+      const form = document.createElement('form');
+      const driverLabel = document.createElement('label');
+      driverLabel.textContent = 'Replacement driver';
+      const driverSelect = document.createElement('select');
+      driverSelect.required = true;
+      const placeholder = document.createElement('option');
+      placeholder.value = '';
+      placeholder.textContent = 'Choose an approved available driver';
+      driverSelect.append(placeholder);
+      const replacements = approvedDrivers.filter(driver => driver.user_id !== order.driver_user_id);
+      for (const driver of replacements) {
+        const option = document.createElement('option');
+        option.value = driver.user_id;
+        option.textContent = (driver.user_profiles?.full_name || 'Driver') + ' · ' +
+          String(driver.vehicle_type || 'Vehicle not recorded') + ' · ' + driver.user_id;
+        driverSelect.append(option);
+      }
+      if (!replacements.length) {
+        const unavailable = document.createElement('option');
+        unavailable.disabled = true;
+        unavailable.textContent = 'No other approved, available drivers are listed';
+        driverSelect.append(unavailable);
+      }
+      driverLabel.append(driverSelect);
+      const noteLabel = document.createElement('label');
+      noteLabel.textContent = 'Dispatch resolution note';
+      const note = document.createElement('textarea');
+      note.required = true;
+      note.maxLength = 300;
+      note.placeholder = 'Record what was checked or arranged before reassignment';
+      noteLabel.append(note);
+      const submit = document.createElement('button');
+      submit.type = 'submit';
+      submit.textContent = 'Reassign failed delivery';
+      submit.disabled = replacements.length === 0;
+      form.append(driverLabel, noteLabel, submit);
+      form.addEventListener('submit', event => {
+        event.preventDefault();
+        action({
+          waybill: order.waybill,
+          action: 'failed_delivery_reassign',
+          driver_id: driverSelect.value,
+          resolution_note: note.value.trim()
+        }, submit);
+      });
+      recovery.append(heading, explanation, form);
+      card.append(recovery);
     }
 
     if (app === 'driver') {
@@ -417,15 +692,61 @@ if (app === 'driver' || app === 'company') {
         });
         card.append(form);
       }
-    } else if (!['delivered', 'failed', 'cancelled'].includes(order.status)) {
+    } else if (app === 'company' && order.status === 'pending' && !order.driver_user_id &&
+        !order.refunded_at && order.counter_offer && order.counter_offer_status === 'pending') {
+      const review = document.createElement('section');
+      review.className = 'dispatch-counteroffer-review';
+      const heading = document.createElement('h4');
+      heading.textContent = 'Customer counteroffer awaiting your decision';
+      const details = document.createElement('p');
+      details.textContent = 'Original fare: ' + money(order.price) + ' · Customer offer: ' + money(order.counter_offer);
+      const note = document.createElement('p');
+      note.textContent = 'Choose whether to accept the offered fare or keep the original fare. Driver assignment is paused until this decision is saved.';
+      const controls = document.createElement('div');
+      controls.className = 'dispatch-counteroffer-actions';
+      const accept = document.createElement('button');
+      accept.type = 'button';
+      accept.textContent = 'Accept customer offer';
+      const reject = document.createElement('button');
+      reject.type = 'button';
+      reject.textContent = 'Reject offer';
+      const status = document.createElement('p');
+      status.className = 'dispatch-assignment-status';
+      status.setAttribute('role', 'status');
+      status.setAttribute('aria-live', 'polite');
+      accept.addEventListener('click', () => action({
+        waybill: order.waybill, action: 'counter_offer_decision', decision: 'accepted'
+      }, accept, status));
+      reject.addEventListener('click', () => action({
+        waybill: order.waybill, action: 'counter_offer_decision', decision: 'rejected'
+      }, reject, status));
+      controls.append(accept, reject);
+      review.append(heading, details, note, controls, status);
+      card.append(review);
+    } else if (app === 'company' && order.status === 'pending' && !order.driver_user_id &&
+        !order.refunded_at && order.counter_offer && order.counter_offer_status !== 'pending') {
+      const decision = document.createElement('p');
+      decision.className = 'dispatch-counteroffer-result';
+      decision.textContent = order.counter_offer_status === 'accepted'
+        ? 'Customer counteroffer accepted · Confirmed fare ' + money(order.price)
+        : 'Customer counteroffer rejected · Original fare ' + money(order.price);
+      card.append(decision);
+    }
+
+    if (app === 'company' && order.status === 'pending' && !order.driver_user_id &&
+        !order.refunded_at && order.counter_offer_status === 'pending') {
+      // The server requires an Admin decision before assignment; keep controls unavailable.
+    } else if (app === 'company' && order.status === 'pending' && !order.driver_user_id && !order.refunded_at) {
       const form = document.createElement('form');
       const label = document.createElement('label');
-      label.textContent = 'Select an approved, cleared driver';
+      label.textContent = 'Select an approved driver or staging-only test driver';
       const id = document.createElement('select');
       id.required = true;
       const placeholder=document.createElement('option');
       placeholder.value='';
-      placeholder.textContent=approvedDrivers.length?'Choose approved driver':'No approved and cleared drivers available';
+      const allowStagingTestDrivers=['b83c79d6-bed3-4af3-bced-5357f3e66667','8ee9bb78-36f7-4fcd-939c-94948ec18a15','d13ad963-4181-4418-ad18-716321dcea13'].includes(String(order.owner_hash||''));
+      const availableStagingDrivers=allowStagingTestDrivers?stagingTestDrivers:[];
+      placeholder.textContent=(approvedDrivers.length||availableStagingDrivers.length)?'Choose a driver':'No eligible drivers available';
       id.append(placeholder);
       for(const driver of approvedDrivers){
         const option=document.createElement('option');
@@ -434,15 +755,36 @@ if (app === 'driver' || app === 'company') {
         option.textContent=name+' · '+String(driver.vehicle_type||'Vehicle not recorded')+' · '+driver.user_id;
         id.append(option);
       }
+      for(const driver of availableStagingDrivers){
+        const option=document.createElement('option');
+        option.value=driver.user_id;
+        const name=driver.user_profiles?.full_name||'Test driver';
+        option.textContent=name+' · STAGING TEST ONLY · '+String(driver.vehicle_type||'Vehicle not recorded')+' · '+driver.user_id;
+        id.append(option);
+      }
       label.append(id);
+      const hint = document.createElement('p');
+      hint.className = 'dispatch-assignment-hint';
+      hint.textContent = 'The driver receives an acceptance request first. The customer is asked to pay only after the driver accepts.';
       const submit = document.createElement('button');
       submit.type = 'submit';
       submit.textContent = 'Assign selected driver';
-      submit.disabled=approvedDrivers.length===0;
-      form.append(label, submit);
+      submit.disabled=approvedDrivers.length===0&&availableStagingDrivers.length===0;
+      const assignmentStatus = document.createElement('p');
+      assignmentStatus.className = 'dispatch-assignment-status';
+      assignmentStatus.setAttribute('role', 'status');
+      assignmentStatus.setAttribute('aria-live', 'polite');
+      form.append(label, hint, submit, assignmentStatus);
       form.addEventListener('submit', event => {
         event.preventDefault();
-        action({ waybill: order.waybill, action: 'assign', driver_id: id.value.trim() }, submit);
+        const selectedDriverId = id.value.trim();
+        if (!selectedDriverId) {
+          assignmentStatus.textContent = 'Choose a driver before assigning this booking.';
+          id.focus();
+          return;
+        }
+        assignmentStatus.textContent = '';
+        action({ waybill: order.waybill, action: 'assign', driver_id: selectedDriverId }, submit, assignmentStatus);
       });
       card.append(form);
     }
@@ -450,15 +792,32 @@ if (app === 'driver' || app === 'company') {
   }
 
   refresh.addEventListener('click', load);
-  document.addEventListener('account-ready', () => { active = true; load(); });
+  document.addEventListener('account-ready', () => {
+    active = true;
+    load();
+    if (app === 'company') {
+      if (gpsRefreshTimer) clearInterval(gpsRefreshTimer);
+      gpsRefreshTimer = setInterval(() => {
+        if (!active || document.hidden) return;
+        for (const section of list.querySelectorAll('.company-live-gps')) {
+          const refreshButton = section.querySelector('button');
+          if (typeof section.refreshGps === 'function' && refreshButton && !refreshButton.disabled) section.refreshGps();
+        }
+      }, 15000);
+    }
+  });
   document.addEventListener('account-cleared', () => {
     active = false;
+    if (gpsRefreshTimer) clearInterval(gpsRefreshTimer);
+    gpsRefreshTimer = null;
     requestNumber++;
     list.replaceChildren();
     message.textContent = '';
   });
   document.addEventListener('guest-preview', () => {
     active = false;
+    if (gpsRefreshTimer) clearInterval(gpsRefreshTimer);
+    gpsRefreshTimer = null;
     requestNumber++;
     list.replaceChildren();
     message.textContent = 'Sign in to access assigned deliveries and company dispatch.';

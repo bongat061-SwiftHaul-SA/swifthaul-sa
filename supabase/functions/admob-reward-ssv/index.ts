@@ -1,7 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.49.1";
 
-const AD_UNIT = "ca-app-pub-3147406245010207/3903796306";
+const AD_UNITS = new Set(["ca-app-pub-3147406245010207/3903796306","ca-app-pub-3147406245010207/6387479095"]);
 const REWARD_AMOUNT = 300;
 const REWARD_ITEM = "Dash points";
 const KEY_URL = "https://www.gstatic.com/admob/reward/verifier-keys.json";
@@ -80,20 +80,23 @@ Deno.serve(async(req:Request)=>{
   if(!url||!service)return json(500,{error:"server_configuration_error"});
   try{
     const {params,timestamp}=await verifyCallback(req);
+    // AdMob dashboard URL verification uses a signed synthetic callback:
+    // ad_unit=1234567890, transaction_id=123456789, no custom_data.
+    // Accept Google's generic "Reward" label only for this verified probe.
+    if(params.get("ad_unit")==="1234567890" &&
+       params.get("transaction_id")==="123456789" &&
+       !params.has("custom_data") &&
+       params.get("reward_amount")==="300" &&
+       ["Reward","Dash points"].includes(params.get("reward_item")??"")) {
+      return json(200,{ok:true,verification_test:true,credited:0});
+    }
     const adUnit=params.get("ad_unit")??"";
     const sessionId=params.get("custom_data")??"";
     const transactionId=params.get("transaction_id")??"";
     const rewardAmount=Number(params.get("reward_amount"));
     const rewardItem=params.get("reward_item")??"";
 
-    // AdMob's dashboard "Verify URL" probe uses a documented synthetic payload
-    // (ad_unit=1234567890, transaction_id=123456789) and no custom_data.
-    // It must be signature-verified, acknowledged, and NEVER credited.
-    if(adUnit==="1234567890" && transactionId==="123456789" && !sessionId){
-      return json(200,{ok:true,verification_test:true,credited:0});
-    }
-
-    if(adUnit!==AD_UNIT||!/^[0-9a-f-]{36}$/i.test(sessionId)||!transactionId||
+    if(!AD_UNITS.has(adUnit)||!/^[0-9a-f-]{36}$/i.test(sessionId)||!transactionId||
        rewardAmount!==REWARD_AMOUNT||rewardItem!==REWARD_ITEM)
       return json(400,{error:"reward_parameters_mismatch"});
     const db=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});

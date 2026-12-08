@@ -23,7 +23,7 @@
   document.getElementById('load-summary')?.remove();
   const panel = document.createElement('section');
   panel.id = 'cargo-estimator';
-  panel.innerHTML = '<h3>What are you sending?</h3><p class="cargo-intro">Choose preset items or describe your delivery in your own words. No weight or packed-dimension charges apply.</p><div class="cargo-categories" role="group" aria-label="Parcel categories"></div><div class="cargo-choice-row"><div><label for="cargo-item">Choose your item</label><select id="cargo-item" disabled><option>Select a category first</option></select></div><div><label for="cargo-quantity">Quantity</label><input id="cargo-quantity" type="number" min="1" max="50" step="1" value="1" disabled></div></div><button type="button" id="cargo-add-item" class="cargo-add-item" disabled>Add item to load</button><div id="cargo-selected-list" class="cargo-selected-list" aria-live="polite"><p class="cargo-empty">No preset items added. You can also describe your items below.</p></div><input type="hidden" name="preset_items" value=""><p class="cargo-estimate-note" id="cargo-estimate-note" aria-live="polite">Add preset items or write your own item description below, then choose your vehicle.</p>';
+  panel.innerHTML = '<h3>What are you sending?</h3><p class="cargo-intro">Choose preset items or describe your delivery in your own words. No weight or packed-dimension charges apply.</p><div class="cargo-categories" role="group" aria-label="Parcel categories"></div><div class="cargo-choice-row"><div><label for="cargo-item">Choose your item</label><select id="cargo-item" disabled><option>Select a category first</option></select></div><div><label for="cargo-quantity">Quantity</label><input id="cargo-quantity" type="number" min="1" max="50" step="1" value="1" disabled></div></div><button type="button" id="cargo-add-item" class="cargo-add-item" disabled>Add item to load</button><div id="cargo-selected-list" class="cargo-selected-list" aria-live="polite"><p class="cargo-empty">No preset items added. You can also describe your items below.</p></div><input type="hidden" name="preset_items" value=""><p class="cargo-estimate-note" id="cargo-estimate-note" aria-live="polite">Add preset items or write your own item description below, then choose your vehicle.</p><section class="cargo-vehicle" aria-live="polite"><div class="cargo-vehicle-head"><strong>Recommended vehicle</strong><span id="cargo-vehicle-tag">Awaiting item details</span></div><div class="cargo-vehicle-visual" aria-hidden="true"><svg viewBox="0 0 240 86"><path d="M22 18h125v43H22z" fill="#b8c6ce" stroke="#61747d" stroke-width="2"/><path d="M147 32h39l30 29h-69z" fill="#9cabb4" stroke="#61747d" stroke-width="2"/><path d="M164 37h19l18 18h-37z" fill="#e5edf0"/><circle cx="63" cy="65" r="11" fill="#263b43"/><circle cx="63" cy="65" r="5" fill="#dce5e8"/><circle cx="183" cy="65" r="11" fill="#263b43"/><circle cx="183" cy="65" r="5" fill="#dce5e8"/></svg></div><p class="cargo-vehicle-copy" id="cargo-vehicle-copy">Add preset items to calculate an estimated load and vehicle class. You can still choose a different available vehicle.</p></section>';
   parcel.insertBefore(panel, parcel.querySelector('.load-grid'));
 
   const $ = id => document.getElementById(id);
@@ -66,6 +66,35 @@
     });
   }
 
+  function renderVehicleRecommendation(){
+    const tag=$('cargo-vehicle-tag'),copy=$('cargo-vehicle-copy');
+    if(!tag||!copy)return;
+    if(!cargoItems.length){
+      tag.textContent='Awaiting item details';
+      copy.textContent='Add preset items to calculate an estimated load and vehicle class. You can still choose a different available vehicle.';
+      return;
+    }
+    const totalWeight=cargoItems.reduce((sum,item)=>sum+item.weight*item.quantity,0);
+    const totalVolume=cargoItems.reduce((sum,item)=>sum+item.l*item.w*item.h*item.quantity,0);
+    const chargeable=Math.max(totalWeight,totalVolume/5000);
+    const recommendation=chargeable<=600?'light_commercial':chargeable<=1000?'one_ton_bakkie':chargeable<=3000?'closed_truck':'manual_review';
+    const labels={light_commercial:'Mini-Van / Light Commercial',one_ton_bakkie:'1-Ton Bakkie / Panel Van',closed_truck:'H1 Truck'};
+    if(recommendation==='manual_review'){
+      tag.textContent='Dispatch review';
+      copy.textContent='Estimated chargeable load '+Math.round(chargeable)+' kg. This is above the currently available H1 Truck recommendation; contact dispatch for a manual vehicle assessment.';
+      return;
+    }
+    const label=labels[recommendation];
+    tag.textContent=label;
+    copy.textContent='Estimated chargeable load '+Math.round(chargeable)+' kg. '+label+' is recommended from the preset item weights and packed dimensions. Dispatch confirms final fit and access.';
+    const capacities={motorbike:0,light_commercial:600,one_ton_bakkie:1000,closed_truck:3000,freight_truck:8000};
+    const selected=form.querySelector('[name=vehicle]:checked');
+    if(!selected||capacities[selected.value]<chargeable){
+      const option=form.querySelector('[name=vehicle][value="'+recommendation+'"]');
+      if(option&&!option.disabled){option.checked=true;option.dispatchEvent(new Event('change',{bubbles:true}));}
+    }
+  }
+
   function updateLoad() {
     const preset=form.querySelector('[name="preset_items"]');
     if(preset)preset.value=cargoItems.map(item=>item.quantity+' × '+item.name).join(', ');
@@ -75,6 +104,7 @@
     $('cargo-estimate-note').textContent=totalPieces
       ? totalPieces+' preset item(s) selected across '+categoryCount+' categories. Add any extra details above. Choose the vehicle you want below; the fare is based on road kilometres and that vehicle.'
       : 'No preset items selected. Write your items in the description field above, then choose the vehicle you want below.';
+    renderVehicleRecommendation();
   }
 
   function chooseCategory(id) {
@@ -107,5 +137,11 @@
   addItemButton.addEventListener('click',addCurrentItem);
   renderSelectedItems();
 
-  window.swiftHaulUpdateVehiclePreview = () => {};
+  window.swiftHaulUpdateVehiclePreview = (vehicle,chargeable,label) => {
+    const tag=$('cargo-vehicle-tag'),copy=$('cargo-vehicle-copy');
+    if(!tag||!copy||!vehicle)return;
+    const names={motorbike:'Motorbike',light_commercial:'Mini-Van / Light Commercial',one_ton_bakkie:'1-Ton Bakkie / Panel Van',closed_truck:'H1 Truck',freight_truck:'Freight Truck'};
+    tag.textContent=names[vehicle]||label||'Dispatch review';
+    copy.textContent='Live quote recommendation: '+tag.textContent+(Number.isFinite(Number(chargeable))?' · estimated chargeable load '+Math.round(Number(chargeable))+' kg':'')+'. Dispatch confirms final vehicle suitability.';
+  };
 })();

@@ -14,7 +14,7 @@
     <div class="brand">SWIFTHAUL <span>SA</span></div>
     <h1>That page has moved</h1>
     <p class="muted">We’re taking you back to the correct SwiftHaul page.</p>
-    <a id="fallback-link" href="/customer.html">Return to SwiftHaul</a>
+    <a id="fallback-link" href="customer/customer.html">Return to SwiftHaul</a>
   </main>
   <script>
     (function () {
@@ -22,7 +22,7 @@
       var code = params.get("code");
       var link = document.getElementById("fallback-link");
       if (code) {
-        link.href = "/track.html?code=" + encodeURIComponent(code);
+        link.href = "customer/track.html?code=" + encodeURIComponent(code);
         window.location.replace("/track.html?code=" + encodeURIComponent(code));
       }
     })();

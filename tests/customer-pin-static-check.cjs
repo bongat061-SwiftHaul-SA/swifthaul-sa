@@ -33,10 +33,8 @@ assert.match(picker, /new MutationObserver/,
   'The customer pin map must wait for the hidden authenticated workspace to open');
 assert.match(picker, /new ResizeObserver/,
   'The map must resize after the authenticated workspace becomes visible');
-assert.match(picker, /map\.on\('click',[\s\S]*saveLocation\(activeField,event\.lngLat\.lat,event\.lngLat\.lng/,
-  'Tapping the map must save the selected pickup/drop-off pin');
-assert.match(picker, /marker\.on\('dragend'/,
-  'The selected pin marker must remain draggable');
+assert.match(picker, /function saveLocation\(input, lat, lng, message\)/, 'Selecting an address or device location must save the exact selected pickup/drop-off coordinates.');
+assert.ok(picker.includes('Address markers are read-only') && picker.includes('draggable:false'), 'Selected address markers stay read-only; address suggestions and device location set their positions.');
 assert.match(picker, /latitude:lat,longitude:lng,plus_code:plusCode,geohash:geohash\(lat,lng\)/,
   'Pin selection must save coordinates, Plus Code and Geohash');
 assert.match(picker, /style\.load',[\s\S]*placeMarker\(key,state\[key\]\.lat,state\[key\]\.lng\)/,
@@ -48,8 +46,8 @@ assert.match(customerLogic, /pickup_latitude:data\.pickup_latitude[\s\S]*dropoff
 
 assert.match(driverMap, /openlocationcode\/1\.0\.5\/openlocationcode\.min\.js/,
   'Driver map must load the Plus Code library');
-assert.match(driverMap, /map\.on\('click',event=>placePin\(activePin,/,
-  'Driver map taps must place a pin');
+assert.match(driverMap, /map\.addListener\('click',event=>placePin\(activePin,event\.latLng/,
+  'Driver map taps must place a pin.');
 assert.match(driverMap, /OpenLocationCode\?\.encode/,
   'Driver map must show a Plus Code for the selected pin');
 

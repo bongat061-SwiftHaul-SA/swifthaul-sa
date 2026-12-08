@@ -9,6 +9,8 @@ let accountEpoch = 0;
 let bookingBusy = false;
 let walletAvailableCents = 0;
 let knownCustomerOrderStates = new Map();
+let customerChatSeenByWaybill = new Map();
+let customerChatPollRunning = false;
 let firstCustomerOrderLoad = true;
 const quoteStatus = document.getElementById('quote-status');
 const calculateButton = document.getElementById('calculate-route');
@@ -53,7 +55,22 @@ async function customerApi(method, body) {
   const client = window.swiftHaulSupabase;
   if (!client) throw new Error('Customer sign-in connection is unavailable. Reload the page.');
   const { data, error } = await client.functions.invoke('customer-portal', { method, ...(body ? { body } : {}) });
-  if (error) throw new Error(data?.error || error.message || 'Customer service is unavailable.');
+  if (error) {
+    let serverError = data?.error || '';
+    try {
+      const response = error.context;
+      if (!serverError && response && typeof response.clone === 'function') {
+        const payload = await response.clone().json();
+        serverError = typeof payload?.error === 'string' ? payload.error : '';
+      }
+    } catch {}
+    const messages = {
+      voucher_invalid_already_used_or_not_redeemed: 'This Dash Rewards voucher has already been used or is no longer available. It cannot be applied to another booking.',
+      voucher_requires_quote_of_at_least_R200: 'Dash Rewards vouchers can only be used on delivery quotes of R200 or more.',
+      voucher_not_available_with_wallet_payment_yet: 'Dash Rewards vouchers cannot currently be combined with wallet payment. Choose Cash or another available payment method.'
+    };
+    throw new Error(messages[serverError] || serverError || error.message || 'Customer service is unavailable.');
+  }
   if (data?.error) throw new Error(data.error);
   return data;
 }
@@ -75,17 +92,66 @@ function notifyCustomer(text) {
     if(Audio){const context=new Audio();const oscillator=context.createOscillator();const gain=context.createGain();oscillator.type='sine';oscillator.frequency.value=880;gain.gain.setValueAtTime(0.0001,context.currentTime);gain.gain.exponentialRampToValueAtTime(0.12,context.currentTime+0.025);gain.gain.exponentialRampToValueAtTime(0.0001,context.currentTime+0.22);oscillator.connect(gain);gain.connect(context.destination);oscillator.start();oscillator.stop(context.currentTime+0.24);oscillator.onended=()=>context.close();}
   } catch {}
 }
+async function observeCustomerChatMessages(orders) {
+  if(customerChatPollRunning || document.body.dataset.guestPreview === 'true') return;
+  const client=window.swiftHaulSupabase;
+  if(!client) return;
+  customerChatPollRunning=true;
+  try {
+    const active=(orders||[]).filter(order=>order.tracking_code && !order.refunded_at &&
+      !['cancelled','failed'].includes(String(order.status||'').toLowerCase()));
+    for(const order of active.slice(0,20)) {
+      try {
+        const {data,error}=await client.functions.invoke('order-chat',{body:{
+          action:'list',order_id:order.waybill,tracking_code:order.tracking_code
+        }});
+        if(error || data?.error || !Array.isArray(data?.messages)) continue;
+        const messages=data.messages;
+        const latest=messages[messages.length-1];
+        if(!latest) continue;
+        const previous=customerChatSeenByWaybill.get(order.waybill);
+        const incoming=messages.filter(item=>['admin','driver'].includes(String(item.sender_role)) &&
+          item.id!==previous && (previous ? Date.parse(item.created_at)>=Date.parse(messages.find(m=>m.id===previous)?.created_at||0) : item.is_read===false));
+        if(incoming.length) {
+          const newest=incoming[incoming.length-1];
+          const sender=String(newest.sender_role)==='admin'?'SwiftHaul Admin':'Your driver';
+          const preview=String(newest.message_text||'').trim().slice(0,180);
+          window.dispatchEvent(new CustomEvent('swifthaul:customer-message',{detail:{
+            kind:'customer_message',title:'New message from '+sender,
+            body:preview || 'You have a new delivery message for booking '+order.waybill+'.',
+            url:'#ordersContainer',waybill:order.waybill
+          }}));
+          notifyCustomer('New message from '+sender+' · '+order.waybill);
+        }
+        customerChatSeenByWaybill.set(order.waybill,latest.id);
+      } catch(error) { console.warn('Customer delivery message check unavailable',error); }
+    }
+  } finally { customerChatPollRunning=false; }
+}
 function observeCustomerOrderUpdates(orders) {
   const next=new Map();
   for(const order of orders||[]){
     const previous=knownCustomerOrderStates.get(order.waybill);
-    const assigned=Boolean(order.assigned_driver)||['assigned','accepted','picked_up','in_transit'].includes(String(order.status||'').toLowerCase());
+    const status=String(order.status||'').toLowerCase();
+    const assigned=Boolean(order.assigned_driver)||['assigned','accepted','picked_up','in_transit'].includes(status);
+    const accepted=status==='accepted'||['picked_up','in_transit','delivered'].includes(status);
+    const approved=['approved','admin_approved','booking_approved','confirmed'].includes(status);
     const offerStatus=String(order.counter_offer_status||'').toLowerCase();
     if(!firstCustomerOrderLoad&&previous){
-      if(!previous.assigned&&assigned)notifyCustomer('A driver has been found for delivery '+order.waybill+'.');
+      if(!previous.approved&&approved){
+        notifyCustomer('Your booking '+order.waybill+' has been approved.');
+        window.dispatchEvent(new CustomEvent('swifthaul:dash-notification',{detail:{kind:'booking_approved',title:'Your booking has been approved',body:'Booking '+order.waybill+' is approved. Open your booking to view the details.',url:'#ordersContainer'}}));
+      }else if(!previous.assigned&&assigned){
+        notifyCustomer('A driver has been found for delivery '+order.waybill+'.');
+        window.dispatchEvent(new CustomEvent('swifthaul:dash-notification',{detail:{kind:'driver_assigned',title:'A driver has been found',body:'A driver has been assigned to delivery '+order.waybill+'. Open your booking to view the details.',url:'#ordersContainer'}}));
+      }
+      if(!previous.accepted&&accepted&&status==='accepted'){
+        notifyCustomer('Your driver accepted delivery '+order.waybill+'. Please choose Paystack or cash to continue.');
+        window.dispatchEvent(new CustomEvent('swifthaul:dash-notification',{detail:{kind:'driver_accepted',title:'Your driver accepted the delivery',body:'Choose Paystack or cash in your booking to continue.',url:'#ordersContainer',waybill:order.waybill}}));
+      }
       if(previous.offerStatus!=='accepted'&&offerStatus==='accepted')notifyCustomer('Your counter-offer for delivery '+order.waybill+' has been accepted.');
     }
-    next.set(order.waybill,{assigned,offerStatus});
+    next.set(order.waybill,{assigned,accepted,approved,offerStatus});
   }
   knownCustomerOrderStates=next;
   firstCustomerOrderLoad=false;
@@ -104,59 +170,160 @@ function whatsapp(order) {
 *Payment:* ${order.paid_at?'Confirmed via '+order.payment_source:order.payment_source==='pay_later'?'Pay later':order.payment_method==='cash'?'Cash requested (unconfirmed)':'Arrange with dispatch'}${order.counter_offer?'\n*Counteroffer:* '+money(order.counter_offer)+' · '+order.counter_offer_status:''}${order.scheduled_at?'\n*Scheduled pickup:* '+localTime(order.scheduled_at):''}${order.return_address?'\n*Return request (separate quote):* '+order.return_address:''}${order.return_at?'\n*Requested return:* '+localTime(order.return_at):''}`;
   return `https://wa.me/27615083880?text=${encodeURIComponent(text)}`;
 }
+function createCustomerDeliveryProgress(order) {
+  const stages = ['Booking received','Driver assigned','Driver accepted','Picked up','On the way','Delivered'];
+  const status = order.refunded_at ? 'refunded' : order.status;
+  const stageIndex = ({pending:0,awaiting_assignment:0,assigned:1,accepted:2,picked_up:3,in_transit:4,delivered:5})[status] ?? (order.completed_at ? 5 : 0);
+  const progress = document.createElement('section');
+  progress.className = 'customer-delivery-progress';
+  progress.setAttribute('aria-label','Delivery progress');
+  const heading = document.createElement('div');
+  heading.className = 'customer-progress-heading';
+  const title = document.createElement('strong');
+  title.textContent = 'Delivery progress';
+  const current = document.createElement('span');
+  current.textContent = status === 'refunded' ? 'Refunded' : status === 'failed' ? 'Delivery issue' : status === 'cancelled' ? 'Cancelled' : stages[stageIndex];
+  heading.append(title,current);
+  const list = document.createElement('ol');
+  list.className = 'customer-progress-steps';
+  list.setAttribute('aria-label','Booking received, driver assigned, driver accepted, picked up, on the way, delivered');
+  stages.forEach((label,index)=>{
+    const item=document.createElement('li');
+    item.className=index<stageIndex?'is-complete':index===stageIndex?'is-current':'';
+    if(index===stageIndex)item.setAttribute('aria-current','step');
+    const marker=document.createElement('span');marker.className='customer-progress-marker';marker.setAttribute('aria-hidden','true');
+    const text=document.createElement('span');text.className='customer-progress-label';text.textContent=label;
+    item.append(marker,text);list.append(item);
+  });
+  const note=document.createElement('p');
+  note.className='customer-progress-note';
+  note.textContent=status==='refunded'?'This booking has been refunded.'
+    :status==='failed'?'Delivery could not be completed. Please use the request action below or contact dispatch.'
+    :status==='cancelled'?'This booking has been cancelled.'
+    :status==='delivered'||order.completed_at?'Delivery marked complete.'
+    :status==='in_transit'?'Your parcel is on its way to the drop-off address.'
+    :status==='picked_up'?'Your parcel has been picked up and is awaiting the journey to the destination.'
+    :status==='accepted'?'Your driver has accepted. Payment choices are shown above; pickup is confirmed separately.'
+    :status==='assigned'?'A driver has been assigned. Waiting for the driver to accept the delivery.'
+    :'Booking received. Dispatch is arranging a driver.';
+  progress.append(heading,list,note);
+  return progress;
+}
 function addOrder(order, prepend = false) {
   for (const existing of container.querySelectorAll('.order')) {if (existing.dataset.waybill===order.waybill) existing.remove();}
   const card = document.createElement('article'); card.className = 'order';
   card.dataset.deliveryStatus = order.status || ''; card.dataset.waybill=order.waybill; card.dataset.trackingCode=order.tracking_code||'';
+  card.dataset.pickupLat=order.pickup_latitude ?? ''; card.dataset.pickupLng=order.pickup_longitude ?? ''; card.dataset.dropoffLat=order.dropoff_latitude ?? ''; card.dataset.dropoffLng=order.dropoff_longitude ?? '';
   const head = document.createElement('div'); head.className = 'order-head';
   const waybill = document.createElement('span'); waybill.className = 'waybill'; waybill.textContent = order.waybill;
-  const status = document.createElement('span'); status.className = 'status'; status.textContent = order.refunded_at?'REFUNDED':order.completed_at?'COMPLETED':order.assigned_driver?'ASSIGNED':'UNASSIGNED';
+  const status = document.createElement('span'); status.className = 'status';
+  status.textContent = order.refunded_at ? 'REFUNDED' : order.completed_at ? 'COMPLETED'
+    : order.status === 'accepted' ? 'DRIVER ACCEPTED' : order.status === 'assigned' ? 'DRIVER ASSIGNED'
+    : order.status === 'picked_up' ? 'PICKED UP' : order.status === 'in_transit' ? 'IN TRANSIT'
+    : order.status === 'delivered' ? 'DELIVERED' : order.status === 'cancelled' ? 'CANCELLED'
+    : order.status === 'failed' ? 'DELIVERY FAILED' : 'AWAITING DRIVER ASSIGNMENT';
   head.append(waybill, status);
+  card.append(head);
+  if(order.driver_details&&["accepted","picked_up","in_transit","delivered"].includes(String(order.status))){
+    const driver=order.driver_details,driverCard=document.createElement("section");
+    driverCard.className="customer-assigned-driver";
+    const avatar=document.createElement("div");avatar.className="customer-assigned-driver-avatar";
+    const initials=String(driver.name||"Driver").trim().split(" ").filter(Boolean).slice(0,2).map(part=>part[0]||"").join("").toUpperCase()||"D";
+    if(driver.photo_url){
+      const photo=document.createElement("img");photo.src=driver.photo_url;photo.alt=String(driver.name||"Driver")+" profile photo";
+      photo.loading="lazy";photo.referrerPolicy="no-referrer";
+      photo.addEventListener("error",()=>{photo.remove();avatar.textContent=initials;},{once:true});
+      avatar.append(photo);
+    }else avatar.textContent=initials;
+    const info=document.createElement("div");info.className="customer-assigned-driver-info";
+    const caption=document.createElement("span");caption.textContent="Your driver";
+    const name=document.createElement("strong");name.textContent=String(driver.name||"Your SwiftHaul driver");
+    const vehicle=document.createElement("span");vehicle.className="customer-assigned-driver-vehicle";
+    const vehicleName=[driver.vehicle_make,driver.vehicle_model].filter(Boolean).join(" ");
+    vehicle.textContent=[vehicleName,driver.vehicle_type].filter(Boolean).join(" · ")||"Vehicle details pending";
+    info.append(caption,name,vehicle);driverCard.append(avatar,info);
+    if(driver.vehicle_registration){
+      const plate=document.createElement("span");plate.className="customer-driver-plate";
+      plate.textContent=String(driver.vehicle_registration).toUpperCase();
+      plate.setAttribute("aria-label","Vehicle registration");driverCard.append(plate);
+    }
+    card.append(driverCard);
+  }
+  card.append(createCustomerDeliveryProgress(order));
+  const routeDetails=document.createElement('details');routeDetails.className='customer-order-details';
+  const routeHeading=document.createElement('summary');routeHeading.textContent='Pickup & drop-off';
+  routeDetails.append(routeHeading);
   const route = document.createElement('p'); route.className = 'route'; route.textContent = `${order.pickup} → ${order.dropoff}`;
+  routeDetails.append(route);
   for (const [kind,label] of [['pickup','Pickup'],['dropoff','Drop-off']]) {
     const lat=order[kind+'_latitude'],lng=order[kind+'_longitude'];
     if (lat==null || lng==null) continue;
     const location=document.createElement('p');
     location.textContent=label+' coordinates: '+Number(lat).toFixed(6)+', '+Number(lng).toFixed(6);
-    card.append(location);
-    if(lat!=null&&lng!=null){const mapLink=document.createElement('a');mapLink.href='https://www.google.com/maps?q='+encodeURIComponent(lat+','+lng);mapLink.target='_blank';mapLink.rel='noopener noreferrer';mapLink.textContent='Open '+label.toLowerCase()+' pin in Maps ↗';card.append(mapLink);}
+    routeDetails.append(location);
+    if(lat!=null&&lng!=null){const mapLink=document.createElement('a');mapLink.href='https://www.google.com/maps?q='+encodeURIComponent(lat+','+lng);mapLink.target='_blank';mapLink.rel='noopener noreferrer';mapLink.textContent='Open '+label.toLowerCase()+' pin in Maps ↗';routeDetails.append(mapLink);}
   }
+  const infoDetails=document.createElement('details');infoDetails.className='customer-order-details';
+  const infoHeading=document.createElement('summary');infoHeading.textContent='Fare & parcel details';infoDetails.append(infoHeading);
   const meta = document.createElement('div'); meta.className = 'order-meta';
   const pin = document.createElement('span'); pin.textContent = `Recipient PIN: ${order.pin} · Share only after delivery`;
   const fee = document.createElement('span'); fee.textContent = `${order.load?.truckClass || order.vehicle.toUpperCase()} · ${money(order.price)}`;
-  meta.append(pin, fee);
+  meta.append(pin, fee);infoDetails.append(meta);
   if(Number(order.voucher_discount_cents||0)>0){const discount=document.createElement('span');discount.textContent='Dash Rewards voucher '+String(order.voucher_code||'')+' · −'+money(Number(order.voucher_discount_cents)/100);meta.append(discount);const payable=document.createElement('strong');payable.textContent='Customer total: '+money(Number(order.customer_total_cents)/100);meta.append(payable);}
   if (order.distance_meters != null) {const distance=document.createElement('span');distance.textContent=`${km(order.distance_meters)} km`;meta.append(distance);}
-  if(order.assistance_requested){const handling=document.createElement('p');handling.textContent='Optional handling assistance requested · '+(Number(order.assistance_minutes)||0)+' minutes · '+money((Number(order.assistance_fee_cents)||0)/100)+' · '+String(order.assistance_status||'pending dispatch confirmation').replaceAll('_',' ');card.append(handling);}
-  const paymentInfo=document.createElement('p');paymentInfo.textContent=order.paid_at?'Payment confirmed · '+order.payment_source:order.payment_source==='pay_later'?'Pay later · repayment due in 7 days':order.payment_source==='wallet'?'Paid from SwiftHaul wallet · Refund '+money((order.wallet_refund_used||0)/100)+' + promotional '+money((order.wallet_promo_used||0)/100):order.payment_method==='cash'?'Payment: Cash requested · payment unconfirmed':'Payment: Arrange with dispatch · payment unconfirmed';card.append(paymentInfo);
-  if(order.counter_offer){const offer=document.createElement('p');offer.textContent=`Counteroffer: ${money(order.counter_offer)} · ${order.counter_offer_status}. ${order.counter_offer_status==='pending'?'Original fare '+money(order.price)+' remains until company approval.':order.counter_offer_status==='accepted'?'Accepted fare '+money(order.price)+'. Original fare '+money(order.original_price)+'.':'Original fare '+money(order.price)+'.'}`;card.append(offer);}
-  if(order.load?.customer_description){const items=document.createElement('p');items.textContent='Customer item description: '+order.load.customer_description;card.append(items);}
-  if(order.load) {const weight=document.createElement('p');weight.textContent=order.load.freeMinutes!=null?`${order.load.truckClass || order.vehicle.toUpperCase()} · Estimated payload ${mass(order.load.chargeable)} kg · ${order.load.freeMinutes} minutes loading/offloading included`:`${order.load.truckClass || order.vehicle.toUpperCase()} · Original tariff booking · Estimated payload ${mass(order.load.chargeable)} kg`;card.append(weight);}
-  if(order.scheduled_at) {const time=document.createElement('p');time.textContent='Requested pickup: '+localTime(order.scheduled_at)+' · Awaiting dispatch confirmation';card.append(time);}
-  if(order.return_address) {const ret=document.createElement('p');ret.textContent='Return requested: '+order.return_address+(order.return_at?' · '+localTime(order.return_at):'')+' · Separate quote pending';card.append(ret);}
+  if(order.assistance_requested){const handling=document.createElement('p');handling.textContent='Optional handling assistance requested · '+(Number(order.assistance_minutes)||0)+' minutes · '+money((Number(order.assistance_fee_cents)||0)/100)+' · '+String(order.assistance_status||'pending dispatch confirmation').replaceAll('_',' ');infoDetails.append(handling);}
+  const paymentInfo=document.createElement('p');
+  paymentInfo.textContent=order.paid_at?'Payment confirmed · '+order.payment_source
+    :order.payment_source==='pay_later'?'Pay later · repayment due in 7 days'
+    :order.payment_source==='wallet'?'Paid from SwiftHaul wallet · Refund '+money((order.wallet_refund_used||0)/100)+' + promotional '+money((order.wallet_promo_used||0)/100)
+    :order.status!=='accepted'?'Payment will be requested after your assigned driver accepts.'
+    :order.payment_method==='cash'?'Cash selected · payment remains due and unconfirmed.'
+    :order.payment_method==='card'?'Paystack selected · waiting for payment confirmation.'
+    :'Your driver accepted · choose Paystack or cash to continue.';
+  const paymentDetails=document.createElement('details');paymentDetails.className='customer-order-details';
+  const paymentHeading=document.createElement('summary');paymentHeading.textContent='Payment information';
+  paymentDetails.append(paymentHeading,paymentInfo);
+  if(order.counter_offer){const offer=document.createElement('p');offer.textContent=`Counteroffer: ${money(order.counter_offer)} · ${order.counter_offer_status}. ${order.counter_offer_status==='pending'?'Original fare '+money(order.price)+' remains until company approval.':order.counter_offer_status==='accepted'?'Accepted fare '+money(order.price)+'. Original fare '+money(order.original_price)+'.':'Original fare '+money(order.price)+'.'}`;infoDetails.append(offer);}
+  if(order.load?.customer_description){const items=document.createElement('p');items.textContent='Customer item description: '+order.load.customer_description;infoDetails.append(items);}
+  if(order.load) {const weight=document.createElement('p');weight.textContent=order.load.freeMinutes!=null?`${order.load.truckClass || order.vehicle.toUpperCase()} · Estimated payload ${mass(order.load.chargeable)} kg · ${order.load.freeMinutes} minutes loading/offloading included`:`${order.load.truckClass || order.vehicle.toUpperCase()} · Original tariff booking · Estimated payload ${mass(order.load.chargeable)} kg`;infoDetails.append(weight);}
+  if(order.scheduled_at) {const time=document.createElement('p');time.textContent='Requested pickup: '+localTime(order.scheduled_at)+' · Awaiting dispatch confirmation';infoDetails.append(time);}
+  if(order.return_address) {const ret=document.createElement('p');ret.textContent='Return requested: '+order.return_address+(order.return_at?' · '+localTime(order.return_at):'')+' · Separate quote pending';infoDetails.append(ret);}
   const actions = document.createElement('div'); actions.className = 'order-actions';
   const pdf = document.createElement('button'); pdf.type = 'button'; pdf.textContent = 'Download PDF Invoice'; pdf.addEventListener('click', () => downloadPDF(order));
   const wa = document.createElement('a'); wa.href = whatsapp(order); wa.target = '_blank'; wa.rel = 'noopener noreferrer'; wa.textContent = 'Send WhatsApp';
   const track = document.createElement('button'); track.type = 'button'; track.className = 'track-delivery'; track.textContent = 'Track Delivery'; track.addEventListener('click', () => {
     if (document.body.dataset.guestPreview !== 'true') document.dispatchEvent(new CustomEvent('delivery-route', {detail:{waybill:order.waybill,pickup:order.pickup,dropoff:order.dropoff}}));
   });
-  if(!order.paid_at&&!order.refunded_at&&!['cancelled','completed'].includes(order.status)){
-    const pay=document.createElement('button');pay.type='button';pay.textContent='Pay with Paystack';pay.addEventListener('click',()=>startPaystackPageCheckout(order,pay));
-    const cardPay=document.createElement('button');cardPay.type='button';cardPay.textContent='Pay by card · Paystack';cardPay.addEventListener('click',()=>startPaystackPageCheckout(order,cardPay));
-    const eft=document.createElement('button');eft.type='button';eft.textContent='EFT payment instructions';eft.addEventListener('click',()=>{
-      const box=document.createElement('div');box.className='eft-instructions';
-      const heading=document.createElement('strong');heading.textContent='Pay by EFT';
-      const info=document.createElement('p');info.textContent='Use your booking reference '+order.waybill+' as the EFT reference. For verified SwiftHaul bank account details, contact dispatch on WhatsApp before transferring. Your booking remains unpaid until the transfer is checked and confirmed.';
-      const contact=document.createElement('a');contact.href='https://wa.me/27615083880?text='+encodeURIComponent('Please send verified EFT payment details for booking '+order.waybill+'.');contact.target='_blank';contact.rel='noopener noreferrer';contact.textContent='Request bank details on WhatsApp';
-      box.append(heading,info,contact);eft.replaceWith(box);
-    });
-    actions.append(pay,cardPay,eft);
+  if(order.status==='accepted'&&!order.paid_at&&!order.refunded_at){
+    if(order.payment_method==='cash'){
+      const selected=document.createElement('p');selected.className='payment-choice-confirmed';
+      selected.textContent='Cash selected. Please pay the driver as agreed when the delivery is completed.';
+      actions.append(selected);
+    }else if(order.payment_method==='dispatch'){
+      const pay=document.createElement('button');pay.type='button';pay.textContent='Pay with Paystack';pay.addEventListener('click',()=>startPaystackPageCheckout(order,pay));
+      actions.append(pay);
+      if(Number(order.distance_meters)<12000){
+        const cash=document.createElement('button');cash.type='button';cash.textContent='Choose cash';
+        cash.addEventListener('click',async()=>{
+          cash.disabled=true;report('Saving your cash payment choice…');
+          try{
+            await customerApi('POST',{action:'select_cash',waybill:order.waybill});
+            await loadOrders();report('Cash selected for '+order.waybill+'. Payment remains due and unconfirmed.');
+          }catch(error){report(error instanceof Error?error.message:'Unable to select cash payment.',true);cash.disabled=false;}
+        });
+        actions.append(cash);
+      }
+    }else if(order.payment_method==='card'){
+      const pay=document.createElement('button');pay.type='button';pay.textContent='Continue Paystack payment';
+      pay.addEventListener('click',()=>startPaystackPageCheckout(order,pay));
+      actions.append(pay);
+    }
   }
   const existingRefund = refundRequestsByWaybill.get(order.waybill);
   if (existingRefund) {
     const refundStatus=document.createElement('p');
     refundStatus.textContent='Cancellation/refund request: '+existingRefund.status.replaceAll('_',' ');
-    card.append(refundStatus);
+    infoDetails.append(refundStatus);
   } else if (!order.refunded_at && ['pending','assigned','accepted','failed','cancelled'].includes(order.status)) {
     const requestType=['pending','assigned','accepted'].includes(order.status)?'cancellation':'refund';
     const requestButton=document.createElement('button');requestButton.type='button';
@@ -176,9 +343,15 @@ function addOrder(order, prepend = false) {
           await loadOrders();report('Your request has been submitted.');
         }catch(error){report(error instanceof Error?error.message:'Unable to submit request.',true);send.disabled=false;}
       });
-    });actions.append(requestButton);
+    });infoDetails.append(requestButton);
   }
-  actions.append(track, pdf, wa); card.append(head, route, meta, actions);
+  actions.append(track);
+  const moreActions=document.createElement('details');moreActions.className='customer-order-details customer-order-actions-details';
+  const moreActionsHeading=document.createElement('summary');moreActionsHeading.textContent='More actions';
+  const secondaryActions=document.createElement('div');secondaryActions.className='order-actions-secondary';
+  secondaryActions.append(pdf,wa);moreActions.append(moreActionsHeading,secondaryActions);
+  actions.append(moreActions);
+  card.append(paymentDetails,routeDetails,infoDetails,actions);
   if (prepend) container.prepend(card); else container.append(card);
 }
 
@@ -188,7 +361,21 @@ async function startPaystackPageCheckout(order, button) {
     const client = window.swiftHaulSupabase;
     if (!client) throw new Error('Customer sign-in connection is unavailable.');
     const { data, error } = await client.functions.invoke('paystack-payment-initialize', { body: { waybill: order.waybill } });
-    if (error || !data || data.error) throw new Error(data?.error || error?.message || 'Unable to prepare Paystack checkout.');
+    if (data?.payment_confirmed === true) {
+      await loadOrders();
+      report('Your Paystack payment is already confirmed. Your booking has been refreshed.');
+      return;
+    }
+    if (error || !data || data.error) {
+      const recoveryMessages = {
+        existing_paystack_payment_is_still_processing_do_not_start_another_payment: 'Paystack still reports the previous payment as processing. No new charge was started. Please wait a few minutes and try again.',
+        existing_paystack_payment_could_not_be_verified_retry_later: 'We could not verify the previous Paystack attempt safely. No new charge was started. Please try again shortly.',
+        payment_verified_but_booking_confirmation_needs_retry: 'Paystack reports a successful payment, but SwiftHaul could not finish updating the booking. Please retry shortly; do not pay again.',
+        payment_already_confirmed_refresh_bookings: 'Your payment is already confirmed. Refresh your bookings.',
+        payment_verified_booking_state_changed_refresh_bookings: 'Paystack reports a successful payment. Refresh your bookings before taking another action.'
+      };
+      throw new Error(recoveryMessages[data?.error] || data?.error || error?.message || 'Unable to prepare Paystack checkout.');
+    }
     if (data.provider !== 'paystack' || data.currency !== 'ZAR' || data.mode !== 'sandbox' ||
         typeof data.authorization_url !== 'string' || !data.authorization_url.startsWith('https://checkout.paystack.com/')) {
       throw new Error('Paystack returned an invalid sandbox checkout response.');
@@ -235,6 +422,7 @@ async function loadOrders(silent = false) {
     const data = await customerApi('GET');
     if (version !== loadVersion) return;
     observeCustomerOrderUpdates(data.orders);
+    void observeCustomerChatMessages(data.orders);
     document.getElementById('legacy-import').hidden = !data.canImport;
     container.replaceChildren();
     refundRequestsByWaybill = new Map((data.refundRequests || []).map(request => [request.waybill, request]));
@@ -295,7 +483,7 @@ form.addEventListener('submit', async event => {
     if (epoch !== accountEpoch) return;
     if (!result.order) throw new Error('Unable to save your booking. Please try again.');
     container.querySelector('.empty')?.remove(); addOrder(result.order, true);
-    report('Booking created. Choose PayFast, card checkout or EFT instructions below. WhatsApp sharing is a separate action.');
+    report('Booking created. SwiftHaul Admin will assign a driver. You will receive a payment request after the driver accepts.');
     resetQuote();
   } catch (error) {
     if (epoch!==accountEpoch) return;
@@ -453,7 +641,12 @@ document.getElementById('request-return').addEventListener('change',toggleBookin
 toggleBookingOptions();
 
 function previewLoad(){
-  const values=['weight','length','width','height'].map(key=>Number(form.elements.namedItem(key).value));
+  // The preset cargo estimator replaces the legacy dimension inputs. Guard this
+  // legacy fallback so a missing named control (notably the reserved "length"
+  // collection property) cannot break Customer booking initialization.
+  const controls=['weight','length','width','height'].map(key=>form.querySelector('[name="'+key+'"]'));
+  if(controls.some(control=>!control))return;
+  const values=controls.map(control=>Number(control.value));
   let vehicle='',text='Choose your items to estimate the load and recommended vehicle.';
   let chargeable=0,label='';
   if(values.every(value=>Number.isFinite(value)&&value>0)){
@@ -480,15 +673,10 @@ previewLoad();
 
 function updatePaymentOptions(){
   const distance=currentQuote?.route.distance;
-  const cash=Number.isFinite(distance)&&distance<12000;
   const counterEligible=Number.isFinite(distance)&&distance<24000&&form.elements.payment_method.value==='dispatch';
-  document.getElementById('cash-payment-option').disabled=!cash;
-  const walletOption=document.getElementById('wallet-payment-option');
-  const walletRequired=currentQuote?Math.round(Number(currentQuote.price)*100):Infinity;
-  const walletEligible=Number.isSafeInteger(walletRequired)&&walletRequired>0&&walletAvailableCents>=walletRequired;
-  walletOption.disabled=!walletEligible;
-  if(form.elements.payment_method.value==='cash'&&!cash)form.elements.payment_method.value='dispatch';
-  if(form.elements.payment_method.value==='wallet'&&!walletEligible)form.elements.payment_method.value='dispatch';
+  document.getElementById('cash-payment-option').disabled=true;
+  document.getElementById('wallet-payment-option').disabled=true;
+  form.elements.payment_method.value='dispatch';
   const checkbox=document.getElementById('make-counter-offer');
   checkbox.disabled=!counterEligible;
   if(!counterEligible)checkbox.checked=false;
@@ -500,7 +688,10 @@ function updatePaymentOptions(){
   form.elements.counter_offer.disabled=!show;form.elements.counter_offer.required=show;
   if(!show)form.elements.counter_offer.value='';
   updateBookButton();
-  document.getElementById('payment-eligibility').textContent=!currentQuote?'Calculate a route to check cash and counter-offer eligibility.':walletEligible?'Wallet balance '+money(walletAvailableCents/100)+' is sufficient for this booking. Refund credits are used before promotional credits.':'Wallet available '+money(walletAvailableCents/100)+'; '+money(walletRequired/100)+' required. '+(cash?'Cash or payment through dispatch is also available.':'Arrange payment through dispatch. Cash is unavailable for this distance.')+(Number.isFinite(distance)&&distance<24000?' Counter-offers are available when dispatch payment is selected.':'');
+  document.getElementById('payment-eligibility').textContent=!currentQuote
+    ?'Payment is requested after your assigned driver accepts. You can then choose Paystack or cash (cash is available below 12 km).'
+    :'Payment is requested only after your driver accepts. Paystack is available for eligible bookings; cash is available below 12 km.'
+      +(Number.isFinite(distance)&&distance<24000?' Counter-offers are available before dispatch assignment.':'');
 }
 
 document.getElementById('make-counter-offer').addEventListener('change',updatePaymentOptions);

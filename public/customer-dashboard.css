@@ -61,7 +61,8 @@ body[data-app="customer"] #workspace .workspace-navigation{margin-bottom:18px}
 @media(max-width:520px){body[data-app="customer"] #workspace .customer-home{gap:12px}body[data-app="customer"] #workspace .customer-home-intro{padding:21px 18px;border-radius:19px}}
 
 /* Simplified Customer app: bottom navigation with full-page section URLs */
-body[data-app="customer"] #workspace .workspace-navigation{display:none!important}
+/* Keep the expandable workspace menu visible as a reliable fallback if the enhanced bottom navigation cannot initialize. */
+body[data-app="customer"] #workspace .workspace-navigation{display:block!important}
 body[data-app="customer"] #workspace .customer-home{gap:0;margin-bottom:24px}
 body[data-app="customer"] #workspace .customer-home-intro{padding:25px 21px;border-radius:20px}
 body[data-app="customer"] #workspace .customer-home-intro>p{margin-bottom:22px}
@@ -103,3 +104,5 @@ body[data-app="customer"] #workspace .customer-profile-copy strong{color:#f5f7fa
  body[data-app="customer"] #workspace .customer-bottom-nav{position:fixed;left:50%;right:auto;top:auto;bottom:12px;transform:translateX(-50%);width:min(calc(100% - 40px),900px);max-width:900px;margin:0;border-radius:16px}
  body[data-app="customer"] #workspace main.page{padding-bottom:118px!important}
 }
+/* AI support entry in the Customer More panel */
+body[data-app="customer"] #workspace .customer-ai-support-link{width:100%;font:inherit;text-align:left;cursor:pointer}

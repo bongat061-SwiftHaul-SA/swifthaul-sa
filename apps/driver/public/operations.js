@@ -16,9 +16,45 @@ if (app === 'driver' || app === 'company') {
   scorePanel.setAttribute('aria-label', 'Driver performance and ratings');
   const itineraryPanel = document.createElement('section');
   itineraryPanel.className = 'driver-itinerary-panel';
+  const secondaryDetails = document.createElement('details');
+  secondaryDetails.className = 'driver-secondary-details';
+  const secondarySummary = document.createElement('summary');
+  secondarySummary.textContent = 'Performance, route preferences & earnings';
+  const secondaryContent = document.createElement('div');
+  secondaryContent.className = 'driver-secondary-content';
+  secondaryDetails.append(secondarySummary,secondaryContent);
+  secondaryContent.append(scorePanel,itineraryPanel);
+  const deliveryPickerPanel = document.createElement('section');
+  deliveryPickerPanel.className = 'driver-delivery-picker';
+  const deliveryPickerLabel = document.createElement('label');
+  deliveryPickerLabel.textContent = 'Choose active delivery';
+  const deliveryPicker = document.createElement('select');
+  deliveryPicker.setAttribute('aria-label','Choose active delivery');
+  deliveryPickerPanel.append(deliveryPickerLabel,deliveryPicker);
   const list = document.createElement('div');
   list.className = 'operations-list';
-  panel.replaceChildren(heading, refresh, message, scorePanel, offerPanel, itineraryPanel, list);
+  panel.replaceChildren(heading, refresh, message, offerPanel, deliveryPickerPanel, list, secondaryDetails);
+  const requestedDriverWaybill = new URLSearchParams(location.search).get('waybill') || '';
+  let selectedDriverWaybill = requestedDriverWaybill;
+  let pendingDriverWaybill = requestedDriverWaybill;
+  function syncDriverDeliveryPicker() {
+    const all = [...list.querySelectorAll(':scope > .order')];
+    const activeCards = all.filter(card => ['assigned','accepted','picked_up','in_transit'].includes(card.dataset.deliveryStatus));
+    const requestedCard = pendingDriverWaybill && activeCards.find(card => card.dataset.waybill === pendingDriverWaybill);
+    if (requestedCard) { selectedDriverWaybill = pendingDriverWaybill; pendingDriverWaybill = ''; }
+    else if (!pendingDriverWaybill && !activeCards.some(card => card.dataset.waybill === selectedDriverWaybill)) selectedDriverWaybill = activeCards[0]?.dataset.waybill || '';
+    deliveryPicker.replaceChildren();
+    activeCards.forEach((card,index) => {
+      const option = document.createElement('option');
+      option.value = card.dataset.waybill;
+      option.textContent = (index+1)+'. '+card.dataset.waybill+' · '+(card.dataset.deliveryStatus||'active').replaceAll('_',' ');
+      deliveryPicker.append(option);
+    });
+    deliveryPicker.value = selectedDriverWaybill;
+    deliveryPickerPanel.hidden = activeCards.length < 2;
+    all.forEach(card => { card.hidden = !activeCards.includes(card) || card.dataset.waybill !== selectedDriverWaybill; });
+  }
+  deliveryPicker.addEventListener('change',() => { pendingDriverWaybill=''; selectedDriverWaybill=deliveryPicker.value; syncDriverDeliveryPicker(); });
 
   let active = false;
   let requestNumber = 0;
@@ -190,6 +226,36 @@ if (app === 'driver' || app === 'company') {
       activeTrackingCleanups.clear();
       list.replaceChildren();
       historyList()?.replaceChildren();
+      if (app === 'driver') {
+        const earnings = data.earningsSummary || { earned: 0, adjustments: 0, total: 0 };
+        let earningsPanel = document.getElementById('driver-live-earnings-ledger');
+        if (!earningsPanel) {
+          earningsPanel = document.createElement('section');
+          earningsPanel.id = 'driver-live-earnings-ledger';
+          earningsPanel.className = 'driver-earnings-ledger panel';
+          secondaryContent.append(earningsPanel);
+        }
+        earningsPanel.replaceChildren();
+        const earningsTitle = document.createElement('h3'); earningsTitle.textContent = 'Earnings from completed deliveries';
+        const earningsTotal = document.createElement('p'); earningsTotal.className = 'driver-earnings-total';
+        earningsTotal.textContent = money(Number(earnings.earned || 0) / 100) + ' earned · 75% driver share';
+        const earningsHint = document.createElement('p'); earningsHint.className = 'subtle';
+        earningsHint.textContent = 'Only paid deliveries with verified recipient PIN and completed settlement appear here. Pending or failed deliveries are excluded. Payout requests are shown separately.';
+        const ledgerList = document.createElement('div'); ledgerList.className = 'driver-earnings-entries';
+        const entries = data.earningsLedger || [];
+        if (!entries.length) {
+          const empty = document.createElement('p'); empty.textContent = 'No settled delivery earnings yet. Earnings are credited after delivery completion, payment and recipient PIN verification.'; ledgerList.append(empty);
+        } else {
+          for (const entry of entries) {
+            const row = document.createElement('article'); row.className = 'driver-earnings-entry';
+            const title = document.createElement('strong'); title.textContent = entry.description || 'Earnings ledger entry';
+            const detail = document.createElement('span'); detail.textContent = (entry.waybill ? 'Waybill ' + entry.waybill + ' · ' : '') + (entry.created_at ? new Date(entry.created_at).toLocaleString('en-ZA', { timeZone: 'Africa/Johannesburg' }) : '');
+            const amount = document.createElement('b'); amount.textContent = money(Number(entry.amount_cents || 0) / 100);
+            row.append(title, detail, amount); ledgerList.append(row);
+          }
+        }
+        earningsPanel.append(earningsTitle, earningsTotal, earningsHint, ledgerList);
+      }
       if(app==='driver'){
         const score=data.driverProfile||{};
         scorePanel.replaceChildren();
@@ -214,145 +280,12 @@ if (app === 'driver' || app === 'company') {
         const empty = document.createElement('p');
         empty.textContent = 'No deliveries are currently assigned to this account.';
         list.append(empty);
-
-        // Keep the parcel-style map visible even before the first dispatch is assigned.
-        if (app === 'driver') {
-          const preview = document.createElement('section');
-          preview.className = 'driver-tracking';
-          const head = document.createElement('div');
-          head.className = 'tracking-head';
-          const heading = document.createElement('h4');
-          heading.textContent = 'Live delivery map';
-          const state = document.createElement('span');
-          state.className = 'tracking-state';
-          state.textContent = 'Awaiting assignment';
-          head.append(heading, state);
-
-          const stage = document.createElement('div');
-          stage.className = 'tracking-map-stage';
-          const mapElement = document.createElement('div');
-          mapElement.className = 'driver-tracking-map';
-          mapElement.setAttribute('role', 'region');
-          mapElement.setAttribute('aria-label', 'Driver location map preview');
-          const tools = document.createElement('div');
-          tools.className = 'tracking-map-tools';
-          const recenter = document.createElement('button');
-          recenter.type = 'button';
-          recenter.className = 'tracking-map-tool';
-          recenter.textContent = '◎  Recenter';
-          tools.append(recenter);
-          stage.append(mapElement, tools);
-
-          const sheet = document.createElement('div');
-          sheet.className = 'tracking-trip-sheet';
-          const etaRow = document.createElement('div');
-          etaRow.className = 'tracking-eta-row';
-          const eta = document.createElement('div');
-          eta.className = 'tracking-eta';
-          const etaValue = document.createElement('strong');
-          etaValue.textContent = '—';
-          const etaLabel = document.createElement('span');
-          etaLabel.textContent = 'Estimated arrival';
-          eta.append(etaValue, etaLabel);
-          const distance = document.createElement('div');
-          distance.className = 'tracking-distance';
-          const distanceValue = document.createElement('strong');
-          distanceValue.textContent = 'No active route';
-          const distanceLabel = document.createElement('span');
-          distanceLabel.textContent = 'Route appears when a delivery is assigned';
-          distance.append(distanceValue, distanceLabel);
-          etaRow.append(eta, distance);
-
-          const actions = document.createElement('div');
-          actions.className = 'tracking-actions';
-          const start = document.createElement('button');
-          start.type = 'button';
-          start.className = 'primary';
-          start.textContent = 'Show my location';
-          const stop = document.createElement('button');
-          stop.type = 'button';
-          stop.textContent = 'Stop';
-          stop.disabled = true;
-          actions.append(start, stop);
-          const note = document.createElement('p');
-          note.className = 'tracking-note';
-          note.textContent = 'Your map is ready. Once dispatch assigns a delivery, its pickup, destination, route and ETA will appear here. Location stays on this device in this preview.';
-          const updated = document.createElement('small');
-          updated.className = 'tracking-updated';
-          updated.textContent = 'Your location is off.';
-          sheet.append(etaRow, actions, note, updated);
-          preview.append(head, sheet, stage);
-          list.append(preview);
-
-          let previewMap = null, marker = null, ring = null, watch = null, lastPoint = null, lastPosition = null, mapsApi = null;
-          const showPosition = position => {
-            lastPosition = position;
-            const {latitude,longitude,accuracy}=position.coords; lastPoint=[latitude,longitude];
-            if(previewMap&&mapsApi){
-              const point={lat:latitude,lng:longitude};
-              if(!marker)marker=new mapsApi.Marker({map:previewMap,position:point,title:'Your current position',icon:{path:mapsApi.SymbolPath.CIRCLE,scale:10,fillColor:'#176b52',fillOpacity:1,strokeColor:'#fff',strokeWeight:4}});
-              else marker.setPosition(point);
-              if(!ring)ring=new mapsApi.Circle({map:previewMap,center:point,radius:Math.max(10,accuracy||10),strokeColor:'#176b52',strokeOpacity:.7,strokeWeight:1,fillColor:'#176b52',fillOpacity:.10,clickable:false});
-              else{ring.setCenter(point);ring.setRadius(Math.max(10,accuracy||10));}
-              previewMap.panTo(point);previewMap.setZoom(15);
-            }
-            state.textContent='● GPS active';
-            updated.textContent='Updated '+new Date(position.timestamp).toLocaleTimeString('en-ZA')+' · accuracy ±'+Math.round(accuracy||0)+' m';
-          };
-          if(window.SwiftHaulGoogleMaps){
-            window.SwiftHaulGoogleMaps.load().then(maps=>{
-              if(!mapElement.isConnected)return;mapsApi=maps;
-              previewMap=new maps.Map(mapElement,{center:{lat:-29,lng:25},zoom:5,mapTypeControl:false,streetViewControl:false,fullscreenControl:false,zoomControl:true,gestureHandling:'greedy',backgroundColor:'#111720'});
-              maps.event.addListener(previewMap,'tilesloaded',()=>{mapElement.dataset.googleMapReady='true';if(lastPosition)showPosition(lastPosition);});
-            }).catch(error=>{mapElement.textContent=error.message;});
-          } else mapElement.textContent='Google Maps configuration unavailable.';
-          start.addEventListener('click', () => {
-            if (!navigator.geolocation) {
-              updated.textContent = 'This browser does not support device location.';
-              return;
-            }
-            if (watch !== null) return;
-            state.textContent = 'Getting GPS fix…';
-            start.disabled = true;
-            navigator.geolocation.getCurrentPosition(position => {
-              showPosition(position);
-              watch = navigator.geolocation.watchPosition(showPosition, error => {
-                state.textContent = 'GPS signal interrupted';
-                updated.textContent = error.code === 1 ? 'Location permission denied. Enable it in browser settings.' : 'Could not refresh GPS. Check device location services.';
-                start.disabled = false;
-                stop.disabled = true;
-                if (watch !== null) navigator.geolocation.clearWatch(watch);
-                watch = null;
-              }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
-              stop.disabled = false;
-            }, error => {
-              state.textContent = 'GPS permission needed';
-              updated.textContent = error.code === 1 ? 'Allow location access to show your position.' : 'Could not get a GPS fix. Check device location services.';
-              start.disabled = false;
-            }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
-          });
-          stop.addEventListener('click', () => {
-            if (watch !== null) navigator.geolocation.clearWatch(watch);
-            watch = null;
-            state.textContent = 'Tracking paused';
-            updated.textContent = 'Location updates have stopped on this device.';
-            start.disabled = false;
-            stop.disabled = true;
-          });
-          recenter.addEventListener('click', () => {
-            if (previewMap && lastPoint) { previewMap.panTo({lat:lastPoint[0],lng:lastPoint[1]}); previewMap.setZoom(16); }
-            else if (previewMap) { previewMap.panTo({lat:-29,lng:25}); previewMap.setZoom(5); }
-          });
-          const cleanupPreview = () => {
-            if (watch !== null && navigator.geolocation) navigator.geolocation.clearWatch(watch);
-            watch = null;
-            if (previewMap && mapsApi) mapsApi.event.clearInstanceListeners(previewMap); if(marker)marker.setMap(null); if(ring)ring.setMap(null); previewMap = null;
-            activeTrackingCleanups.delete(cleanupPreview);
-          };
-          activeTrackingCleanups.add(cleanupPreview);
-        }
       }
+
       for (const order of data.orders || []) render(order);
+      if (requestedDriverWaybill && (data.orders || []).some(order => String(order.waybill) === requestedDriverWaybill)) selectedDriverWaybill = requestedDriverWaybill;
+      syncDriverDeliveryPicker();
+      document.dispatchEvent(new CustomEvent('dispatches-rendered', { detail: { orders: data.orders || [] } }));
       if (app === 'driver' && historyList() && !historyList().children.length) { const empty=document.createElement('p'); empty.textContent='No completed, failed or cancelled deliveries yet.'; historyList().append(empty); }
       if (app === 'driver' && !list.children.length) { const empty=document.createElement('p'); empty.textContent='No active deliveries are assigned right now.'; list.append(empty); }
       message.textContent = '';
@@ -385,6 +318,18 @@ if (app === 'driver' || app === 'company') {
     return button;
   }
 
+  function makeWaitingButton(parent, label, reason) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = label;
+    button.disabled = true;
+    button.setAttribute('aria-disabled', 'true');
+    button.title = reason;
+    button.className = 'delivery-action-waiting';
+    parent.append(button);
+    return button;
+  }
+
   function render(order) {
     const card = document.createElement('article');
     card.className = 'order';
@@ -392,22 +337,59 @@ if (app === 'driver' || app === 'company') {
     card.dataset.waybill = order.waybill;
     card.dataset.trackingCode = order.tracking_code || '';
     const title = document.createElement('h3');
+    title.className = 'driver-parcel-waybill';
     title.textContent = order.waybill;
-    const route = document.createElement('p');
-    route.textContent = order.pickup + ' → ' + order.dropoff;
+    const route = document.createElement('div');
+    route.className = 'driver-parcel-route';
+    const pickupRow = document.createElement('div');
+    pickupRow.className = 'driver-parcel-stop';
+    const pickupDot = document.createElement('span');
+    pickupDot.className = 'driver-parcel-dot pickup';
+    const pickupText = document.createElement('span');
+    pickupText.textContent = order.pickup || 'Pickup address unavailable';
+    pickupRow.append(pickupDot, pickupText);
+    const dropoffRow = document.createElement('div');
+    dropoffRow.className = 'driver-parcel-stop';
+    const dropoffDot = document.createElement('span');
+    dropoffDot.className = 'driver-parcel-dot dropoff';
+    const dropoffText = document.createElement('span');
+    dropoffText.textContent = order.dropoff || 'Drop-off address unavailable';
+    dropoffRow.append(dropoffDot, dropoffText);
+    route.append(pickupRow, dropoffRow);
     const summary = document.createElement('p');
-    summary.textContent = [
-      String(order.vehicle || '').toUpperCase(),
-      'Driver fare: '+money(order.price),
-      Number(order.voucher_discount_cents||0)>0?'Customer total: '+money(Number(order.customer_total_cents)/100):'',
-      order.payment_method==='cash'&&!order.paid_at?'Cash to collect: '+money(order.customer_total_cents==null?order.price:Number(order.customer_total_cents)/100):'',
-      statusLabel(order.status),
-      order.paid_at ? 'Paid' : 'Payment pending'
-    ].filter(Boolean).join(' · ');
-    card.append(title, route, summary);
-    const fullMap=document.createElement('a');fullMap.className='open-booking-map';fullMap.textContent='Open full-screen tracking map ↗';
-    fullMap.href='map.html';
-  fullMap.addEventListener('click',()=>{try{sessionStorage.setItem('swiftHaulMapContext',JSON.stringify({waybill:order.waybill,pickup:order.pickup,dropoff:order.dropoff,status:order.status||'Booking route',pickupLat:order.pickup_latitude,pickupLng:order.pickup_longitude,dropoffLat:order.dropoff_latitude,dropoffLng:order.dropoff_longitude}));}catch{} });card.append(fullMap);
+    summary.textContent = [String(order.vehicle || '').toUpperCase(), 'Driver fare ' + money(order.price), order.payment_method === 'cash' && !order.paid_at ? 'Cash to collect ' + money(order.customer_total_cents == null ? order.price : Number(order.customer_total_cents) / 100) : ''].filter(Boolean).join(' · ');
+    if (app === 'driver') {
+      const details = document.createElement('details');
+      details.className = 'driver-delivery-details';
+      const detailsLabel = document.createElement('summary');
+      detailsLabel.textContent = 'Delivery details';
+      details.append(detailsLabel, summary);
+      card.append(title, route, details);
+    } else {
+      card.append(title, route, summary);
+    }
+    const nextStep = document.createElement('section');
+    nextStep.className = 'driver-next-step';
+    nextStep.setAttribute('aria-label', 'Next delivery action');
+    const nextStepLabel = document.createElement('span');
+    nextStepLabel.className = 'driver-next-step-label';
+    nextStepLabel.textContent = 'YOUR NEXT STEP';
+    const nextStepDetail = document.createElement('p');
+    nextStepDetail.className = 'driver-next-step-detail';
+    const progress = document.createElement('ol');
+    progress.className = 'driver-parcel-progress';
+    progress.setAttribute('aria-label', 'Delivery progress');
+    const progressNames = ['Accept', 'Pickup', 'On the way', 'Delivered'];
+    const progressIndex = ({ assigned: 0, accepted: 1, picked_up: 2, in_transit: 2, delivered: 3 })[order.status] ?? 0;
+    progressNames.forEach((name, index) => {
+      const item = document.createElement('li');
+      item.textContent = name;
+      if (index < progressIndex || order.status === 'delivered') item.className = 'is-complete';
+      else if (index === progressIndex) item.className = 'is-current';
+      progress.append(item);
+    });
+    nextStep.append(nextStepLabel, progress, nextStepDetail);
+    card.append(nextStep);
 
     // Driver-only, Uber Parcel-inspired tracking experience. GPS remains local to this device.
     if (app === 'driver' && ['accepted', 'picked_up', 'in_transit'].includes(order.status)) {
@@ -424,10 +406,20 @@ if (app === 'driver' || app === 'company') {
       const trackingState = document.createElement('span');
       trackingState.className = 'tracking-state';
       trackingState.textContent = 'GPS not started';
-      trackingHead.append(trackingTitle, trackingState);
+      const mapToggle = document.createElement('button');
+      mapToggle.type = 'button';
+      mapToggle.className = 'tracking-map-tool';
+      mapToggle.textContent = 'Show route map';
+      trackingHead.append(trackingTitle, trackingState, mapToggle);
 
       const mapStage = document.createElement('div');
       mapStage.className = 'tracking-map-stage';
+      mapStage.hidden = true;
+      mapToggle.addEventListener('click',() => {
+        mapStage.hidden = !mapStage.hidden;
+        mapToggle.textContent = mapStage.hidden ? 'Show route map' : 'Hide route map';
+        if (!mapStage.hidden && map && mapsApi) requestAnimationFrame(() => { mapsApi.event.trigger(map,'resize'); fitRoute(); });
+      });
       const trackingMap = document.createElement('div');
       trackingMap.className = 'driver-tracking-map';
       trackingMap.setAttribute('role', 'region');
@@ -495,7 +487,7 @@ if (app === 'driver' || app === 'company') {
       trackingUpdated.className = 'tracking-updated';
       trackingUpdated.textContent = 'Allow location access to show your live position.';
       tripSheet.append(etaRow, routeProgress, trackingActions, trackingNote, trackingUpdated);
-      tracking.append(trackingHead, tripSheet, mapStage);
+      tracking.append(trackingHead, mapStage, tripSheet);
       card.append(tracking);
 
       let map = null, driverMarker = null, accuracyRing = null, routeLine = null, watchId = null, mapsApi = null;
@@ -605,13 +597,13 @@ if (app === 'driver' || app === 'company') {
       };
       activeTrackingCleanups.add(cleanupTracking);
     }
-    for (const [kind,label] of [['pickup','Pickup'],['dropoff','Drop-off']]) {
-      const lat = order[kind + '_latitude'], lng = order[kind + '_longitude'];
-      if (!Number.isFinite(Number(lat)) || !Number.isFinite(Number(lng))) continue;
-      const location = document.createElement('p');
-      location.textContent = label + ' coordinates: ' + Number(lat).toFixed(6) + ', ' + Number(lng).toFixed(6);
-      card.append(location);
-      if (lat != null && lng != null && Number.isFinite(Number(lat)) && Number.isFinite(Number(lng))) {
+    if (app !== 'driver') {
+      for (const [kind,label] of [['pickup','Pickup'],['dropoff','Drop-off']]) {
+        const lat = order[kind + '_latitude'], lng = order[kind + '_longitude'];
+        if (lat == null || lng == null || !Number.isFinite(Number(lat)) || !Number.isFinite(Number(lng))) continue;
+        const location = document.createElement('p');
+        location.textContent = label + ' coordinates: ' + Number(lat).toFixed(6) + ', ' + Number(lng).toFixed(6);
+        card.append(location);
         const mapLink = document.createElement('a');
         mapLink.href = 'https://www.google.com/maps?q=' + encodeURIComponent(lat + ',' + lng);
         mapLink.target = '_blank'; mapLink.rel = 'noopener noreferrer'; mapLink.textContent = 'Open ' + label.toLowerCase() + ' pin in Maps';
@@ -636,15 +628,60 @@ if (app === 'driver' || app === 'company') {
     }
 
     if (app === 'driver') {
+      const nextCopy = {
+        assigned: 'Review the route, then accept this delivery to begin.',
+        accepted: order.arrived_pickup_at ? (order.paid_at || order.payment_method === 'cash' ? 'Pickup arrival is saved. Confirm pickup when the parcel is ready.' : 'Pickup arrival is saved. Waiting for customer payment before pickup.') : 'Travel to the pickup address. Tap the button here when you arrive.',
+        picked_up: 'The parcel is collected. Start the trip to the delivery address.',
+        in_transit: order.arrived_dropoff_at ? 'Drop-off arrival is saved. Complete the recipient and proof-of-delivery steps below.' : 'Travel to the drop-off address. Tap the button here when you arrive.'
+      };
+      nextStepDetail.textContent = nextCopy[order.status] || 'Follow the delivery details below.';
       if (order.recipient) {
         const recipient = document.createElement('p');
         recipient.textContent = 'Recipient: ' + order.recipient;
         card.append(recipient);
       }
-      if (order.status === 'assigned') makeButton(card, 'Accept delivery', { waybill: order.waybill, action: 'accept' });
-      if (order.status === 'accepted') makeButton(card, 'Confirm pickup', { waybill: order.waybill, action: 'pickup' });
-      if (order.status === 'picked_up') makeButton(card, 'Start delivery', { waybill: order.waybill, action: 'in_transit' });
+      if (order.status === 'assigned') makeButton(nextStep, 'Accept delivery', { waybill: order.waybill, action: 'accept' });
+      if (order.status === 'accepted') {
+        if (!order.arrived_pickup_at) {
+          makeButton(nextStep, "I've arrived at pickup", { waybill: order.waybill, action: 'arrive_pickup' });
+          const arrivalHint = document.createElement('p');
+          arrivalHint.className = 'delivery-payment-wait';
+          arrivalHint.textContent = 'Save your arrival at the pickup address first. Pickup confirmation becomes available after that is recorded.';
+          nextStep.append(arrivalHint);
+        } else if (order.paid_at || order.payment_method === 'cash') {
+          const arrived = document.createElement('p');
+          arrived.className = 'delivery-checkpoint-saved';
+          arrived.textContent = 'Pickup arrival recorded · ' + new Date(order.arrived_pickup_at).toLocaleString('en-ZA', { timeZone: 'Africa/Johannesburg' });
+          nextStep.append(arrived);
+          makeButton(nextStep, 'Confirm pickup', { waybill: order.waybill, action: 'pickup' });
+        } else {
+          const arrived = document.createElement('p');
+          arrived.className = 'delivery-checkpoint-saved';
+          arrived.textContent = 'Pickup arrival recorded. Waiting for customer payment before pickup confirmation.';
+          nextStep.append(arrived);
+          const waiting = document.createElement('p');
+          waiting.className = 'delivery-payment-wait';
+          waiting.textContent = order.payment_method === 'card'
+            ? 'Waiting for Paystack payment confirmation before pickup.'
+            : 'Waiting for the customer to choose Paystack or cash before pickup.';
+          nextStep.append(waiting);
+          makeWaitingButton(nextStep, 'Confirm pickup', 'This becomes available after the customer payment is confirmed. No pickup action has been sent.');
+        }
+      }
+      if (order.status === 'picked_up') makeButton(nextStep, 'Start delivery', { waybill: order.waybill, action: 'in_transit' });
       if (order.status === 'in_transit') {
+        if (!order.arrived_dropoff_at) {
+          makeButton(nextStep, "I've arrived at drop-off", { waybill: order.waybill, action: 'arrive_dropoff' });
+          const arrivalHint = document.createElement('p');
+          arrivalHint.className = 'delivery-payment-wait';
+          arrivalHint.textContent = 'Record your arrival at the delivery address. You can then confirm delivery with the recipient PIN.';
+          nextStep.append(arrivalHint);
+        } else {
+          const arrived = document.createElement('p');
+          arrived.className = 'delivery-checkpoint-saved';
+          arrived.textContent = 'Drop-off arrival recorded · ' + new Date(order.arrived_dropoff_at).toLocaleString('en-ZA', { timeZone: 'Africa/Johannesburg' });
+          nextStep.append(arrived);
+        }
         if (order.proof) {
           const proofNote = document.createElement('p');
           proofNote.textContent = 'Proof photo uploaded' + (order.proof.recipient_name ? ' · Recipient: ' + order.proof.recipient_name : '') + '.';
@@ -672,12 +709,18 @@ if (app === 'driver' || app === 'company') {
           card.append(form);
         } else {
           const form = document.createElement('form');
+          const cameraLabel = document.createElement('label');
+          cameraLabel.textContent = 'Take a photo with your camera';
+          const camera = document.createElement('input');
+          camera.type = 'file';
+          camera.accept = 'image/*';
+          camera.setAttribute('capture', 'environment');
+          cameraLabel.append(camera);
           const fileLabel = document.createElement('label');
-          fileLabel.textContent = 'Proof-of-delivery photo (JPEG, PNG or WebP; max 10 MB)';
+          fileLabel.textContent = 'Or choose an existing photo';
           const file = document.createElement('input');
           file.type = 'file';
           file.accept = 'image/jpeg,image/png,image/webp';
-          file.required = true;
           fileLabel.append(file);
           const recipientLabel = document.createElement('label');
           recipientLabel.textContent = 'Recipient name (optional)';
@@ -691,11 +734,11 @@ if (app === 'driver' || app === 'company') {
           notesLabel.append(notes);
           const submit = document.createElement('button');
           submit.type = 'submit';
-          submit.textContent = 'Upload proof photo';
-          form.append(fileLabel, recipientLabel, notesLabel, submit);
+          submit.textContent = 'Save proof photo';
+          form.append(cameraLabel, fileLabel, recipientLabel, notesLabel, submit);
           form.addEventListener('submit', async event => {
             event.preventDefault();
-            const selected = file.files?.[0];
+            const selected = camera.files?.[0] || file.files?.[0];
             if (!selected) return;
             if (selected.size > 10 * 1024 * 1024) {
               message.textContent = 'Choose an image smaller than 10 MB.';
