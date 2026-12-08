@@ -57,7 +57,6 @@ if (fs.existsSync(sharedMapContext)) fs.copyFileSync(sharedMapContext, path.join
 const landingSource = path.join(root, 'website');
 const landingTarget = path.join(output, 'landing');
 fs.cpSync(landingSource, landingTarget, { recursive: true });
-fs.copyFileSync(path.join(root, 'shared', 'logo-horizontal.svg'), path.join(landingTarget, 'assets', 'logo-horizontal.svg'));
 fs.copyFileSync(path.join(landingSource, 'index.html'), path.join(output, 'index.html'));
 
 fs.copyFileSync(path.join(root, 'public', '404.html'), path.join(output, '404.html'));
