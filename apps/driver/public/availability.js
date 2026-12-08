@@ -3,13 +3,25 @@
   const $ = id => document.getElementById(id);
   const online = $("driver-go-online"), offline = $("driver-go-offline");
   const state = $("availability-state"), list = $("driver-offers");
-  let active = false, busy = false, watch = null, isOnline = false, publishing = false, lastSent = 0;
+  let active = false, busy = false, watch = null, isOnline = false, isApproved = false, publishing = false, lastSent = 0;
 
   async function call(method, body) {
     const c = window.swiftHaulSupabase;
     if (!c) throw Error("Secure account connection unavailable.");
     const { data, error } = await c.functions.invoke("dispatch-offers", { method, ...(body ? { body } : {}) });
-    if (error || data?.error) throw Error(data?.error || error.message || "Dispatch request failed.");
+    if (error || data?.error) {
+      let detail = data?.error || error?.message || "Dispatch request failed.";
+      if (error?.context && typeof error.context.clone === "function") {
+        try {
+          const responseBody = await error.context.clone().json();
+          detail = responseBody?.error || detail;
+        } catch {}
+      }
+      if (detail === "approved_driver_required") throw Error("Your driver application is still awaiting Admin approval. Go Online will become available once your verification is approved.");
+      if (detail === "driver_account_required") throw Error("This signed-in account is not registered as a Driver account.");
+      if (detail === "account_not_active") throw Error("Your account is not active. Please contact SwiftHaul Admin.");
+      throw Error(detail);
+    }
     return data;
   }
   async function locationCall(body) {
@@ -56,8 +68,8 @@
     );
   }
   function setControls() {
-    online.disabled = busy || isOnline || !active;
-    offline.disabled = busy || !isOnline || !active;
+    online.disabled = busy || isOnline || !active || !isApproved;
+    offline.disabled = busy || !isOnline || !active || !isApproved;
     online.setAttribute("aria-pressed", String(isOnline));
     offline.setAttribute("aria-pressed", String(!isOnline));
     online.classList.toggle("is-selected", isOnline);
@@ -70,9 +82,8 @@
     try {
       const d = await call("GET");
       isOnline = d.driver?.is_online === true;
-      const approved = d.driver?.verification_status === "approved";
-      online.disabled = !approved || busy || isOnline;
-      offline.disabled = !approved || busy || !isOnline;
+      isApproved = d.driver?.verification_status === "approved";
+      const approved = isApproved;
       online.title = approved ? "Set your availability to Online" : "Admin approval is required before going online";
       offline.title = approved ? "Set your availability to Offline" : "Admin approval is required before going offline";
       setControls();
@@ -97,6 +108,11 @@
   }
   async function changeAvailability(next) {
     if (busy || !active) return;
+    if (!isApproved) {
+      state.textContent = "Your driver application is still awaiting Admin approval. You cannot go online until verification is approved.";
+      setControls();
+      return;
+    }
     busy = true; setControls(); state.textContent = "Saving your " + (next ? "ONLINE" : "OFFLINE") + " status…";
     try {
       const d = await call("POST", { action: "set_online", online: next });
@@ -121,7 +137,7 @@
   });
   document.addEventListener("account-ready", () => { active = true; load(); });
   const clear = () => {
-    active = false; stopGps(); isOnline = false; online.disabled = true; offline.disabled = true;
+    active = false; stopGps(); isOnline = false; isApproved = false; online.disabled = true; offline.disabled = true;
     list.replaceChildren(); state.textContent = "Sign in to manage availability.";
   };
   document.addEventListener("account-cleared", clear);
