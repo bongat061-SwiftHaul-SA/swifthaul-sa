@@ -3,7 +3,7 @@ import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './supabase-config.js';
   const app = document.body.dataset.app;
   if (!["customer", "company"].includes(app)) return;
   const styles = document.createElement("style");
-  styles.textContent = ".live-driver-view{margin-top:16px;padding:15px;border:1px solid #344253;border-radius:16px;background:linear-gradient(145deg,#17212d,#101720);color:#edf2f6;box-shadow:0 10px 24px #07101a18}.live-driver-view button{min-height:42px;border:1px solid #dce2e8;border-radius:11px;padding:10px 15px;background:#e7ecf1;color:#111923;font-weight:850;font-size:11px}.live-driver-view button:focus-visible{outline:3px solid #aeb9c5;outline-offset:3px}.live-driver-view .assigned-driver-card{display:flex;align-items:center;gap:12px;margin-top:12px;padding:11px;border:1px solid #344253;border-radius:13px;background:#202c39}.live-driver-view .assigned-driver-avatar{width:48px;height:48px;flex:0 0 48px;border-radius:50%;object-fit:cover;background:#dce2e8;color:#17212d;display:grid;place-items:center;font-weight:900}.live-driver-view .assigned-driver-meta{min-width:0;flex:1}.live-driver-view .assigned-driver-meta strong,.live-driver-view .assigned-driver-meta span{display:block;overflow-wrap:anywhere}.live-driver-view .assigned-driver-meta span{margin-top:3px;color:#c1ccd7;font-size:11px}.live-driver-view .assigned-driver-meta a{color:#fff;font-weight:800;text-decoration:underline}.live-driver-view .driver-arrival-alert{margin:10px 0 0;padding:10px 12px;border-radius:10px;background:#263b34;color:#d9f0e4;font-size:12px;font-weight:800}.live-driver-view .live-driver-map{width:100%;height:220px;max-height:28dvh;min-height:170px;margin-top:12px;border:1px solid #344253;border-radius:13px;overflow:hidden;background:#e4e9ed}.live-driver-view .live-driver-status{margin:10px 0 0;font-size:11px;line-height:1.6;color:#b8c3ce}.live-driver-view .live-driver-status[data-state=live]:before{content:'LIVE · ';color:#dce4eb;font-weight:900;letter-spacing:.08em}.live-driver-view .live-driver-status[data-state=stale]{color:#e7c994}.live-driver-view .live-driver-status[data-state=error]{color:#f0aeb4}.live-driver-view[hidden]{display:none}@media(max-width:520px){.live-driver-view .live-driver-map{height:190px;max-height:26dvh;min-height:160px}.live-driver-view button{width:100%}}@media(prefers-reduced-motion:reduce){.live-driver-view *{transition:none!important}}";
+  styles.textContent = ".live-driver-view{margin-top:16px;padding:15px;border:1px solid #344253;border-radius:16px;background:linear-gradient(145deg,#17212d,#101720);color:#edf2f6;box-shadow:0 10px 24px #07101a18}.live-driver-view button{min-height:42px;border:1px solid #dce2e8;border-radius:11px;padding:10px 15px;background:#e7ecf1;color:#111923;font-weight:850;font-size:11px}.live-driver-view button:focus-visible{outline:3px solid #aeb9c5;outline-offset:3px}.live-driver-view .assigned-driver-card{display:flex;align-items:center;gap:12px;margin-top:12px;padding:11px;border:1px solid #344253;border-radius:13px;background:#202c39}.live-driver-view .assigned-driver-avatar{width:48px;height:48px;flex:0 0 48px;border-radius:50%;object-fit:cover;background:#dce2e8;color:#17212d;display:grid;place-items:center;font-weight:900}.live-driver-view .assigned-driver-meta{min-width:0;flex:1}.live-driver-view .assigned-driver-meta strong,.live-driver-view .assigned-driver-meta span{display:block;overflow-wrap:anywhere}.live-driver-view .assigned-driver-meta span{margin-top:3px;color:#c1ccd7;font-size:11px}.live-driver-view .assigned-driver-meta a{color:#fff;font-weight:800;text-decoration:underline}.live-driver-view .driver-arrival-alert{margin:10px 0 0;padding:10px 12px;border-radius:10px;background:#263b34;color:#d9f0e4;font-size:12px;font-weight:800}.live-driver-view .live-driver-map-stage{position:relative;width:100%;height:220px;max-height:28dvh;min-height:170px;margin-top:12px;border:1px solid #344253;border-radius:13px;overflow:hidden;background:#e4e9ed}.live-driver-view .live-driver-map{position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:0;background:#e4e9ed}.live-driver-view .live-driver-map-tools{position:absolute;inset:10px 10px auto 10px;z-index:600;height:0;pointer-events:none}.live-driver-view .live-driver-map-tools button{position:absolute;top:0;width:auto!important;max-width:calc(50vw - 30px);min-height:40px;padding:9px 12px;pointer-events:auto;white-space:nowrap;background:#fff;color:#17212d;box-shadow:0 3px 12px #07101a40}.live-driver-view .live-driver-map-tools button:first-child{left:0}.live-driver-view .live-driver-map-tools button:last-child{right:0}.live-driver-view .live-driver-map-stage.is-expanded{position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;max-height:100dvh!important;min-height:100dvh!important;margin:0!important;border:0!important;border-radius:0!important;z-index:2147483000!important}.live-driver-view .live-driver-map-stage.is-expanded .live-driver-map-tools{inset:max(12px,env(safe-area-inset-top)) 12px auto 12px}.live-driver-view .live-driver-map-stage[hidden]{display:none!important}.live-driver-view .live-driver-status{margin:10px 0 0;font-size:11px;line-height:1.6;color:#b8c3ce}.live-driver-view .live-driver-status[data-state=live]:before{content:'LIVE · ';color:#dce4eb;font-weight:900;letter-spacing:.08em}.live-driver-view .live-driver-status[data-state=stale]{color:#e7c994}.live-driver-view .live-driver-status[data-state=error]{color:#f0aeb4}.live-driver-view[hidden]{display:none}@media(max-width:520px){.live-driver-view .live-driver-map-stage{height:190px;max-height:26dvh;min-height:160px}.live-driver-view button{width:100%}.live-driver-view .live-driver-map-tools button{width:auto!important}}@media(prefers-reduced-motion:reduce){.live-driver-view *{transition:none!important}}";
   document.head.append(styles);
   let active = false;
   const viewers = new Map();
@@ -67,10 +67,52 @@ import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './supabase-config.js';
     const status = document.createElement("p");
     status.className = "live-driver-status";
     status.textContent = "Google Maps tracking appears while the driver has enabled location sharing.";
+    const mapStage = document.createElement("div");
+    mapStage.className = "live-driver-map-stage";
+    mapStage.hidden = true;
     const mapNode = document.createElement("div");
     mapNode.className = "live-driver-map";
-    mapNode.hidden = true;
-    box.append(button, driverCard, arrival, status, mapNode);
+    const mapTools = document.createElement("div");
+    mapTools.className = "live-driver-map-tools";
+    const recenterMap = document.createElement("button");
+    recenterMap.type = "button";
+    recenterMap.textContent = "◎ Recenter";
+    recenterMap.setAttribute("aria-label", "Recenter live driver map");
+    const expandMap = document.createElement("button");
+    expandMap.type = "button";
+    expandMap.textContent = "⛶ Enlarge";
+    expandMap.setAttribute("aria-label", "Enlarge live driver map");
+    let mapStagePlaceholder = null;
+    let mapStageOriginalParent = null;
+    const closeExpandedMap = () => {
+      if (!mapStage.classList.contains("is-expanded")) return;
+      if (mapStagePlaceholder?.isConnected) mapStagePlaceholder.replaceWith(mapStage);
+      else mapStageOriginalParent?.append(mapStage);
+      mapStage.classList.remove("is-expanded");
+      document.body.classList.remove("sh-map-expanded");
+      expandMap.textContent = "⛶ Enlarge";
+      mapStagePlaceholder = null;
+    };
+    recenterMap.addEventListener("click", () => {
+      if (driverMarker && map) { map.panTo(driverMarker.getPosition()); map.setZoom(Math.max(map.getZoom() || 13, 14)); }
+      else if (map && pickupMarker && dropoffMarker) { const bounds = new maps.LatLngBounds(); bounds.extend(pickupMarker.getPosition()); bounds.extend(dropoffMarker.getPosition()); map.fitBounds(bounds, 48); }
+    });
+    expandMap.addEventListener("click", () => {
+      if (mapStage.classList.contains("is-expanded")) closeExpandedMap();
+      else {
+        mapStageOriginalParent = mapStage.parentNode;
+        mapStagePlaceholder = document.createComment("Customer live map position");
+        mapStage.before(mapStagePlaceholder);
+        document.body.append(mapStage);
+        mapStage.classList.add("is-expanded");
+        document.body.classList.add("sh-map-expanded");
+        expandMap.textContent = "× Close map";
+      }
+      requestAnimationFrame(() => { if (map && maps) maps.event.trigger(map, "resize"); });
+    });
+    mapTools.append(recenterMap, expandMap);
+    mapStage.append(mapNode, mapTools);
+    box.append(button, driverCard, arrival, status, mapStage);
     card.append(box);
     let map = null, maps = null, driverMarker = null, pickupMarker = null, dropoffMarker = null, routeLine = null, timer = null, trackingEnabled = false, refreshing = false;
     let routeRequested = false;
@@ -110,7 +152,7 @@ import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './supabase-config.js';
         bounds.extend({ lat: point[1], lng: point[0] });
       }
       if (!bounds.isEmpty()) map.fitBounds(bounds, 48);
-      mapNode.hidden = false;
+      mapStage.hidden = false;
       requestAnimationFrame(() => maps.event.trigger(map, "resize"));
     };
     const refresh = async () => {
@@ -195,9 +237,10 @@ import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './supabase-config.js';
         if (map) maps?.event?.clearInstanceListeners(map);
         [driverMarker, pickupMarker, dropoffMarker].forEach(marker => marker?.setMap(null));
         routeLine?.setMap(null);
+        closeExpandedMap();
         map = null; maps = null; driverMarker = pickupMarker = dropoffMarker = routeLine = null; routeRequested = false;
         mapNode.replaceChildren();
-        mapNode.hidden = true;
+        mapStage.hidden = true;
         button.textContent = "Track driver live";
         status.textContent = "Live tracking paused.";
         return;
@@ -222,6 +265,7 @@ import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './supabase-config.js';
         document.dispatchEvent(new Event('swifthaul:live-tracking-ended'));
       }
       stopPolling();
+      closeExpandedMap();
       document.removeEventListener("visibilitychange", onVisibilityChange);
       if (map) maps?.event?.clearInstanceListeners(map);
       [driverMarker, pickupMarker, dropoffMarker].forEach(marker => marker?.setMap(null));
