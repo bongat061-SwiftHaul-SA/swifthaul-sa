@@ -5,8 +5,10 @@ const isGitHubPagesStagingPreview = typeof window !== 'undefined' &&
   window.location.hostname === 'bongat061-swifthaul-sa.github.io' &&
   (window.location.pathname.startsWith('/swifthaul-sa-preview/') ||
    window.location.pathname.startsWith('/swifthaul-sa-staging/'));
-const isSwiftHaulDomainDriverTest = typeof window !== 'undefined' && window.location.hostname === 'swifthaul-sa.co.za';
-const isStagingPreview = isNetlifyStagingPreview || isGitHubPagesStagingPreview || isSwiftHaulDomainDriverTest;
+const isSwiftHaulStagingDomain = typeof window !== 'undefined' &&
+  (window.location.hostname === 'swifthaul-sa.co.za' ||
+   window.location.hostname === 'www.swifthaul-sa.co.za');
+const isStagingPreview = isNetlifyStagingPreview || isGitHubPagesStagingPreview || isSwiftHaulStagingDomain;
 export const SUPABASE_URL = isStagingPreview
   ? 'https://tagkbropgzthsbjlhyvz.supabase.co'
   : 'https://jikstpnvsdjhcibtjilp.supabase.co';
