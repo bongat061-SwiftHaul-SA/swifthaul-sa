@@ -19,7 +19,7 @@
     try {
       const maps = await window.SwiftHaulGoogleMaps?.load();
       if (!maps) throw new Error("Map service unavailable.");
-      map = new maps.Map(mapEl, { center: {lat:-29.0,lng:24.0}, zoom:5, mapTypeControl:false, streetViewControl:false, fullscreenControl:false, zoomControl:true, gestureHandling:"greedy", clickableIcons:false });
+      map = new maps.Map(mapEl, { center: {lat:-29.0,lng:24.0}, zoom:5, mapTypeControl:false, streetViewControl:false, fullscreenControl:false, zoomControl:true, gestureHandling:"greedy", clickableIcons:false, backgroundColor:"#17212b", styles:window.SwiftHaulGoogleMaps?.darkStyles||[] });
       geocoder = new maps.Geocoder(); ready = true;
       maps.event.addListener(map, "idle", () => { clearTimeout(timer); timer=setTimeout(fetchAvailability,450); });
       hint.hidden = true;
