@@ -121,7 +121,7 @@ Deno.serve(async (req: Request) => {
   const waybill = new URL(req.url).searchParams.get("waybill");
   if (!waybill || waybill.length > 100) return reply(400, { error: "waybill_required" });
   const { data: booking, error: bookingError } = await admin.from("customer_bookings")
-    .select("waybill,status,driver_user_id,owner_hash,refunded_at")
+    .select("waybill,status,driver_user_id,owner_hash,refunded_at,arrived_pickup_at,arrived_dropoff_at,assigned_driver")
     .eq("waybill", waybill).maybeSingle();
   if (bookingError) return reply(500, { error: "delivery_lookup_failed" });
   if (!booking || booking.refunded_at || !activeStatuses.includes(booking.status))
@@ -157,7 +157,7 @@ Deno.serve(async (req: Request) => {
   };
   if (!location || Date.now() - Date.parse(location.updated_at) > 120000) {
     if (location) await admin.from("driver_live_locations").delete().eq("waybill", waybill);
-    return reply(200, { sharing: false, location: null, driver, status: booking.status, message: "Driver location is not currently being shared." });
+    return reply(200, { sharing: false, location: null, driver, status: booking.status, arrived_pickup_at: booking.arrived_pickup_at, arrived_dropoff_at: booking.arrived_dropoff_at, message: "Driver location is not currently being shared." });
   }
-  return reply(200, { sharing: true, location, driver, status: booking.status });
+  return reply(200, { sharing: true, location, driver, status: booking.status, arrived_pickup_at: booking.arrived_pickup_at, arrived_dropoff_at: booking.arrived_dropoff_at });
 });
