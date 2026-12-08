@@ -440,6 +440,7 @@ if (app === 'driver' || app === 'company') {
           if (mapStagePlaceholder?.isConnected) mapStagePlaceholder.replaceWith(mapStage);
           else mapStageOriginalParent?.append(mapStage);
           mapStage.classList.remove('is-expanded');
+          ['position','inset','width','height','maxHeight','minHeight','zIndex'].forEach(key => mapStage.style.removeProperty(key.replace(/[A-Z]/g, m => '-' + m.toLowerCase())));
           document.body.classList.remove('sh-map-expanded');
           expandMap.textContent = '⛶ Enlarge';
           mapStagePlaceholder = null;
@@ -449,10 +450,18 @@ if (app === 'driver' || app === 'company') {
           mapStage.before(mapStagePlaceholder);
           document.body.append(mapStage);
           mapStage.classList.add('is-expanded');
+          mapStage.style.position = 'fixed';
+          mapStage.style.inset = '0';
+          mapStage.style.width = '100vw';
+          mapStage.style.height = '100dvh';
+          mapStage.style.maxHeight = '100dvh';
+          mapStage.style.minHeight = '100dvh';
+          mapStage.style.zIndex = '2147483000';
           document.body.classList.add('sh-map-expanded');
           expandMap.textContent = '× Close map';
+          expandMap.setAttribute('aria-label', 'Close full-screen route map');
         }
-        requestAnimationFrame(() => { if (map && mapsApi) { mapsApi.event.trigger(map, 'resize'); fitRoute(); } });
+        requestAnimationFrame(() => requestAnimationFrame(() => { if (map && mapsApi) { mapsApi.event.trigger(map, 'resize'); fitRoute(); } }));
       });
       mapTools.append(recenter, expandMap);
       const mapLegend = document.createElement('div');
