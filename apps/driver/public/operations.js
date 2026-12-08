@@ -578,7 +578,7 @@ if (app === 'driver' || app === 'company') {
         currentDriverPoint = [coords.latitude, coords.longitude];
         if (map && mapLoaded && mapsApi) {
           const point={lat:coords.latitude,lng:coords.longitude};
-          if (!driverMarker) driverMarker = new mapsApi.Marker({map,position:point,title:'Your current position',icon:{path:mapsApi.SymbolPath.CIRCLE,scale:10,fillColor:'#176b52',fillOpacity:1,strokeColor:'#fff',strokeWeight:4}});
+          if (!driverMarker) driverMarker = window.SwiftHaulGoogleMaps.createVehicleMarker(map,mapsApi,point,'Your vehicle location');
           else driverMarker.setPosition(point);
           if (!accuracyRing) accuracyRing = new mapsApi.Circle({map,center:point,radius:Math.max(10,coords.accuracy||10),strokeColor:'#176b52',strokeOpacity:.7,strokeWeight:1,fillColor:'#176b52',fillOpacity:.10,clickable:false});
           else {accuracyRing.setCenter(point);accuracyRing.setRadius(Math.max(10,coords.accuracy||10));}
@@ -592,11 +592,11 @@ if (app === 'driver' || app === 'company') {
         window.SwiftHaulGoogleMaps.load().then(maps => {
           if (!trackingMap.isConnected) return;
           mapsApi=maps;
-          map=new maps.Map(trackingMap,{center:{lat:points[0][0],lng:points[0][1]},zoom:12,mapTypeControl:false,streetViewControl:false,fullscreenControl:false,zoomControl:true,gestureHandling:'greedy',backgroundColor:'#111720'});
+          map=new maps.Map(trackingMap,{center:{lat:points[0][0],lng:points[0][1]},zoom:12,mapTypeControl:false,streetViewControl:false,fullscreenControl:false,zoomControl:true,gestureHandling:'greedy',backgroundColor:'#17212b',styles:window.SwiftHaulGoogleMaps?.darkStyles||[]});
           const addPin=(point,title,color)=>new maps.Marker({map,position:{lat:point[0],lng:point[1]},title,icon:{path:maps.SymbolPath.CIRCLE,scale:10,fillColor:color,fillOpacity:1,strokeColor:'#fff',strokeWeight:3}});
           if(validPoint(pickup))addPin([pickup.lat,pickup.lng],'Pickup','#e9edf2');
           if(validPoint(dropoff))addPin([dropoff.lat,dropoff.lng],'Drop-off','#9eb6d4');
-          routeLine=new maps.Polyline({map,path:points.map(([lat,lng])=>({lat,lng})),strokeColor:'#9eb6d4',strokeOpacity:.98,strokeWeight:5});
+          routeLine=new maps.Polyline({map,path:points.map(([lat,lng])=>({lat,lng})),strokeColor:'#42d7ff',strokeOpacity:1,strokeWeight:6});
           mapLoaded=true;fitRoute();if(points.length===2)updateRoute(order.status==='in_transit'&&currentDriverPoint?currentDriverPoint:[pickup.lat,pickup.lng]);
           if(currentDriverPosition)showPosition(currentDriverPosition);
           maps.event.addListener(map,'tilesloaded',()=>{trackingMap.dataset.googleMapReady='true';});
