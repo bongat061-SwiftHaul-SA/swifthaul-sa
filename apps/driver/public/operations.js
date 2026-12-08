@@ -429,7 +429,32 @@ if (app === 'driver' || app === 'company') {
       const recenter = document.createElement('button');
       recenter.type = 'button'; recenter.className = 'tracking-map-tool';
       recenter.textContent = '◎  Recenter';
-      mapTools.append(recenter);
+      const expandMap = document.createElement('button');
+      expandMap.type = 'button';
+      expandMap.className = 'tracking-map-tool tracking-map-expand';
+      expandMap.textContent = '⛶ Enlarge';
+      let mapStagePlaceholder = null;
+      let mapStageOriginalParent = mapStage.parentNode;
+      expandMap.addEventListener('click', () => {
+        if (mapStage.classList.contains('is-expanded')) {
+          if (mapStagePlaceholder?.isConnected) mapStagePlaceholder.replaceWith(mapStage);
+          else mapStageOriginalParent?.append(mapStage);
+          mapStage.classList.remove('is-expanded');
+          document.body.classList.remove('sh-map-expanded');
+          expandMap.textContent = '⛶ Enlarge';
+          mapStagePlaceholder = null;
+        } else {
+          mapStageOriginalParent = mapStage.parentNode;
+          mapStagePlaceholder = document.createComment('Driver map position');
+          mapStage.before(mapStagePlaceholder);
+          document.body.append(mapStage);
+          mapStage.classList.add('is-expanded');
+          document.body.classList.add('sh-map-expanded');
+          expandMap.textContent = '× Close map';
+        }
+        requestAnimationFrame(() => { if (map && mapsApi) { mapsApi.event.trigger(map, 'resize'); fitRoute(); } });
+      });
+      mapTools.append(recenter, expandMap);
       const mapLegend = document.createElement('div');
       mapLegend.className = 'tracking-map-legend';
       mapLegend.innerHTML = '<span><i class="pickup-dot"></i> Pickup</span><span><i class="dropoff-dot"></i> Drop-off</span><span><i class="driver-dot"></i> You</span>';
