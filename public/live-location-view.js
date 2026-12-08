@@ -122,7 +122,7 @@ import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './supabase-config.js';
       maps = await window.SwiftHaulGoogleMaps.load();
       const center = point || (hasPickup ? pickup : dropoff);
       if (!center) throw new Error("Waiting for booking location details before displaying Google Maps.");
-      map = new maps.Map(mapNode, { center: { lat: center[1], lng: center[0] }, zoom: 13, mapTypeControl: false, streetViewControl: false, fullscreenControl: false, zoomControl: true, gestureHandling: "greedy", backgroundColor: "#e4e9ed" });
+      map = new maps.Map(mapNode, { center: { lat: center[1], lng: center[0] }, zoom: 13, mapTypeControl: false, streetViewControl: false, fullscreenControl: false, zoomControl: true, gestureHandling: "greedy", backgroundColor: "#17212b", styles: window.SwiftHaulGoogleMaps?.darkStyles || [] });
       const bounds = new maps.LatLngBounds();
       if (hasPickup) {
         pickupMarker = new maps.Marker({ map, position: { lat: pickup[1], lng: pickup[0] }, title: "Pickup", icon: { path: maps.SymbolPath.CIRCLE, scale: 9, fillColor: "#176b52", fillOpacity: 1, strokeColor: "#fff", strokeWeight: 3 } });
@@ -133,7 +133,7 @@ import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './supabase-config.js';
         bounds.extend({ lat: dropoff[1], lng: dropoff[0] });
       }
       if (hasPickup && hasDropoff) {
-        routeLine = new maps.Polyline({ map, path: [{ lat: pickup[1], lng: pickup[0] }, { lat: dropoff[1], lng: dropoff[0] }], strokeColor: "#9eb6d4", strokeOpacity: .9, strokeWeight: 4 });
+        routeLine = new maps.Polyline({ map, path: [{ lat: pickup[1], lng: pickup[0] }, { lat: dropoff[1], lng: dropoff[0] }], strokeColor: "#42d7ff", strokeOpacity: 1, strokeWeight: 6 });
         if (!routeRequested) {
           routeRequested = true;
           const service = new maps.DirectionsService();
@@ -148,7 +148,7 @@ import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './supabase-config.js';
         }
       }
       if (point) {
-        driverMarker = new maps.Marker({ map, position: { lat: point[1], lng: point[0] }, title: "Driver live location", zIndex: 1000, icon: { path: maps.SymbolPath.CIRCLE, scale: 9, fillColor: "#16845b", fillOpacity: 1, strokeColor: "#fff", strokeWeight: 3 } });
+        driverMarker = window.SwiftHaulGoogleMaps.createVehicleMarker(map, maps, { lat: point[1], lng: point[0] });
         bounds.extend({ lat: point[1], lng: point[0] });
       }
       if (!bounds.isEmpty()) map.fitBounds(bounds, 48);
@@ -202,7 +202,7 @@ import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './supabase-config.js';
           await ensureMap(point, pickup, dropoff, hasPickup, hasDropoff);
           if (point && maps && map) {
             const position = { lat: point[1], lng: point[0] };
-            if (!driverMarker) driverMarker = new maps.Marker({ map, position, title: "Driver live location", zIndex: 1000, icon: { path: maps.SymbolPath.CIRCLE, scale: 9, fillColor: "#16845b", fillOpacity: 1, strokeColor: "#fff", strokeWeight: 3 } });
+            if (!driverMarker) driverMarker = window.SwiftHaulGoogleMaps.createVehicleMarker(map, maps, position);
             else driverMarker.setPosition(position);
           }
         }
