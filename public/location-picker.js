@@ -174,7 +174,7 @@
     sources:{base:{type:'raster',tiles:[tiles],tileSize:256,attribution:'&copy; OpenStreetMap contributors &copy; CARTO'}},
     layers:[{id:'base-raster',type:'raster',source:'base'}]
   });
-  const mapStyle = rasterStyle('https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png');
+  const mapStyle = rasterStyle('https://basemaps.cartocdn.com/rastertiles/dark_all/{z}/{x}/{y}.png');
   const cameraMove = (center, zoom=14) => {
     if (googleMap) { googleMap.panTo({lat:center[1],lng:center[0]}); googleMap.setZoom(zoom); }
     else if (map) map.flyTo({center,zoom,duration:350});
@@ -197,7 +197,7 @@
       $('loc-status').textContent='Loading Google Maps…';
       googleMapLoading=loadGoogleMaps().then(()=>{
         googleMap=new google.maps.Map($('global-location-map'),{
-          center:{lat:-26.32516865200042,lng:28.195352552065742},zoom:13.5,mapTypeId:'roadmap',
+          center:{lat:-26.32516865200042,lng:28.195352552065742},zoom:13.5,mapTypeId:'roadmap',backgroundColor:'#17212b',styles:window.SwiftHaulGoogleMaps?.darkStyles||[],
           mapTypeControl:false,streetViewControl:false,fullscreenControl:true,clickableIcons:false,
           ...(googleMapId ? {mapId:googleMapId} : {}),
           gestureHandling:'greedy',controlSize:32
@@ -250,7 +250,7 @@
         fallbackUsed=true;
         mapLoaded=false;
         $('loc-status').textContent='Switching to the lightweight OpenStreetMap map because the detailed map is slow…';
-        map.setStyle(rasterStyle('https://tile.openstreetmap.org/{z}/{x}/{y}.png'));
+        map.setStyle(rasterStyle('https://basemaps.cartocdn.com/rastertiles/dark_all/{z}/{x}/{y}.png'));
         armWatchdog();
       },10000);
     };
