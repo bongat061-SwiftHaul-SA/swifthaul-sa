@@ -391,7 +391,7 @@ if (app === 'driver' || app === 'company') {
     nextStep.append(nextStepLabel, progress, nextStepDetail);
     card.append(nextStep);
 
-    // Driver-only, Uber Parcel-inspired tracking experience. GPS remains local to this device.
+    // Driver-only delivery tracking. GPS is shown locally and securely shared for this assigned delivery.
     if (app === 'driver' && ['accepted', 'picked_up', 'in_transit'].includes(order.status)) {
       const pickup = { lat: Number(order.pickup_latitude), lng: Number(order.pickup_longitude) };
       const dropoff = { lat: Number(order.dropoff_latitude), lng: Number(order.dropoff_longitude) };
@@ -482,7 +482,7 @@ if (app === 'driver' || app === 'company') {
       trackingActions.append(startTracking, stopTracking);
       const trackingNote = document.createElement('p');
       trackingNote.className = 'tracking-note';
-      trackingNote.textContent = 'Your GPS position is shown on this device only. Customer and dispatch sharing is not enabled yet.';
+      trackingNote.textContent = 'Start GPS tracking to share your live position with this delivery’s customer and authorised dispatch.';
       const trackingUpdated = document.createElement('small');
       trackingUpdated.className = 'tracking-updated';
       trackingUpdated.textContent = 'Allow location access to show your live position.';
@@ -492,6 +492,25 @@ if (app === 'driver' || app === 'company') {
 
       let map = null, driverMarker = null, accuracyRing = null, routeLine = null, watchId = null, mapsApi = null;
       let currentDriverPoint = null, currentDriverPosition = null;
+      let lastLocationUploadAt = 0, locationUploadInFlight = false;
+      const publishDeliveryLocation = async position => {
+        if (!order.waybill || locationUploadInFlight || Date.now() - lastLocationUploadAt < 8000) return;
+        const client = window.swiftHaulSupabase;
+        if (!client) { trackingNote.textContent = 'Secure account connection unavailable. Your GPS is currently visible on this device only.'; return; }
+        locationUploadInFlight = true;
+        lastLocationUploadAt = Date.now();
+        const coords = position.coords;
+        try {
+          const { data, error } = await client.functions.invoke('driver-location', { body: {
+            waybill: order.waybill, sharing: true,
+            latitude: coords.latitude, longitude: coords.longitude, accuracy_m: coords.accuracy
+          }});
+          if (error || data?.error) throw new Error(data?.error || error?.message || 'Secure location upload failed.');
+          trackingNote.textContent = 'Live GPS is being shared securely with this delivery’s customer and authorised dispatch.';
+        } catch (error) {
+          trackingNote.textContent = 'GPS is visible on this device only. Customer and dispatch sharing failed: ' + error.message;
+        } finally { locationUploadInFlight = false; }
+      };
       const points = [];
       if (validPoint(pickup)) points.push([pickup.lat, pickup.lng]);
       if (validPoint(dropoff)) points.push([dropoff.lat, dropoff.lng]);
@@ -520,6 +539,7 @@ if (app === 'driver' || app === 'company') {
       };
       const showPosition = position => {
         currentDriverPosition = position;
+        publishDeliveryLocation(position);
         const coords = position.coords;
         currentDriverPoint = [coords.latitude, coords.longitude];
         if (map && mapLoaded && mapsApi) {
@@ -556,6 +576,7 @@ if (app === 'driver' || app === 'company') {
         }
         if (watchId !== null) return;
         trackingState.textContent = 'Getting GPS fix…';
+        trackingNote.textContent = 'Connecting secure customer and dispatch sharing…';
         startTracking.disabled = true;
         navigator.geolocation.getCurrentPosition(position => {
           showPosition(position);
@@ -583,6 +604,10 @@ if (app === 'driver' || app === 'company') {
         watchId = null;
         trackingState.textContent = 'Tracking paused';
         trackingUpdated.textContent = 'GPS updates have stopped on this device.';
+        const client = window.swiftHaulSupabase;
+        if (client && order.waybill) client.functions.invoke('driver-location', { body: { waybill: order.waybill, sharing: false } })
+          .then(({data,error}) => { trackingNote.textContent = error || data?.error ? 'Device tracking stopped. The server could not confirm that sharing was stopped.' : 'Live location sharing has been stopped for this delivery.'; })
+          .catch(() => { trackingNote.textContent = 'Device tracking stopped. Server sharing status could not be confirmed.'; });
         startTracking.disabled = false; stopTracking.disabled = true;
       });
       recenter.addEventListener('click', () => {
