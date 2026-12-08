@@ -28,7 +28,6 @@
     document.getElementById('vehicle-price').textContent = item.price;
     const art = document.getElementById('vehicle-illustration');
     art.querySelector('.bike-drawing').textContent = item.symbol;
-    art.querySelector('.bike-drawing').className = item.art;
   }));
   const revealItems = document.querySelectorAll('.reveal');
   if ('IntersectionObserver' in window) {
