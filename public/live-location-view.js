@@ -188,6 +188,8 @@ import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './supabase-config.js';
     button.addEventListener("click", () => {
       if (trackingEnabled) {
         trackingEnabled = false;
+        window.SwiftHaulLiveTrackingActive = false;
+        document.dispatchEvent(new Event('swifthaul:live-tracking-ended'));
         stopPolling();
         if (map) maps?.event?.clearInstanceListeners(map);
         [driverMarker, pickupMarker, dropoffMarker].forEach(marker => marker?.setMap(null));
@@ -200,13 +202,19 @@ import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './supabase-config.js';
         return;
       }
       trackingEnabled = true;
+      window.SwiftHaulLiveTrackingActive = true;
       button.textContent = "Pause live tracking";
       status.dataset.state = "stale";
       status.textContent = "Connecting to Google Maps and your driver’s live GPS…";
       startPolling();
     });
     viewers.set(waybill, () => {
+      const wasTracking = trackingEnabled;
       trackingEnabled = false;
+      if (wasTracking) {
+        window.SwiftHaulLiveTrackingActive = false;
+        document.dispatchEvent(new Event('swifthaul:live-tracking-ended'));
+      }
       stopPolling();
       document.removeEventListener("visibilitychange", onVisibilityChange);
       if (map) maps?.event?.clearInstanceListeners(map);
