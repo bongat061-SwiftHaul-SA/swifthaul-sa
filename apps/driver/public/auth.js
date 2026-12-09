@@ -14,160 +14,6 @@ const form = document.getElementById('auth-form');
 const status = document.getElementById('auth-status');
 const submit = form.querySelector('[type=submit]');
 
-const TURNSTILE_SITE_KEY = '0x4AAAAAAGmtxaHDEWKXpf9p';
-const turnstileContainer = document.createElement('div');
-turnstileContainer.id = 'signup-turnstile-verification';
-turnstileContainer.hidden = true;
-turnstileContainer.style.margin = '12px 0';
-turnstileContainer.setAttribute('aria-label', 'Human verification');
-const termsAnchor = document.getElementById('terms-acceptance');
-if (termsAnchor?.parentNode === form) form.insertBefore(turnstileContainer, termsAnchor);
-else form.insertBefore(turnstileContainer, submit);
-let turnstileWidgetId = null;
-let turnstileToken = '';
-let turnstileLoadPromise = null;
-function loadTurnstile() {
-  if (window.turnstile?.render) return Promise.resolve();
-  if (turnstileLoadPromise) return turnstileLoadPromise;
-  turnstileLoadPromise = new Promise((resolve, reject) => {
-    const script = document.createElement('script');
-    script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
-    script.async = true;
-    script.defer = true;
-    script.onload = resolve;
-    script.onerror = () => reject(new Error('Cloudflare verification could not be loaded.'));
-    document.head.append(script);
-  });
-  return turnstileLoadPromise;
-}
-function showSignupTurnstile() {
-  turnstileContainer.hidden = false;
-  loadTurnstile().then(() => {
-    if (turnstileWidgetId === null) {
-      turnstileWidgetId = window.turnstile.render(turnstileContainer, {
-        sitekey: TURNSTILE_SITE_KEY,
-        theme: 'auto',
-        size: 'normal',
-        appearance: 'always',
-        callback: token => { turnstileToken = token; },
-        'expired-callback': () => { turnstileToken = ''; },
-        'error-callback': () => { turnstileToken = ''; }
-      });
-    } else {
-      window.turnstile.reset(turnstileWidgetId);
-    }
-  }).catch(error => {
-    console.warn('Turnstile could not be initialized:', error);
-    status.textContent = 'Human verification could not be loaded. Check your connection and try again.';
-  });
-}
-function resetSignupTurnstile() {
-  turnstileToken = '';
-  if (turnstileWidgetId !== null && window.turnstile?.reset) {
-    try { window.turnstile.reset(turnstileWidgetId); } catch (error) { console.warn('Turnstile reset pending:', error); }
-  }
-}
-
-function showSignIn(message = '') {
-  if (restoreScreen) restoreScreen.hidden = true;
-  authScreen.hidden = false;
-  workspace.hidden = true;
-  document.body.dataset.authState = 'anonymous';
-  if (message) status.textContent = message;
-}
-function showSessionRestore(message = 'Restoring your secure session…', allowRecoveryActions = false) {
-  authScreen.hidden = true;
-  workspace.hidden = true;
-  if (restoreScreen) {
-    restoreScreen.hidden = false;
-    const note = restoreScreen.querySelector('[data-session-message]');
-    if (note) note.textContent = message;
-    const retry = restoreScreen.querySelector('[data-session-retry]');
-    if (retry) retry.hidden = !allowRecoveryActions;
-    const signIn = restoreScreen.querySelector('[data-session-signin]');
-    if (signIn) signIn.hidden = !allowRecoveryActions;
-  }
-  document.body.dataset.authState = 'checking';
-}
-restoreScreen?.querySelector('[data-session-retry]')?.addEventListener('click', () => init());
-restoreScreen?.querySelector('[data-session-signin]')?.addEventListener('click', () => showSignIn());
-
-let mode = 'login';
-let currentUser = null;
-const supportsPin = app === 'driver';
-const PIN_ACCOUNT_KEY = 'swifthaul.driver.pin-account';
-function rememberPinAccount(email) {
-  if (typeof email !== 'string' || !email.includes('@')) return;
-  try { localStorage.setItem(PIN_ACCOUNT_KEY, email.trim().toLowerCase()); } catch (error) { console.warn('Could not remember Driver PIN account on this device:', error); }
-}
-function rememberedPinAccount() {
-  try { return localStorage.getItem(PIN_ACCOUNT_KEY) || ''; } catch { return ''; }
-}
-const pinLabel = document.createElement('label');
-pinLabel.textContent = '6-digit PIN';
-pinLabel.hidden = true;
-const pinInput = document.createElement('input');
-pinInput.name = 'loginPin';
-pinInput.type = 'password';
-pinInput.inputMode = 'numeric';
-pinInput.pattern = '[0-9]{6}';
-pinInput.maxLength = 6;
-pinInput.autocomplete = 'one-time-code';
-pinInput.placeholder = 'Enter your 6-digit PIN';
-pinLabel.append(pinInput);
-form.insertBefore(pinLabel, document.getElementById('terms-acceptance'));
-const pinLoginButton = document.createElement('button');
-pinLoginButton.type = 'button';
-pinLoginButton.textContent = 'Use 6-digit PIN';
-pinLoginButton.hidden = !supportsPin;
-form.after(pinLoginButton);
-pinLoginButton.addEventListener('click', () => setMode(mode === 'pin' ? 'login' : 'pin'));
-let pinPanel = null;
-
-const titles = {
-  login: 'Welcome back.',
-  pin: 'Sign in with your six-digit PIN.',
-  signup: 'Join the SwiftHaul driver network.',
-  recovery: 'Forgot your password?',
-  reset: 'Choose a new password.'
-};
-
-function setMode(next) {
-  mode = next;
-  const signup = mode === 'signup';
-  const recovery = mode === 'recovery';
-  const reset = mode === 'reset';
-  const pinLogin = mode === 'pin';
-  document.getElementById('auth-title').textContent = titles[mode];
-  form.elements.name.closest('label').hidden = !signup;
-  form.elements.name.required = signup;
-  for (const field of ['city','province']) { const control=form.elements[field]; if(control){control.closest('label').hidden=!signup;control.required=signup;} }
-  for (const field of ['phone','licenseNumber','licenseExpiry','vehicleType','vehicleRegistration']) {
-    const control = form.elements[field];
-    if (control) {
-      control.closest('label').hidden = !signup;
-      control.required = signup;
-    }
-  }
-  form.elements.email.closest('label').hidden = reset || pinLogin;
-  form.elements.email.required = !reset && !pinLogin;
-  form.elements.password.closest('label').hidden = recovery || pinLogin;
-  form.elements.password.required = !recovery && !pinLogin;
-  pinLabel.hidden = !pinLogin;
-  pinInput.required = pinLogin;
-  pinLoginButton.hidden = !supportsPin || !['login','pin'].includes(mode);
-  pinLoginButton.textContent = pinLogin ? 'Use password instead' : 'Use 6-digit PIN';
-  form.elements.password.minLength = mode === 'login' ? 1 : 10;
-  form.elements.password.autocomplete = mode === 'login' ? 'current-password' : 'new-password';
-  document.getElementById('terms-acceptance').hidden = !signup;
-  form.elements.acceptTerms.required = signup;
-  form.elements.acceptTerms.checked = false;
-  submit.textContent = ({login:'Sign in',pin:'Sign in with PIN',signup:'Create driver account',recovery:'Send reset link',reset:'Save new password'})[mode];
-  status.textContent = '';
-  if (signup) showSignupTurnstile();
-  else { turnstileContainer.hidden = true; resetSignupTurnstile(); }
-}
-
 function showWorkspace(user) {
   currentUser = user;
   document.querySelectorAll('[data-user-name]').forEach(el => { el.textContent = user.name || user.email || 'Your account'; });
@@ -357,10 +203,6 @@ form.addEventListener('submit', async event => {
     form.elements.acceptTerms.reportValidity();
     return;
   }
-  if (mode === 'signup' && !turnstileToken) {
-    status.textContent = 'Please complete the human verification before creating your account.';
-    return;
-  }
   submit.disabled = true;
   status.textContent = 'Please wait…';
   try {
@@ -408,7 +250,6 @@ form.addEventListener('submit', async event => {
         throw new Error('Enter a valid licence expiry date in the future.');
       const { data: intentData, error: intentError } = await supabase.functions.invoke('driver-signup-intent', { body: {} });
       if (intentError || !intentData?.intent_id) throw new Error(intentData?.error || intentError?.message || 'Secure Driver registration could not start.');
-      const signupCaptchaToken = turnstileToken;
       const signupRedirect = new URL(window.location.href.split('#')[0]);
       signupRedirect.searchParams.set('driver_signup_intent', intentData.intent_id);
       sessionStorage.setItem('swifthaul.driver.signup.intent', intentData.intent_id);
@@ -429,11 +270,9 @@ form.addEventListener('submit', async event => {
             vehicle_registration: form.elements.vehicleRegistration.value.trim().toUpperCase(),
             terms_accepted: true,
             terms_version: '2026-10-30-wallet',
-            turnstile_token: signupCaptchaToken
           }
         }
       });
-      resetSignupTurnstile();
       if (error) throw error;
       form.elements.password.value = '';
       if (data.user?.id) {
