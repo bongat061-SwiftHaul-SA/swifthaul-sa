@@ -178,3 +178,33 @@ body[data-app="customer"] .customer-terms-acknowledgement input[type="checkbox"]
 .wordmark span,.wordmark small{display:none!important;}
 .wordmark::before{content:"";display:block;width:44px;height:44px;flex:0 0 44px;border-radius:12px;background:url("./icon.svg") center/contain no-repeat;}
 @media(max-width:520px){.wordmark{min-height:40px;}.wordmark::before{width:40px;height:40px;flex-basis:40px;}}
+
+
+/* Keep the signup terms checkbox and copy aligned inside the auth card. */
+#auth-screen .auth-panel .terms-acceptance {
+  display:flex;
+  align-items:flex-start;
+  justify-content:flex-start;
+  width:100%;
+  min-width:0;
+  margin:0;
+  padding:0;
+  text-align:left;
+  gap:10px;
+}
+#auth-screen .auth-panel .terms-acceptance input[type="checkbox"] {
+  display:block;
+  flex:0 0 18px;
+  width:18px;
+  min-width:18px;
+  max-width:18px;
+  height:18px;
+  min-height:18px;
+  margin:2px 0 0;
+  padding:0;
+}
+#auth-screen .auth-panel .terms-acceptance span {
+  flex:1 1 auto;
+  min-width:0;
+  text-align:left;
+}
