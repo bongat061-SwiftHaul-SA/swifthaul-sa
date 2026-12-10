@@ -42,6 +42,7 @@
       <p class="subtle">Use at least 10 characters. Choose a password you do not use elsewhere.</p>
       <p id="driver-password-status" role="status" aria-live="polite"></p>
     </form>
+    <p class="subtle"><a href="https://www.swifthaul-sa.co.za/privacy" target="_blank" rel="noopener noreferrer">Read the SwiftHaul POPIA Privacy Policy</a> to learn about your information rights and how driver data is handled.</p>
     <div class="driver-delete-account">
       <h3>Delete driver account</h3>
       <p>Closing your account disables sign-in and availability and anonymises personal profile details. Delivery, payout and financial records may be retained where required for legal, tax, fraud-prevention and reconciliation purposes.</p>
