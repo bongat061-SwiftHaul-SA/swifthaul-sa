@@ -51,6 +51,7 @@ jobs:
           cp -a apps/company/public dist/company
           cp -a public dist/public
           cp -a privacy dist/privacy
+          cp CNAME dist/CNAME
           if [ -f public/live-location-view.js ]; then cp public/live-location-view.js dist/live-location-view.js; fi
           touch dist/.nojekyll
       - name: Verify deployed platform entry points
