@@ -191,15 +191,31 @@ Deno.serve(async (req: Request) => {
   const rewardRows = (rewards || []).map((row: any) => ({
     ...row, party_type: "customer", reference_type: "dash_reward", reference_id: null,
     document_type: "terms", acceptance_method: row.action || "checkbox",
+    source_table: "customer_dash_reward_terms_acceptances",
   }));
-  const records = [...(rows || []), ...rewardRows]
+  const allRecords = [...(rows || []), ...rewardRows]
+    .map((r: any) => ({ ...r, source_table: r.source_table || "legal_acceptance_register" }))
     .filter((r: any) => (party === "all" || r.party_type === party) &&
       (document === "all" || r.document_type === document))
     .sort((a: any, b: any) => new Date(b.accepted_at).getTime() - new Date(a.accepted_at).getTime());
+  const selectionMode = input?.selection_mode === "selected" ? "selected" : "filtered";
+  const selectedRecords = Array.isArray(input?.selected_records) ? input.selected_records : [];
+  if (selectionMode === "selected") {
+    if (!selectedRecords.length || selectedRecords.length > 1000) return reply(400, { error: "valid_selected_records_required" });
+    const wanted = new Set(selectedRecords.map((r: any) => String(r?.source_table || "") + ":" + String(r?.id || "")));
+    const allowedTables = new Set(["legal_acceptance_register", "customer_dash_reward_terms_acceptances"]);
+    if (selectedRecords.some((r: any) => !allowedTables.has(String(r?.source_table || "")) || !String(r?.id || ""))) {
+      return reply(400, { error: "invalid_selected_records" });
+    }
+    const records = allRecords.filter((r: any) => wanted.has(String(r.source_table) + ":" + String(r.id)));
+    if (records.length !== wanted.size) return reply(400, { error: "selected_records_not_in_filtered_register" });
+    allRecords.splice(0, allRecords.length, ...records);
+  }
+  const records = allRecords;
   if (!records.length) return reply(400, { error: "no_records_match_selection" });
   try {
     const pdf = await createPdf(records, party, document);
-    const filename = `swifthaul-legal-consent-${party}-${document}.pdf`;
+    const filename = `swifthaul-legal-consent-${party}-${document}-${selectionMode}.pdf`;
     const subject = "SwiftHaul SA Legal & Consent Register - " + party + " / " + document;
     await sendSmtp(to, subject, pdf, filename);
     return reply(200, { success: true, sent: true, recipient: to, record_count: records.length, sender: "Account@swifthaul-sa.co.za" });
