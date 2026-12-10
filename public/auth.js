@@ -277,6 +277,10 @@ form.addEventListener('submit', async event => {
     status.textContent = 'Read and accept the terms and conditions to continue.';
     form.elements.acceptTerms.reportValidity(); return;
   }
+  if (mode === 'signup' && !turnstileToken) {
+    status.textContent = 'Please complete the human verification before creating your account.';
+    return;
+  }
   submit.disabled = true; status.textContent = 'Please wait…';
   try {
     const email = form.elements.email.value.trim().toLowerCase(), password = form.elements.password.value;
