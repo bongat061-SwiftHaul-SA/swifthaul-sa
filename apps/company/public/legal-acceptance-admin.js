@@ -74,7 +74,8 @@ function documentTitle(){const v=$("legal-register-document").value;return v==="
 document.addEventListener("DOMContentLoaded",()=>{
  $("legal-register-refresh")?.addEventListener("click",load);
  $("legal-register-export")?.addEventListener("click",exportCsv);
- $("legal-register-pdf")?.addEventListener("click",downloadPdf);\n $("legal-register-email-send")?.addEventListener("click",emailPdf);
+ $("legal-register-pdf")?.addEventListener("click",downloadPdf);
+ $("legal-register-email-send")?.addEventListener("click",emailPdf);
  $("legal-register-party")?.addEventListener("change",render);
  $("legal-register-document")?.addEventListener("change",render);
  if(location.search.includes("page=legal-register"))load();
