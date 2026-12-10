@@ -142,8 +142,12 @@ function setMode(next) {
   }
   const terms = document.getElementById('terms-acceptance');
   const acceptTerms = field('acceptTerms');
+  const privacy = document.getElementById('privacy-acceptance');
+  const acceptPrivacy = field('acceptPrivacy');
   if (terms) terms.hidden = !signup;
   if (acceptTerms) { acceptTerms.required = signup; acceptTerms.checked = false; }
+  if (privacy) privacy.hidden = !signup;
+  if (acceptPrivacy) { acceptPrivacy.required = signup; acceptPrivacy.checked = false; }
   document.getElementById('auth-title').textContent = titles[mode];
   const name = field('name');
   if (name) { name.closest('label').hidden = !signup; name.required = signup; }
@@ -325,6 +329,7 @@ form.addEventListener('submit', async event => {
           city: form.elements.city.value.trim(), province: form.elements.province.value,
           referral_code: form.elements.referralCode?.value.trim().toUpperCase() || '',
           terms_accepted: true, terms_version: '2026-10-30-wallet',
+          privacy_policy_accepted: true, privacy_policy_version: '1.0-2026-12-10', privacy_policy_accepted_at: new Date().toISOString(),
           turnstile_token: signupCaptchaToken
         }}
       });
