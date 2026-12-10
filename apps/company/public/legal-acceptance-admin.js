@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id),esc=v=>String(v??"");
 let allRecords=[];
 const partyLabel=v=>v==="customer"?"Customer":"Driver";
 const documentLabel=v=>v==="privacy"?"POPIA Privacy Policy":"Terms & Conditions";
-const visibleRecords=()=>allRecords.filter(r=>(!("legal-register-party" in document)||$("legal-register-party").value==="all"||r.party_type===$("legal-register-party").value)&&($("legal-register-document").value==="all"||r.document_type===$("legal-register-document").value));
+const visibleRecords=()=>allRecords.filter(r=>($("legal-register-party").value==="all"||r.party_type===$("legal-register-party").value)&&($("legal-register-document").value==="all"||r.document_type===$("legal-register-document").value));
 function render(){
  const body=$("legal-register-body"),rows=visibleRecords();
  body.replaceChildren();
@@ -39,7 +39,7 @@ function downloadPdf(){
  const heading="SwiftHaul SA — Legal & Consent Register";
  const title=partyTitle()+" · "+documentTitle();
  const table=rows.map(r=>"<tr>"+[partyLabel(r.party_type),r.user_id,r.reference_type,r.reference_id||"—",documentLabel(r.document_type),r.terms_version,new Date(r.accepted_at).toLocaleString("en-ZA",{timeZone:"Africa/Johannesburg"}),r.acceptance_method].map(v=>"<td>"+escapeHtml(v)+"</td>").join("")+"</tr>").join("");
- const w=window.open("","_blank","noopener,noreferrer");
+ const w=window.open("","_blank");
  if(!w){$("legal-register-status").textContent="Allow pop-ups to create the PDF, then try again.";return;}
  w.document.write("<!doctype html><html><head><meta charset='utf-8'><title>"+heading+"</title><style>body{font:12px Arial,sans-serif;color:#111;padding:24px}h1{font-size:20px}p{color:#444}.meta{margin:12px 0 20px}table{width:100%;border-collapse:collapse;font-size:9px}th,td{border:1px solid #bbb;padding:6px;text-align:left;overflow-wrap:anywhere}th{background:#eee}footer{margin-top:24px;font-size:10px;color:#555}@media print{@page{size:landscape;margin:12mm}button{display:none}}</style></head><body><h1>"+heading+"</h1><p class='meta'>"+title+"<br>"+rows.length+" records · Generated "+new Date().toLocaleString("en-ZA",{timeZone:"Africa/Johannesburg"})+"</p><table><thead><tr>"+["Party","User ID","Reference","Reference ID","Document","Version","Accepted at (SAST)","Method"].map(v=>"<th>"+v+"</th>").join("")+"</tr></thead><tbody>"+table+"</tbody></table><footer>Confidential administrative record. Acceptance history is read-only.</footer><script>window.onload=()=>window.print()<\/script></body></html>");
  w.document.close();
