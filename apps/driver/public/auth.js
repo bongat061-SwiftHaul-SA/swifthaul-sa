@@ -139,6 +139,10 @@ function setMode(next) {
   document.getElementById('terms-acceptance').hidden = !signup;
   form.elements.acceptTerms.required = signup;
   form.elements.acceptTerms.checked = false;
+  const privacyAcceptance = document.getElementById('privacy-acceptance');
+  privacyAcceptance.hidden = !signup;
+  form.elements.acceptPrivacy.required = signup;
+  form.elements.acceptPrivacy.checked = false;
   submit.textContent = ({login:'Sign in',pin:'Sign in with PIN',signup:'Create driver account',recovery:'Send reset link',reset:'Save new password'})[mode];
   status.textContent = '';
   if (signup) showSignupTurnstile();
@@ -365,6 +369,11 @@ form.addEventListener('submit', async event => {
     form.elements.acceptTerms.reportValidity();
     return;
   }
+  if (mode === 'signup' && !form.elements.acceptPrivacy.checked) {
+    status.textContent = 'Please acknowledge the POPIA Privacy Policy to continue.';
+    form.elements.acceptPrivacy.reportValidity();
+    return;
+  }
   if (mode === 'signup' && !turnstileToken) {
     status.textContent = 'Please complete the human verification before creating your account.';
     return;
@@ -437,6 +446,9 @@ form.addEventListener('submit', async event => {
             vehicle_registration: form.elements.vehicleRegistration.value.trim().toUpperCase(),
             terms_accepted: true,
             terms_version: '2026-10-30-wallet',
+            privacy_policy_accepted: true,
+            privacy_policy_version: '1.0-2026-12-10',
+            privacy_policy_accepted_at: new Date().toISOString(),
             turnstile_token: signupCaptchaToken,
           }
         }
