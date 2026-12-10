@@ -14,6 +14,60 @@ const form = document.getElementById('auth-form');
 const status = document.getElementById('auth-status');
 const submit = form.querySelector('[type=submit]');
 
+const TURNSTILE_SITE_KEY = '0x4AAAAAAGmtxaHDEWKXpf9p';
+const turnstileContainer = document.createElement('div');
+turnstileContainer.id = 'signup-turnstile-verification';
+turnstileContainer.hidden = true;
+turnstileContainer.style.margin = '12px 0';
+turnstileContainer.setAttribute('aria-label', 'Human verification');
+const termsAnchor = document.getElementById('terms-acceptance');
+if (termsAnchor?.parentNode === form) form.insertBefore(turnstileContainer, termsAnchor);
+else form.insertBefore(turnstileContainer, submit);
+let turnstileWidgetId = null;
+let turnstileToken = '';
+let turnstileLoadPromise = null;
+function loadTurnstile() {
+  if (window.turnstile?.render) return Promise.resolve();
+  if (turnstileLoadPromise) return turnstileLoadPromise;
+  turnstileLoadPromise = new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+    script.async = true;
+    script.defer = true;
+    script.onload = resolve;
+    script.onerror = () => reject(new Error('Cloudflare verification could not be loaded.'));
+    document.head.append(script);
+  });
+  return turnstileLoadPromise;
+}
+function showSignupTurnstile() {
+  turnstileContainer.hidden = false;
+  loadTurnstile().then(() => {
+    if (turnstileWidgetId === null) {
+      turnstileWidgetId = window.turnstile.render(turnstileContainer, {
+        sitekey: TURNSTILE_SITE_KEY,
+        theme: 'auto',
+        size: 'normal',
+        appearance: 'always',
+        callback: token => { turnstileToken = token; },
+        'expired-callback': () => { turnstileToken = ''; },
+        'error-callback': () => { turnstileToken = ''; }
+      });
+    } else {
+      window.turnstile.reset(turnstileWidgetId);
+    }
+  }).catch(error => {
+    console.warn('Turnstile could not be initialized:', error);
+    status.textContent = 'Human verification could not be loaded. Check your connection and try again.';
+  });
+}
+function resetSignupTurnstile() {
+  turnstileToken = '';
+  if (turnstileWidgetId !== null && window.turnstile?.reset) {
+    try { window.turnstile.reset(turnstileWidgetId); } catch (error) { console.warn('Turnstile reset pending:', error); }
+  }
+}
+
 let mode = 'login';
 let currentUser = null;
 const supportsPin = app === 'driver';
@@ -87,6 +141,8 @@ function setMode(next) {
   form.elements.acceptTerms.checked = false;
   submit.textContent = ({login:'Sign in',pin:'Sign in with PIN',signup:'Create driver account',recovery:'Send reset link',reset:'Save new password'})[mode];
   status.textContent = '';
+  if (signup) showSignupTurnstile();
+  else { turnstileContainer.hidden = true; resetSignupTurnstile(); }
 }
 
 
@@ -309,6 +365,10 @@ form.addEventListener('submit', async event => {
     form.elements.acceptTerms.reportValidity();
     return;
   }
+  if (mode === 'signup' && !turnstileToken) {
+    status.textContent = 'Please complete the human verification before creating your account.';
+    return;
+  }
   submit.disabled = true;
   status.textContent = 'Please wait…';
   try {
@@ -359,6 +419,7 @@ form.addEventListener('submit', async event => {
       const signupRedirect = new URL(window.location.href.split('#')[0]);
       signupRedirect.searchParams.set('driver_signup_intent', intentData.intent_id);
       sessionStorage.setItem('swifthaul.driver.signup.intent', intentData.intent_id);
+      const signupCaptchaToken = turnstileToken;
       const { data, error } = await supabase.auth.signUp({
         email,
         password,
@@ -376,9 +437,11 @@ form.addEventListener('submit', async event => {
             vehicle_registration: form.elements.vehicleRegistration.value.trim().toUpperCase(),
             terms_accepted: true,
             terms_version: '2026-10-30-wallet',
+            turnstile_token: signupCaptchaToken,
           }
         }
       });
+      resetSignupTurnstile();
       if (error) throw error;
       form.elements.password.value = '';
       if (data.user?.id) {
