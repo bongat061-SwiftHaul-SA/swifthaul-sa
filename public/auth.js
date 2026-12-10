@@ -325,6 +325,7 @@ form.addEventListener('submit', async event => {
       form.elements.password.value = ''; setMode('login'); status.textContent = 'Password updated. You can now sign in.'; return;
     }
     if (mode === 'signup') {
+      const consentAcceptedAt = new Date().toISOString();
       const signupCaptchaToken = turnstileToken;
       const { data, error } = await supabase.auth.signUp({
         email, password,
@@ -332,8 +333,8 @@ form.addEventListener('submit', async event => {
           app_type: 'customer', full_name: form.elements.name.value.trim(),
           city: form.elements.city.value.trim(), province: form.elements.province.value,
           referral_code: form.elements.referralCode?.value.trim().toUpperCase() || '',
-          terms_accepted: true, terms_version: '2026-10-30-wallet',
-          privacy_policy_accepted: true, privacy_policy_version: '1.0-2026-12-10', privacy_policy_accepted_at: new Date().toISOString(),
+          terms_accepted: true, terms_version: '2026-10-30-wallet', terms_accepted_at: consentAcceptedAt,
+          privacy_policy_accepted: true, privacy_policy_version: '1.0-2026-12-10', privacy_policy_accepted_at: consentAcceptedAt,
           turnstile_token: signupCaptchaToken
         }}
       });
