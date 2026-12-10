@@ -59,7 +59,13 @@ async function emailPdf(mode){
   const {data,error}=await client.functions.invoke("admin-legal-register-email",{body:{to,party:$("legal-register-party").value,document:$("legal-register-document").value,selection_mode:mode,selected_records:mode==="selected"?rows.map(r=>({source_table:r.source_table||"legal_acceptance_register",id:r.id})):[]}});
   if(error)throw error;if(!data?.success)throw new Error(data?.error||"Email delivery could not be confirmed.");
   status.textContent="PDF emailed successfully to "+data.recipient+" ("+data.record_count+" records).";
- }catch(error){status.textContent="Could not send the PDF. The Namhost mail connection is still unavailable; no delivery has been confirmed.";}
+ }catch(error){
+  let detail="",httpStatus=error?.context?.status||0;
+  try{if(error?.context&&typeof error.context.clone==="function"){const payload=await error.context.clone().json();detail=payload?.error||payload?.message||"";}}catch{}
+  console.error("Legal Register email request failed",{status:httpStatus,message:error?.message,detail});
+  const reason=detail||error?.message||"The email provider did not confirm delivery.";
+  status.textContent="Could not send the PDF"+(httpStatus?" (HTTP "+httpStatus+")":"")+". "+reason+". No delivery has been confirmed.";
+ }
  finally{button.disabled=false;}
 }
 document.addEventListener("DOMContentLoaded",()=>{
