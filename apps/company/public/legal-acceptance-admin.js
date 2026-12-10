@@ -49,7 +49,7 @@ async function emailPdf(){
  const to=$("legal-register-email-to")?.value.trim();
  const status=$("legal-register-status");
  if(!rows.length){status.textContent="There are no records in this selection to email.";return;}
- if(!to||!/^\\S+@\\S+\\.\\S+$/.test(to)){status.textContent="Enter a valid recipient email address.";return;}
+ if(!to||!/^\S+@\S+\.\S+$/.test(to)){status.textContent="Enter a valid recipient email address.";return;}
  const client=window.swiftHaulSupabase;
  if(!client){status.textContent="Secure Admin connection is not ready. Sign in again.";return;}
  const button=$("legal-register-email-send");
