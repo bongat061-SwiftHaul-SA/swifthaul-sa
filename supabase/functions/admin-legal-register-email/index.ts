@@ -181,7 +181,7 @@ Deno.serve(async (req: Request) => {
   }
   const [{ data: rows, error: registerError }, { data: rewards, error: rewardError }] = await Promise.all([
     db.from("legal_acceptance_register")
-      .select("id,party_type,user_id,reference_type,reference_id,document_type,terms_version,accepted_at,acceptance_method")
+      .select("id,party_type,user_id,reference_type,reference_id,document_type,terms_version,accepted_at,acceptance_method,source_table")
       .order("accepted_at", { ascending: false }).limit(1000),
     db.from("customer_dash_reward_terms_acceptances")
       .select("id,user_id,action,terms_version,accepted_at")
