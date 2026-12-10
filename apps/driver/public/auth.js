@@ -428,6 +428,7 @@ form.addEventListener('submit', async event => {
       const signupRedirect = new URL(window.location.href.split('#')[0]);
       signupRedirect.searchParams.set('driver_signup_intent', intentData.intent_id);
       sessionStorage.setItem('swifthaul.driver.signup.intent', intentData.intent_id);
+      const consentAcceptedAt = new Date().toISOString();
       const signupCaptchaToken = turnstileToken;
       const { data, error } = await supabase.auth.signUp({
         email,
@@ -446,9 +447,10 @@ form.addEventListener('submit', async event => {
             vehicle_registration: form.elements.vehicleRegistration.value.trim().toUpperCase(),
             terms_accepted: true,
             terms_version: '2026-10-30-wallet',
+            terms_accepted_at: consentAcceptedAt,
             privacy_policy_accepted: true,
             privacy_policy_version: '1.0-2026-12-10',
-            privacy_policy_accepted_at: new Date().toISOString(),
+            privacy_policy_accepted_at: consentAcceptedAt,
             turnstile_token: signupCaptchaToken,
           }
         }
