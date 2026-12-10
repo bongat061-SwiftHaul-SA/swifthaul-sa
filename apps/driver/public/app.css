@@ -522,3 +522,33 @@ body[data-app="driver"] #workspace .tracking-map-tools .tracking-map-expand{righ
 body[data-app="driver"] #workspace .tracking-map-tools .tracking-map-tool:first-child{left:0!important;right:auto!important;top:0!important}
 body[data-app="driver"] .tracking-map-stage.is-expanded .tracking-map-tools{z-index:2147483602!important;top:max(12px,env(safe-area-inset-top))!important}
 body[data-app="driver"] .tracking-map-stage.is-expanded .tracking-map-tools .tracking-map-tool{z-index:2147483603!important}
+
+
+/* Keep the signup terms checkbox and copy aligned inside the auth card. */
+#auth-screen .auth-panel .terms-acceptance {
+  display:flex;
+  align-items:flex-start;
+  justify-content:flex-start;
+  width:100%;
+  min-width:0;
+  margin:0;
+  padding:0;
+  text-align:left;
+  gap:10px;
+}
+#auth-screen .auth-panel .terms-acceptance input[type="checkbox"] {
+  display:block;
+  flex:0 0 18px;
+  width:18px;
+  min-width:18px;
+  max-width:18px;
+  height:18px;
+  min-height:18px;
+  margin:2px 0 0;
+  padding:0;
+}
+#auth-screen .auth-panel .terms-acceptance span {
+  flex:1 1 auto;
+  min-width:0;
+  text-align:left;
+}
