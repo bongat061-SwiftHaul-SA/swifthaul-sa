@@ -277,6 +277,10 @@ async function openWorkspace() {
 
 form.addEventListener('submit', async event => {
   event.preventDefault();
+  if (mode === 'signup' && !form.elements.acceptPrivacy.checked) {
+    setStatus('Please acknowledge the POPIA Privacy Policy before creating your account.', true);
+    return;
+  }
   if (mode === 'signup' && !form.elements.acceptTerms.checked) {
     status.textContent = 'Read and accept the terms and conditions to continue.';
     form.elements.acceptTerms.reportValidity(); return;
