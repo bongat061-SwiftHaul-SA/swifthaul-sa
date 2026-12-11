@@ -1,0 +1,22 @@
+/* SwiftHaul Cookie Preferences dialog — footer-opened only; no automatic banner. */
+.cookie-settings-link{appearance:none;border:0;background:transparent;color:inherit;font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:4px 0}
+.cookie-settings-link:hover{opacity:.78}
+#swifthaul-cookie-preferences{width:min(560px,calc(100% - 28px));max-width:560px;max-height:min(86vh,760px);padding:0;border:1px solid #596575;border-radius:18px;background:#101722;color:#edf1f6;box-shadow:0 24px 80px #0009}
+#swifthaul-cookie-preferences::backdrop{background:#05080dcc;backdrop-filter:blur(4px)}
+#swifthaul-cookie-preferences .cookie-dialog-head{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;padding:22px 24px 16px;border-bottom:1px solid #303b49}
+#swifthaul-cookie-preferences h2{margin:0 0 8px;font:700 21px/1.25 system-ui,sans-serif;letter-spacing:-.02em}
+#swifthaul-cookie-preferences p{margin:0;color:#bac4d0;font:400 13px/1.6 system-ui,sans-serif}
+#swifthaul-cookie-preferences .cookie-dialog-close{border:1px solid #566273;border-radius:9px;background:#1a2532;color:#edf1f6;padding:7px 11px;font:600 12px system-ui,sans-serif;cursor:pointer}
+#swifthaul-cookie-preferences .cookie-options{display:grid;gap:0;padding:8px 24px}
+#swifthaul-cookie-preferences .cookie-option{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:14px 0;border-bottom:1px solid #303b49}
+#swifthaul-cookie-preferences .cookie-option:last-child{border-bottom:0}
+#swifthaul-cookie-preferences .cookie-option-copy{display:grid;gap:4px}
+#swifthaul-cookie-preferences .cookie-option-copy strong{font:650 14px system-ui,sans-serif}
+#swifthaul-cookie-preferences .cookie-option-copy small{color:#aeb9c6;font:400 12px/1.45 system-ui,sans-serif}
+#swifthaul-cookie-preferences input[type=checkbox]{width:19px;height:19px;accent-color:#c4ccd6;flex:0 0 auto}
+#swifthaul-cookie-preferences .cookie-required{color:#cbd4de;font:600 11px system-ui,sans-serif;white-space:nowrap}
+#swifthaul-cookie-preferences .cookie-dialog-actions{display:flex;flex-wrap:wrap;gap:9px;padding:16px 24px 22px;border-top:1px solid #303b49}
+#swifthaul-cookie-preferences .cookie-dialog-actions button{flex:1 1 130px;min-height:42px;border:1px solid #697687;border-radius:10px;padding:9px 13px;background:#1b2634;color:#edf1f6;font:650 12px system-ui,sans-serif;cursor:pointer}
+#swifthaul-cookie-preferences .cookie-dialog-actions button[data-cookie-action=save]{background:#d6dde5;border-color:#d6dde5;color:#101722}
+#swifthaul-cookie-preferences .cookie-dialog-actions button:hover{filter:brightness(1.08)}
+@media(max-width:480px){#swifthaul-cookie-preferences .cookie-dialog-head{padding:18px 18px 14px}#swifthaul-cookie-preferences .cookie-options{padding:6px 18px}#swifthaul-cookie-preferences .cookie-dialog-actions{padding:14px 18px 18px}}
