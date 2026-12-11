@@ -72,7 +72,10 @@
   footer.append(acceptAll, save);
   dialogCard.append(footer, el("p", { className: "sh-cookie-version" }, "Preference record · Policy " + POLICY_VERSION));
   dialog.append(dialogCard);
-  document.body.append(manage, banner, dialog);
+  const siteFooter = document.querySelector("footer.footer");
+  if (siteFooter) siteFooter.append(manage);
+  else document.body.append(manage);
+  document.body.append(banner, dialog);
 
   function applyCategories(categoriesValue, hasChoice = false) {
     window.SwiftHaulConsent = { categories: { ...defaults, ...categoriesValue, necessary: true }, policyVersion: POLICY_VERSION, hasChoice };
