@@ -6,7 +6,7 @@ body[data-app] .sh-cookie-manage{bottom:calc(88px + env(safe-area-inset-bottom))
 body[data-app] .sh-cookie-banner{bottom:calc(84px + env(safe-area-inset-bottom))}
 .sh-cookie-copy{max-width:560px}.sh-cookie-copy strong{font-size:15px}.sh-cookie-copy p{margin:6px 0 0;color:#b7c0cd;font-size:12px;line-height:1.55}
 .sh-cookie-actions,.sh-cookie-dialog-actions{display:flex;gap:8px;flex-wrap:wrap}
-.sh-cookie-actions button,.sh-cookie-dialog-actions button{border-radius:999px;padding:10px 14px;font:700 12px inherit;cursor:pointer}
+.sh-cookie-actions button,.sh-cookie-dialog-actions button{border-radius:999px;padding:10px 14px;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer}
 .sh-cookie-primary{background:#d8dee7;color:#111720;border:1px solid #d8dee7}
 .sh-cookie-secondary{background:transparent;color:#edf1f6;border:1px solid #5b6675}
 .sh-cookie-dialog{position:fixed;inset:0;background:#05080dcc;display:grid;place-items:center;padding:16px}
