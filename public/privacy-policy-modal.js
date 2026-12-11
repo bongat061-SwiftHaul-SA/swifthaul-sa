@@ -1,12 +1,12 @@
 (() => {
-  const selector = '#privacy-acceptance a[href*="/privacy/"]';
+  const selector = '#terms-acceptance a[href], #privacy-acceptance a[href]';
   let dialog;
 
   function closeDialog() {
     if (dialog?.open) dialog.close();
   }
 
-  function openDialog(url) {
+  function openDialog(url, title) {
     if (!dialog) {
       dialog = document.createElement('dialog');
       dialog.className = 'privacy-policy-modal';
@@ -20,7 +20,7 @@
             </div>
             <button type="button" class="privacy-policy-modal__close" aria-label="Close Privacy Policy">×</button>
           </header>
-          <iframe class="privacy-policy-modal__frame" title="SwiftHaul SA POPIA Privacy Policy" loading="lazy"></iframe>
+          <iframe class="privacy-policy-modal__frame" title="SwiftHaul SA legal document" loading="lazy"></iframe>
         </div>`;
       document.body.append(dialog);
       dialog.querySelector('.privacy-policy-modal__close').addEventListener('click', closeDialog);
@@ -41,6 +41,6 @@
     const link = event.target.closest(selector);
     if (!link) return;
     event.preventDefault();
-    openDialog(link.href);
+    const label = link.textContent.trim().toLowerCase();\n    const title = label.includes('terms') ? 'Terms and Conditions' : 'Privacy Policy';\n    openDialog(link.href, title);
   });
 })();
