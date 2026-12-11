@@ -1,5 +1,5 @@
 .sh-cookie-manage,.sh-cookie-banner,.sh-cookie-dialog{font-family:inherit;z-index:10050;box-sizing:border-box}
-.sh-cookie-manage{position:fixed;right:16px;bottom:calc(18px + env(safe-area-inset-bottom));border:1px solid #687383;background:#111720;color:#eef2f7;border-radius:999px;padding:10px 15px;font-size:12px;font-weight:700;box-shadow:0 8px 28px #0006;cursor:pointer}
+.sh-cookie-manage{position:fixed;left:16px;right:auto;bottom:calc(18px + env(safe-area-inset-bottom));border:1px solid #687383;background:#111720;color:#eef2f7;border-radius:999px;padding:10px 15px;font-size:12px;font-weight:700;box-shadow:0 8px 28px #0006;cursor:pointer}
 body[data-app] .sh-cookie-manage{bottom:calc(88px + env(safe-area-inset-bottom))}
 .sh-cookie-manage:hover,.sh-cookie-manage:focus-visible{border-color:#d7dee8;outline:2px solid #aab6c6;outline-offset:2px}
 .sh-cookie-banner{position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));display:flex;gap:20px;align-items:center;justify-content:space-between;padding:18px 20px;border:1px solid #3c4654;border-radius:18px;background:#10161f;color:#f4f6f9;box-shadow:0 18px 55px #0009;max-width:980px;margin:auto}
@@ -28,4 +28,4 @@ body[data-app] .sh-cookie-banner{bottom:calc(84px + env(safe-area-inset-bottom))
 .sh-cookie-dialog-actions{justify-content:flex-end;margin-top:18px}
 .sh-cookie-version{margin:13px 0 0;color:#8793a2;font-size:10px}
 .sh-cookie-banner[hidden],.sh-cookie-dialog[hidden]{display:none!important}
-@media(max-width:680px){.sh-cookie-banner{display:block;padding:16px;left:10px;right:10px;bottom:calc(12px + env(safe-area-inset-bottom))}body[data-app] .sh-cookie-banner{bottom:calc(80px + env(safe-area-inset-bottom))}.sh-cookie-actions{margin-top:13px}.sh-cookie-actions button{flex:1}.sh-cookie-card{padding:18px}.sh-cookie-dialog h2{font-size:21px}.sh-cookie-category{padding:12px}.sh-cookie-manage{right:10px}}
+@media(max-width:680px){.sh-cookie-manage{left:10px;right:auto}.sh-cookie-banner{display:block;padding:16px;left:10px;right:10px;bottom:calc(12px + env(safe-area-inset-bottom))}body[data-app] .sh-cookie-banner{bottom:calc(80px + env(safe-area-inset-bottom))}.sh-cookie-actions{margin-top:13px}.sh-cookie-actions button{flex:1}.sh-cookie-card{padding:18px}.sh-cookie-dialog h2{font-size:21px}.sh-cookie-category{padding:12px}.sh-cookie-manage{right:10px}}
