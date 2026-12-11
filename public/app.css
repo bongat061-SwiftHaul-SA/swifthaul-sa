@@ -175,3 +175,10 @@ body[data-app="customer"] .customer-terms-acknowledgement input[type="checkbox"]
 .wordmark span,.wordmark small{display:none!important;}
 .wordmark::before{content:"";display:block;width:190px;height:36px;max-width:52vw;background:url("./logo-horizontal.svg") left center/contain no-repeat;}
 @media(max-width:520px){.wordmark::before{width:158px;height:32px;}}
+
+
+/* App-only removal: cookie settings belong on the landing page, not inside the Customer app. */
+[data-cookie-settings],
+#swifthaul-cookie-preferences {
+  display: none !important;
+}
