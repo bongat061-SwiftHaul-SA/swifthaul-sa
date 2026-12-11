@@ -15,10 +15,10 @@
         <div class="privacy-policy-modal__panel">
           <header class="privacy-policy-modal__header">
             <div>
-              <p class="privacy-policy-modal__eyebrow">SWIFTHAUL SA · POPIA</p>
-              <h2 id="privacy-policy-modal-title">Privacy Policy</h2>
+              <p class="privacy-policy-modal__eyebrow">SWIFTHAUL SA · LEGAL</p>
+              <h2 id="privacy-policy-modal-title"></h2>
             </div>
-            <button type="button" class="privacy-policy-modal__close" aria-label="Close Privacy Policy">×</button>
+            <button type="button" class="privacy-policy-modal__close" aria-label="Close legal document">×</button>
           </header>
           <iframe class="privacy-policy-modal__frame" title="SwiftHaul SA legal document" loading="lazy"></iframe>
         </div>`;
@@ -32,7 +32,9 @@
         if (frame) frame.src = 'about:blank';
       });
     }
+    dialog.querySelector('#privacy-policy-modal-title').textContent = title;
     const frame = dialog.querySelector('iframe');
+    frame.title = `SwiftHaul SA ${title}`;
     if (frame.src !== url) frame.src = url;
     if (!dialog.open) dialog.showModal();
   }
@@ -42,6 +44,7 @@
     if (!link) return;
     event.preventDefault();
     const label = link.textContent.trim().toLowerCase();
-    const title = label.includes('terms') ? 'Terms and Conditions' : 'Privacy Policy';\n    openDialog(link.href, title);
+    const title = label.includes('terms') ? 'Terms and Conditions' : 'Privacy Policy';
+    openDialog(link.href, title);
   });
 })();
