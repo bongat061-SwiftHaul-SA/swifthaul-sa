@@ -54,7 +54,7 @@ const sharedMapContext = path.join(root, 'public', 'map-context.js');
 if (fs.existsSync(sharedMapContext)) fs.copyFileSync(sharedMapContext, path.join(output, 'map-context.js'));
 // Publish the public marketing landing page at the site root while keeping the
 // three app bundles in their existing /customer, /driver and /company paths.
-const landingSource = path.join(root, 'website');
+// Publish the POPIA Privacy Policy at /privacy/ for all three platform footers.\nfs.cpSync(path.join(root, 'privacy'), path.join(output, 'privacy'), { recursive: true });\n\nconst landingSource = path.join(root, 'website');
 const landingTarget = path.join(output, 'landing');
 fs.cpSync(landingSource, landingTarget, { recursive: true });
 fs.copyFileSync(path.join(landingSource, 'index.html'), path.join(output, 'index.html'));
