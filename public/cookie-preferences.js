@@ -74,8 +74,8 @@
   dialog.append(dialogCard);
   document.body.append(manage, banner, dialog);
 
-  function applyCategories(categoriesValue) {
-    window.SwiftHaulConsent = { categories: { ...defaults, ...categoriesValue, necessary: true }, policyVersion: POLICY_VERSION, hasChoice: true };
+  function applyCategories(categoriesValue, hasChoice = false) {
+    window.SwiftHaulConsent = { categories: { ...defaults, ...categoriesValue, necessary: true }, policyVersion: POLICY_VERSION, hasChoice };
     document.documentElement.dataset.cookieFunctional = String(!!categoriesValue.functional);
     document.documentElement.dataset.cookieAnalytics = String(!!categoriesValue.analytics);
     document.documentElement.dataset.cookieMarketing = String(!!categoriesValue.marketing);
@@ -97,7 +97,7 @@
     const categoriesValue = { ...defaults, ...value, necessary: true };
     const record = { categories: categoriesValue, consentAt: new Date().toISOString(), policyVersion: POLICY_VERSION };
     try { localStorage.setItem(KEY, JSON.stringify(record)); } catch {}
-    applyCategories(categoriesValue);
+    applyCategories(categoriesValue, true);
     banner.hidden = true;
     dialog.hidden = true;
     manage.focus();
@@ -117,6 +117,6 @@
   save.addEventListener("click", () => saveChoices(Object.fromEntries(Object.entries(controls).map(([key, input]) => [key, !!input.checked]))));
   dialog.addEventListener("click", event => { if (event.target === dialog) { dialog.hidden = true; manage.focus(); } });
   document.addEventListener("keydown", event => { if (event.key === "Escape" && !dialog.hidden) { dialog.hidden = true; manage.focus(); } });
-  applyCategories(current);
+  applyCategories(current, !!read());
   if (!read()) banner.hidden = false;
 })();
