@@ -319,3 +319,10 @@ body[data-app="driver"] .driver-delete-account h3{color:#9c2929}
 body[data-app="driver"] .driver-delete-account p{font-size:12px;line-height:1.7;color:#6f5555}
 body[data-app="driver"] .driver-delete-account form{border:0;background:transparent;padding:0}
 @media(max-width:520px){body[data-app="driver"] .driver-profile-photo-row{align-items:flex-start;flex-direction:column}}
+
+
+/* App-only removal: cookie settings belong on the landing page, not inside the Driver app. */
+[data-cookie-settings],
+#swifthaul-cookie-preferences {
+  display: none !important;
+}
