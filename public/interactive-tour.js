@@ -5,9 +5,10 @@
   const auth = document.getElementById("auth-screen");
   const workspace = document.getElementById("workspace");
   if (!auth || !workspace) return;
-  const storageKey = "swifthaul-" + app + "-tour-welcome-v1";
+  const storageKey = "swifthaul-" + app + "-tour-welcome-v2";
   const steps = app === "customer" ? [
     {page:"home",target:"#customer-home",title:"Your Customer home",text:"This is your starting point. From here you can open the main areas of your SwiftHaul Customer account."},
+    {page:"home",target:"#driver-dash-launch",title:"SwiftHaul Driver Dash Game",text:"Play the 60-second delivery mini-game: collect parcels, avoid traffic and beat your best score. Open Points & rules inside the game to learn about stages, Dash Rewards and non-cash Game Boost Points. Rewards eligibility depends on the published in-game rules."},
     {page:"book",target:"#booking-form",title:"Book a delivery",text:"Enter pickup and drop-off addresses, describe your items, choose a suitable vehicle and calculate your fare before confirming."},
     {page:"activity",target:"#ordersContainer",title:"Your bookings",text:"Review your bookings and their delivery status. In a live account, your order details appear here."},
     {page:"tracking",target:".customer-tracking-intro",title:"Track your delivery",text:"Open a delivery route and follow progress. Live driver location is available when the driver shares it."},
@@ -29,10 +30,7 @@
     const button=document.createElement("button");
     button.type="button";button.className="swift-tour-launch";button.textContent="Take a Tour";
     button.addEventListener("click",startTour);
-    if(where==="auth"){
-      const guest=parent.querySelector("#continue-as-guest"),links=parent.querySelector(".auth-links");
-      if(guest)guest.insertAdjacentElement("afterend",button);else if(links)parent.insertBefore(button,links);else parent.append(button);
-    }else parent.append(button);
+    parent.append(button);
   }
   function makeLayer(welcome){
     const root=document.createElement("div");
@@ -118,8 +116,7 @@
     if(seen)return;
     layer=makeLayer(true);layer.querySelector("[data-tour-start]").focus();
   }
-  addLaunchButton(auth.querySelector(".auth-panel"),"auth");
-  addLaunchButton(workspace.querySelector(":scope > .topbar"),"workspace");
+  addLaunchButton(workspace.querySelector(":scope > .footer"),"footer");
   new MutationObserver(()=>{if(!auth.hidden)showWelcome();}).observe(auth,{attributes:true,attributeFilter:["hidden"]});
   if(!auth.hidden)showWelcome();
 })();
