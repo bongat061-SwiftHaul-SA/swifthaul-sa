@@ -72,10 +72,16 @@
   footer.append(acceptAll, save);
   dialogCard.append(footer, el("p", { className: "sh-cookie-version" }, "Preference record · Policy " + POLICY_VERSION));
   dialog.append(dialogCard);
-  const siteFooter = document.querySelector("footer.footer");
-  if (siteFooter) siteFooter.append(manage);
-  else document.body.append(manage);
-  document.body.append(banner, dialog);
+  // Customer and Driver apps already collect their required signup consent.
+  // Keep the shared consent state available, but do not render cookie controls
+  // or the cookie banner/dialog inside either signed-in app experience.
+  const appScreen = ["customer", "driver"].includes(document.body?.dataset?.app);
+  if (!appScreen) {
+    const siteFooter = document.querySelector("footer.footer");
+    if (siteFooter) siteFooter.append(manage);
+    else document.body.append(manage);
+    document.body.append(banner, dialog);
+  }
 
   function applyCategories(categoriesValue, hasChoice = false) {
     window.SwiftHaulConsent = { categories: { ...defaults, ...categoriesValue, necessary: true }, policyVersion: POLICY_VERSION, hasChoice };
@@ -111,15 +117,17 @@
     dialog.hidden = false;
     close.focus();
   }
-  manage.addEventListener("click", openDialog);
-  customize.addEventListener("click", openDialog);
-  close.addEventListener("click", () => { dialog.hidden = true; manage.focus(); });
-  reject.addEventListener("click", () => saveChoices(defaults));
-  accept.addEventListener("click", () => saveChoices({ necessary: true, functional: true, analytics: true, marketing: true }));
-  acceptAll.addEventListener("click", () => saveChoices({ necessary: true, functional: true, analytics: true, marketing: true }));
-  save.addEventListener("click", () => saveChoices(Object.fromEntries(Object.entries(controls).map(([key, input]) => [key, !!input.checked]))));
-  dialog.addEventListener("click", event => { if (event.target === dialog) { dialog.hidden = true; manage.focus(); } });
-  document.addEventListener("keydown", event => { if (event.key === "Escape" && !dialog.hidden) { dialog.hidden = true; manage.focus(); } });
+  if (!appScreen) {
+    manage.addEventListener("click", openDialog);
+    customize.addEventListener("click", openDialog);
+    close.addEventListener("click", () => { dialog.hidden = true; manage.focus(); });
+    reject.addEventListener("click", () => saveChoices(defaults));
+    accept.addEventListener("click", () => saveChoices({ necessary: true, functional: true, analytics: true, marketing: true }));
+    acceptAll.addEventListener("click", () => saveChoices({ necessary: true, functional: true, analytics: true, marketing: true }));
+    save.addEventListener("click", () => saveChoices(Object.fromEntries(Object.entries(controls).map(([key, input]) => [key, !!input.checked]))));
+    dialog.addEventListener("click", event => { if (event.target === dialog) { dialog.hidden = true; manage.focus(); } });
+    document.addEventListener("keydown", event => { if (event.key === "Escape" && !dialog.hidden) { dialog.hidden = true; manage.focus(); } });
+  }
   applyCategories(current, !!read());
-  if (!read()) banner.hidden = false;
+  if (!appScreen && !read()) banner.hidden = false;
 })();
