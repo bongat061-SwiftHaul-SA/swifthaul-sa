@@ -41,6 +41,7 @@
     const link = event.target.closest(selector);
     if (!link) return;
     event.preventDefault();
-    const label = link.textContent.trim().toLowerCase();\n    const title = label.includes('terms') ? 'Terms and Conditions' : 'Privacy Policy';\n    openDialog(link.href, title);
+    const label = link.textContent.trim().toLowerCase();
+    const title = label.includes('terms') ? 'Terms and Conditions' : 'Privacy Policy';\n    openDialog(link.href, title);
   });
 })();
