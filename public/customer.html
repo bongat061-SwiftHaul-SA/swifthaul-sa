@@ -145,7 +145,7 @@
   const target = "#swift-haul-ai-support-frame";
   let rendered = false;
   let resetInProgress = Promise.resolve();
-  let currentMode = document.body.dataset.guestPreview === "true" ? "guest" : "unknown";
+  let currentMode = "unknown";
 
   function resetMessengerSession() {
     resetInProgress = resetInProgress.catch(() => {}).then(() => new Promise((resolve) => {
@@ -197,21 +197,27 @@
 
   function closeSupport() { popup.hidden = true; }
 
-  function transitionTo(nextMode) {
-    if (nextMode === currentMode) return;
+  function transitionTo(nextMode, forceReset = false) {
+    if (nextMode === currentMode && !forceReset) return;
     currentMode = nextMode;
     popup.hidden = true;
     resetMessengerSession();
   }
 
+  // A page opened directly in Guest Mode must reset any Messenger session
+  // left by a previous signed-in visit before the support panel can render.
+  if (document.body.dataset.guestPreview === "true") {
+    transitionTo("guest", true);
+  }
+
   document.addEventListener("account-cleared", function () {
-    transitionTo(document.body.dataset.guestPreview === "true" ? "guest" : "anonymous");
+    transitionTo(document.body.dataset.guestPreview === "true" ? "guest" : "anonymous", true);
   });
   document.addEventListener("account-ready", function () {
     transitionTo("authenticated");
   });
   document.addEventListener("guest-preview", function () {
-    transitionTo("guest");
+    transitionTo("guest", true);
   });
 
   window.SwiftHaulCustomerSupport = { open: openSupport, close: closeSupport };
