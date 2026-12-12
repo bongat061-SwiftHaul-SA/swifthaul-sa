@@ -144,20 +144,76 @@
   const closeButton = document.getElementById("swift-haul-ai-support-close");
   const target = "#swift-haul-ai-support-frame";
   let rendered = false;
-  function openSupport() {
-    popup.hidden = false;
+  let resetInProgress = Promise.resolve();
+  let currentMode = document.body.dataset.guestPreview === "true" ? "guest" : "unknown";
+
+  function resetMessengerSession() {
+    resetInProgress = resetInProgress.catch(() => {}).then(() => new Promise((resolve) => {
+      if (typeof window.zE !== "function") {
+        console.warn("Zendesk Messenger is not available; support will remain closed until reset can be confirmed.");
+        resolve(false);
+        return;
+      }
+      let finished = false;
+      const finish = (ok) => {
+        if (finished) return;
+        finished = true;
+        resolve(ok);
+      };
+      try {
+        window.zE("messenger", "logoutUser");
+        window.zE("messenger", "resetWidget", function () { finish(true); });
+        window.setTimeout(() => finish(false), 8000);
+      } catch (error) {
+        console.warn("Zendesk Messenger reset failed:", error);
+        finish(false);
+      }
+    }));
+    return resetInProgress;
+  }
+
+  function renderSupport() {
     if (!rendered) {
-      zE("messenger", "render", {
+      window.zE("messenger", "render", {
         mode: "embedded",
         widget: { targetElement: target }
       });
       rendered = true;
     }
+  }
+
+  async function openSupport() {
+    popup.hidden = false;
     closeButton.focus();
+    const resetOk = await resetInProgress;
+    if (popup.hidden) return;
+    if (!resetOk) {
+      popup.hidden = true;
+      console.warn("Support stayed closed because Zendesk session isolation could not be confirmed.");
+      return;
+    }
+    renderSupport();
   }
-  function closeSupport() {
+
+  function closeSupport() { popup.hidden = true; }
+
+  function transitionTo(nextMode) {
+    if (nextMode === currentMode) return;
+    currentMode = nextMode;
     popup.hidden = true;
+    resetMessengerSession();
   }
+
+  document.addEventListener("account-cleared", function () {
+    transitionTo(document.body.dataset.guestPreview === "true" ? "guest" : "anonymous");
+  });
+  document.addEventListener("account-ready", function () {
+    transitionTo("authenticated");
+  });
+  document.addEventListener("guest-preview", function () {
+    transitionTo("guest");
+  });
+
   window.SwiftHaulCustomerSupport = { open: openSupport, close: closeSupport };
   closeButton.addEventListener("click", closeSupport);
   document.addEventListener("keydown", function (event) {
@@ -167,37 +223,6 @@
 </script>
 <!-- End of swifthaulsahelp Zendesk Widget script -->
 
-<script>
-/* Keep Zendesk's browser-side conversation state isolated across Customer auth boundaries.
-   This clears local Messenger identity/conversation state; it does not delete Zendesk tickets. */
-(function () {
-  let currentMode = document.body.dataset.guestPreview === "true"
-    ? "guest"
-    : (document.body.dataset.authState === "authenticated" ? "authenticated" : "checking");
 
-  function resetMessengerSession() {
-    if (typeof window.zE !== "function") {
-      console.warn("Zendesk Messenger is not ready; session reset was skipped.");
-      return;
-    }
-    try {
-      window.zE("messenger", "resetWidget");
-    } catch (error) {
-      console.warn("Zendesk Messenger session reset could not be completed:", error);
-    }
-  }
-
-  document.addEventListener("account-cleared", function () {
-    const nextMode = document.body.dataset.guestPreview === "true" ? "guest" : "anonymous";
-    if (nextMode !== currentMode) resetMessengerSession();
-    currentMode = nextMode;
-  });
-
-  document.addEventListener("account-ready", function () {
-    if (currentMode === "guest") resetMessengerSession();
-    currentMode = "authenticated";
-  });
-})();
-</script>
 
 </body></html>
