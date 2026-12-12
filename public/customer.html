@@ -169,20 +169,72 @@ body.customer-live-map-open .live-driver-view .live-driver-map{height:clamp(190p
   const closeButton = document.getElementById("swift-haul-ai-support-close");
   const target = "#swift-haul-ai-support-frame";
   let rendered = false;
-  function openSupport() {
+  let currentMode = "unknown";
+  let resetInProgress = Promise.resolve(false);
+
+  function resetMessengerSession() {
+    resetInProgress = resetInProgress.catch(() => {}).then(() => new Promise((resolve) => {
+      if (typeof window.zE !== "function") {
+        console.warn("Zendesk Messenger is unavailable; refusing to show a possibly shared conversation.");
+        resolve(false);
+        return;
+      }
+      let finished = false;
+      const finish = (ok) => {
+        if (finished) return;
+        finished = true;
+        resolve(ok);
+      };
+      try {
+        window.zE("messenger", "logoutUser");
+        window.zE("messenger", "resetWidget", function () { finish(true); });
+        window.setTimeout(() => finish(false), 10000);
+      } catch (error) {
+        console.warn("Zendesk Messenger reset failed:", error);
+        finish(false);
+      }
+    }));
+    return resetInProgress;
+  }
+
+  function closeSupport() { popup.hidden = true; }
+
+  async function openSupport() {
     popup.hidden = false;
+    closeButton.focus();
+    const resetOk = await resetInProgress;
+    if (popup.hidden) return;
+    if (!resetOk) {
+      popup.hidden = true;
+      console.warn("Support remains closed because guest/account session isolation was not confirmed.");
+      return;
+    }
     if (!rendered) {
-      zE("messenger", "render", {
+      window.zE("messenger", "render", {
         mode: "embedded",
         widget: { targetElement: target }
       });
       rendered = true;
     }
-    closeButton.focus();
   }
-  function closeSupport() {
-    popup.hidden = true;
+
+  function transitionTo(nextMode, forceReset = false) {
+    if (nextMode === currentMode && !forceReset) return;
+    currentMode = nextMode;
+    closeSupport();
+    resetMessengerSession();
   }
+
+  document.addEventListener("account-cleared", function () {
+    transitionTo(document.body.dataset.guestPreview === "true" ? "guest" : "anonymous", true);
+  });
+  document.addEventListener("guest-preview", function () {
+    transitionTo("guest", true);
+  });
+  document.addEventListener("account-ready", function () {
+    transitionTo("authenticated", true);
+  });
+
   window.SwiftHaulCustomerSupport = { open: openSupport, close: closeSupport };
   closeButton.addEventListener("click", closeSupport);
   document.addEventListener("keydown", function (event) {
