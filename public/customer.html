@@ -167,5 +167,37 @@
 </script>
 <!-- End of swifthaulsahelp Zendesk Widget script -->
 
+<script>
+/* Keep Zendesk's browser-side conversation state isolated across Customer auth boundaries.
+   This clears local Messenger identity/conversation state; it does not delete Zendesk tickets. */
+(function () {
+  let currentMode = document.body.dataset.guestPreview === "true"
+    ? "guest"
+    : (document.body.dataset.authState === "authenticated" ? "authenticated" : "checking");
+
+  function resetMessengerSession() {
+    if (typeof window.zE !== "function") {
+      console.warn("Zendesk Messenger is not ready; session reset was skipped.");
+      return;
+    }
+    try {
+      window.zE("messenger", "resetWidget");
+    } catch (error) {
+      console.warn("Zendesk Messenger session reset could not be completed:", error);
+    }
+  }
+
+  document.addEventListener("account-cleared", function () {
+    const nextMode = document.body.dataset.guestPreview === "true" ? "guest" : "anonymous";
+    if (nextMode !== currentMode) resetMessengerSession();
+    currentMode = nextMode;
+  });
+
+  document.addEventListener("account-ready", function () {
+    if (currentMode === "guest") resetMessengerSession();
+    currentMode = "authenticated";
+  });
+})();
+</script>
 
 </body></html>
