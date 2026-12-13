@@ -449,7 +449,7 @@ form.addEventListener('submit', async event => {
             vehicle_registration: form.elements.vehicleRegistration.value.trim().toUpperCase(),
             terms_accepted: true,
             terms_version: '2026-12-13-driver-eula-v1',
-            terms_accepted_at: form.elements.acceptTerms.dataset.eulaAcceptedAt || consentAcceptedAt,
+            terms_accepted_at: consentAcceptedAt,
             eula_accepted: true,
             eula_version: '2026-12-13-driver-eula-v1',
             eula_accepted_at: form.elements.acceptTerms.dataset.eulaAcceptedAt || consentAcceptedAt,
