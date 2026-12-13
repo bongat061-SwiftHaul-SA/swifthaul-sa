@@ -59,6 +59,7 @@ process.stdout.write('Customer, Driver and Company Admin session restoration, in
 
 const companyPages = read('apps/company/public/section-pages.js');
 assert.match(companyPages, /querySelectorAll\\('a\\[data-page\\]'\\)/, 'Company navigation must intercept only in-workspace page links; the Map link must navigate normally.');
+assert.match(companyPages, /document\\.addEventListener\\('click'[\\s\\S]*?root\\.contains\\(link\\)[\\s\\S]*?stopImmediatePropagation\\(\\)[\\s\\S]*?render\\(link\\.dataset\\.page,true\\)/, 'Company Admin page links must use a document-level capture listener through responsive wrappers.');
 assert.doesNotMatch(companyPages, /closest\\('details'\\)\\?\\.removeAttribute\\('open'\\)/, 'Company navigation must remain available after selecting a section.');
 assert.match(companyPages, /is-single-panel/, 'Company dispatch view must expand to full width when its sidebar is hidden.');
 const companyCss = read('apps/company/public/company-section-pages.css');
