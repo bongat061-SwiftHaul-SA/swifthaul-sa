@@ -138,7 +138,9 @@ function setMode(next) {
   form.elements.password.autocomplete = mode === 'login' ? 'current-password' : 'new-password';
   document.getElementById('terms-acceptance').hidden = !signup;
   form.elements.acceptTerms.required = signup;
+  form.elements.acceptTerms.disabled = signup;
   form.elements.acceptTerms.checked = false;
+  delete form.elements.acceptTerms.dataset.eulaAcceptedAt;
   const privacyAcceptance = document.getElementById('privacy-acceptance');
   privacyAcceptance.hidden = !signup;
   form.elements.acceptPrivacy.required = signup;
@@ -365,7 +367,7 @@ async function openWorkspace() {
 form.addEventListener('submit', async event => {
   event.preventDefault();
   if (mode === 'signup' && !form.elements.acceptTerms.checked) {
-    status.textContent = 'Read and accept the terms and conditions to continue.';
+    status.textContent = 'Read the full End User License Agreement and accept it to continue.';
     form.elements.acceptTerms.reportValidity();
     return;
   }
@@ -446,8 +448,11 @@ form.addEventListener('submit', async event => {
             vehicle_type: form.elements.vehicleType.value,
             vehicle_registration: form.elements.vehicleRegistration.value.trim().toUpperCase(),
             terms_accepted: true,
-            terms_version: '2026-10-30-wallet',
-            terms_accepted_at: consentAcceptedAt,
+            terms_version: '2026-12-13-driver-eula-v1',
+            terms_accepted_at: form.elements.acceptTerms.dataset.eulaAcceptedAt || consentAcceptedAt,
+            eula_accepted: true,
+            eula_version: '2026-12-13-driver-eula-v1',
+            eula_accepted_at: form.elements.acceptTerms.dataset.eulaAcceptedAt || consentAcceptedAt,
             privacy_policy_accepted: true,
             privacy_policy_version: '1.0-2026-12-10',
             privacy_policy_accepted_at: consentAcceptedAt,
