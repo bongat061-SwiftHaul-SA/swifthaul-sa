@@ -45,3 +45,35 @@ revoke all on public.email_marketing_preferences from anon, authenticated;
 revoke all on public.email_marketing_consent_events from anon, authenticated;
 comment on table public.email_marketing_preferences is 'Optional promotional email preferences only. Essential transactional and account-service messages are not controlled here.';
 comment on table public.email_marketing_consent_events is 'Append-only audit history for optional marketing email consent and administrator evidence exports.';
+
+create unique index if not exists email_marketing_preferences_user_id_unique
+  on public.email_marketing_preferences(user_id) where user_id is not null;
+
+insert into public.email_marketing_preferences(user_id,email,party_type,subscribed,status,consent_source)
+select up.id,lower(au.email),up.role,false,'unsubscribed','account_migration_backfill'
+from public.user_profiles up
+join auth.users au on au.id=up.id
+where up.role in ('customer','driver') and au.email is not null
+on conflict (email) do update
+set user_id=coalesce(public.email_marketing_preferences.user_id,excluded.user_id),
+    party_type=coalesce(public.email_marketing_preferences.party_type,excluded.party_type);
+
+create or replace function public.create_email_marketing_preference_for_new_account()
+returns trigger language plpgsql security definer set search_path = ''
+as $function$
+declare v_party text;
+begin
+  v_party := case new.raw_user_meta_data ->> 'app_type'
+    when 'customer' then 'customer' when 'driver' then 'driver' else null end;
+  if v_party is not null and new.email is not null then
+    insert into public.email_marketing_preferences(user_id,email,party_type,subscribed,status,consent_source)
+    values(new.id,lower(new.email),v_party,false,'unsubscribed','account_signup_default')
+    on conflict (email) do nothing;
+  end if;
+  return new;
+end;
+$function$;
+revoke all on function public.create_email_marketing_preference_for_new_account() from public,anon,authenticated;
+drop trigger if exists create_email_marketing_preference_on_signup on auth.users;
+create trigger create_email_marketing_preference_on_signup after insert on auth.users
+for each row execute function public.create_email_marketing_preference_for_new_account();
