@@ -99,6 +99,41 @@ Deno.serve(async (req: Request) => {
     const orders = (data ?? []).map((order: Record<string, unknown>) => ({
       ...order, proof: proofMap.get(String(order.waybill)) ?? null
     }));
+
+    // Company Admin receives a read-only, waybill-linked financial summary.
+    // Payout/refund submission remains in its separately approved workflows.
+    const financialByWaybill: Record<string, Record<string, unknown>> = {};
+    if (isDispatcher && waybills.length) {
+      const [paymentsResult, refundsResult, earningsResult, transfersResult] = await Promise.all([
+        admin.from("payment_transactions")
+          .select("booking_waybill,provider,provider_reference,amount,currency,status,payment_mode,completed_at")
+          .in("booking_waybill", waybills).order("created_at", { ascending: false }),
+        admin.from("booking_refund_requests")
+          .select("id,waybill,reason,refund_source,refund_amount_cents,status,created_at")
+          .in("waybill", waybills).order("created_at", { ascending: false }),
+        admin.from("driver_earnings_ledger")
+          .select("waybill,driver_user_id,event_type,amount_cents,payout_request_id,created_at")
+          .in("waybill", waybills).eq("event_type", "earning"),
+        admin.from("fleet_payout_transfers")
+          .select("id,waybill,beneficiary_type,beneficiary_user_id,amount_cents,reference,status,created_at")
+          .in("waybill", waybills).order("created_at", { ascending: false })
+      ]);
+      if (paymentsResult.error || refundsResult.error || earningsResult.error || transfersResult.error) {
+        console.error("Dispatch financial summary unavailable",
+          paymentsResult.error?.message, refundsResult.error?.message,
+          earningsResult.error?.message, transfersResult.error?.message);
+        return reply(503, { error: "dispatch_financial_summary_unavailable" });
+      }
+      for (const waybill of waybills) financialByWaybill[waybill] = {
+        payment: (paymentsResult.data ?? []).find((row: Record<string, unknown>) => row.booking_waybill === waybill) ?? null,
+        refundRequest: (refundsResult.data ?? []).find((row: Record<string, unknown>) => row.waybill === waybill && ["pending", "provider_pending"].includes(String(row.status))) ?? null,
+        driverEarnings: (earningsResult.data ?? []).filter((row: Record<string, unknown>) => row.waybill === waybill),
+        fleetTransfer: (transfersResult.data ?? []).find((row: Record<string, unknown>) => row.waybill === waybill) ?? null
+      };
+    }
+    const ordersWithFinancials = orders.map((order: Record<string, unknown>) => ({
+      ...order, financial: financialByWaybill[String(order.waybill)] ?? null
+    }));
     const { data: driver } = isDriver
       ? await admin.from("driver_profiles").select("verification_status,availability_status,allow_stacked_orders,vehicle_type,average_rating,total_ratings,on_time_percentage,completion_percentage,performance_score,performance_tier").eq("user_id", actorId).maybeSingle()
       : { data: null };
@@ -146,7 +181,7 @@ Deno.serve(async (req: Request) => {
         .order("created_at",{ascending:false})
       : {data:[],error:null};
     if(stagingTestDriverError)return reply(500,{error:"staging_test_driver_list_failed"});
-    return reply(200, { orders, driverProfile: driver, earningsLedger: earningsLedger ?? [], earningsSummary, routeStops:routeStops??[], driverOrderCounts, fleetRouteStops:fleetRouteStops??[], qualityAlerts:qualityAlerts??[], driverScores:driverScores??[], approvedDrivers:approvedDrivers??[], stagingTestDrivers:stagingTestDrivers??[], ratingBreakdown });
+    return reply(200, { orders: ordersWithFinancials, driverProfile: driver, earningsLedger: earningsLedger ?? [], earningsSummary, routeStops:routeStops??[], driverOrderCounts, fleetRouteStops:fleetRouteStops??[], qualityAlerts:qualityAlerts??[], driverScores:driverScores??[], approvedDrivers:approvedDrivers??[], stagingTestDrivers:stagingTestDrivers??[], ratingBreakdown });
   }
 
   const raw = await req.text();
