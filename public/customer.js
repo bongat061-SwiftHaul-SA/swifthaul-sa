@@ -392,6 +392,66 @@ function addOrder(order, prepend = false) {
   if (prepend) container.prepend(card); else container.append(card);
 }
 
+async function reviewPaystackInvoice(order, checkout) {
+  return new Promise(resolve => {
+    const dialog = document.createElement('dialog');
+    dialog.className = 'customer-payment-invoice-dialog';
+    dialog.setAttribute('aria-labelledby', 'customer-payment-invoice-title');
+    dialog.style.cssText = 'width:min(92vw,520px);max-height:86vh;overflow:auto;border:1px solid #59616d;border-radius:18px;padding:22px;background:#11161d;color:#f4f6f8;box-shadow:0 24px 80px #000b;';
+    const heading = document.createElement('h2');
+    heading.id = 'customer-payment-invoice-title';
+    heading.textContent = 'Review invoice & payment';
+    heading.style.cssText = 'margin:0 0 8px;font-size:1.25rem;';
+    const intro = document.createElement('p');
+    intro.textContent = 'Please check the booking and amount before continuing to Paystack.';
+    intro.style.cssText = 'color:#c0c7d1;line-height:1.5;';
+    const details = document.createElement('div');
+    details.style.cssText = 'display:grid;gap:10px;margin:18px 0;';
+    const row = (label, value, strong = false) => {
+      const line = document.createElement('div');
+      line.style.cssText = 'display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid #303844;';
+      const key = document.createElement('span'); key.textContent = label; key.style.color = '#aeb7c3';
+      const val = document.createElement(strong ? 'strong' : 'span');
+      val.textContent = value; val.style.textAlign = 'right'; val.style.overflowWrap = 'anywhere';
+      line.append(key, val); details.append(line);
+    };
+    row('Invoice / waybill', String(order.waybill || '—'));
+    row('Pickup', String(order.pickup || '—'));
+    row('Drop-off', String(order.dropoff || '—'));
+    row('Vehicle', String(order.vehicle || '—').toUpperCase());
+    row('Agreed booking total', money(Number(checkout.amount_cents) / 100), true);
+    row('Billing reference', String(checkout.reference || '—'));
+    row('Payment method', 'Paystack · secure checkout');
+    const note = document.createElement('p');
+    note.textContent = 'Your booking is marked as paid only after SwiftHaul verifies the payment with Paystack. Returning from checkout alone does not confirm payment.';
+    note.style.cssText = 'font-size:.88rem;line-height:1.5;color:#c0c7d1;background:#1b2430;padding:12px;border-radius:10px;';
+    const actions = document.createElement('div');
+    actions.style.cssText = 'display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:18px;';
+    const cancel = document.createElement('button');
+    cancel.type = 'button'; cancel.textContent = 'Cancel';
+    cancel.style.cssText = 'padding:12px 18px;border:1px solid #697382;border-radius:10px;background:transparent;color:#f4f6f8;font:inherit;';
+    const proceed = document.createElement('button');
+    proceed.type = 'button'; proceed.textContent = 'Continue to Paystack';
+    proceed.style.cssText = 'padding:12px 18px;border:1px solid #c4ccd5;border-radius:10px;background:#c4ccd5;color:#10151b;font-weight:700;font:inherit;';
+    actions.append(cancel, proceed);
+    dialog.append(heading, intro, details, note, actions);
+    document.body.append(dialog);
+    let settled = false;
+    const finish = value => {
+      if (settled) return;
+      settled = true;
+      try { if (dialog.open) dialog.close(); } catch {}
+      dialog.remove();
+      resolve(value);
+    };
+    cancel.addEventListener('click', () => finish(false));
+    proceed.addEventListener('click', () => finish(true));
+    dialog.addEventListener('cancel', event => { event.preventDefault(); finish(false); });
+    if (typeof dialog.showModal === 'function') dialog.showModal();
+    else dialog.setAttribute('open', '');
+  });
+}
+
 async function startPaystackPageCheckout(order, button) {
   button.disabled = true; report('Preparing your secure Paystack checkout…');
   try {
@@ -416,6 +476,11 @@ async function startPaystackPageCheckout(order, button) {
     if (data.provider !== 'paystack' || data.currency !== 'ZAR' || data.mode !== 'sandbox' ||
         typeof data.authorization_url !== 'string' || !data.authorization_url.startsWith('https://checkout.paystack.com/')) {
       throw new Error('Paystack returned an invalid sandbox checkout response.');
+    }
+    const approved = await reviewPaystackInvoice(order, data);
+    if (!approved) {
+      report('Invoice review cancelled. You have not completed a payment; reopen the invoice when you are ready.');
+      return;
     }
     report('Opening secure Paystack checkout for ' + order.waybill + ' · ' +
       money(Number(data.amount_cents) / 100) + '. Your booking updates only after Paystack verifies payment.');
