@@ -124,12 +124,41 @@ Deno.serve(async (req: Request) => {
           earningsResult.error?.message, transfersResult.error?.message);
         return reply(503, { error: "dispatch_financial_summary_unavailable" });
       }
-      for (const waybill of waybills) financialByWaybill[waybill] = {
-        payment: (paymentsResult.data ?? []).find((row: Record<string, unknown>) => row.booking_waybill === waybill) ?? null,
-        refundRequest: (refundsResult.data ?? []).find((row: Record<string, unknown>) => row.waybill === waybill && ["pending", "provider_pending"].includes(String(row.status))) ?? null,
-        driverEarnings: (earningsResult.data ?? []).filter((row: Record<string, unknown>) => row.waybill === waybill),
-        fleetTransfer: (transfersResult.data ?? []).find((row: Record<string, unknown>) => row.waybill === waybill) ?? null
-      };
+      const payoutRequestIds = [...new Set((earningsResult.data ?? [])
+        .map((row: Record<string, unknown>) => typeof row.payout_request_id === "string" ? row.payout_request_id : null)
+        .filter((id: string | null): id is string => Boolean(id)))];
+      const [payoutRequestsResult, payoutRecordsResult] = payoutRequestIds.length
+        ? await Promise.all([
+            admin.from("driver_payout_requests")
+              .select("id,status,amount_cents,created_at,reviewed_at,paid_at,admin_reference")
+              .in("id", payoutRequestIds),
+            admin.from("paystack_driver_payout_records")
+              .select("payout_request_id,reference,status,transfer_code,created_at")
+              .in("payout_request_id", payoutRequestIds).order("created_at", { ascending: false })
+          ])
+        : [{ data: [], error: null }, { data: [], error: null }];
+      if (payoutRequestsResult.error || payoutRecordsResult.error) {
+        console.error("Dispatch driver payout summary unavailable",
+          payoutRequestsResult.error?.message, payoutRecordsResult.error?.message);
+        return reply(503, { error: "dispatch_financial_summary_unavailable" });
+      }
+      for (const waybill of waybills) {
+        const waybillEarnings = (earningsResult.data ?? []).filter((row: Record<string, unknown>) => row.waybill === waybill);
+        const linkedRequestIds = [...new Set(waybillEarnings
+          .map((row: Record<string, unknown>) => typeof row.payout_request_id === "string" ? row.payout_request_id : null)
+          .filter((id: string | null): id is string => Boolean(id)))];
+        const linkedRequest = (payoutRequestsResult.data ?? []).find((row: Record<string, unknown>) => linkedRequestIds.includes(String(row.id))) ?? null;
+        const linkedTransfer = linkedRequest
+          ? (payoutRecordsResult.data ?? []).find((row: Record<string, unknown>) => row.payout_request_id === linkedRequest.id) ?? null
+          : null;
+        financialByWaybill[waybill] = {
+          payment: (paymentsResult.data ?? []).find((row: Record<string, unknown>) => row.booking_waybill === waybill) ?? null,
+          refundRequest: (refundsResult.data ?? []).find((row: Record<string, unknown>) => row.waybill === waybill && ["pending", "provider_pending"].includes(String(row.status))) ?? null,
+          driverEarnings: waybillEarnings,
+          driverPayoutRequest: linkedRequest ? { ...linkedRequest, paystackTransfer: linkedTransfer } : null,
+          fleetTransfer: (transfersResult.data ?? []).find((row: Record<string, unknown>) => row.waybill === waybill) ?? null
+        };
+      }
     }
     const ordersWithFinancials = orders.map((order: Record<string, unknown>) => ({
       ...order, financial: financialByWaybill[String(order.waybill)] ?? null
