@@ -144,7 +144,9 @@ function setMode(next) {
   const privacyAcceptance = document.getElementById('privacy-acceptance');
   privacyAcceptance.hidden = !signup;
   form.elements.acceptPrivacy.required = signup;
+  form.elements.acceptPrivacy.disabled = signup;
   form.elements.acceptPrivacy.checked = false;
+  delete form.elements.acceptPrivacy.dataset.privacyAcceptedAt;
   submit.textContent = ({login:'Sign in',pin:'Sign in with PIN',signup:'Create driver account',recovery:'Send reset link',reset:'Save new password'})[mode];
   status.textContent = '';
   if (signup) showSignupTurnstile();
@@ -455,7 +457,7 @@ form.addEventListener('submit', async event => {
             eula_accepted_at: form.elements.acceptTerms.dataset.eulaAcceptedAt || consentAcceptedAt,
             privacy_policy_accepted: true,
             privacy_policy_version: '1.0-2026-12-10',
-            privacy_policy_accepted_at: consentAcceptedAt,
+            privacy_policy_accepted_at: form.elements.acceptPrivacy.dataset.privacyAcceptedAt || consentAcceptedAt,
             turnstile_token: signupCaptchaToken,
           }
         }
