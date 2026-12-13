@@ -135,13 +135,15 @@
   const navigationDetails = nav?.closest('details.workspace-navigation');
   if (navigationDetails) navigationDetails.open = true;
   nav?.addEventListener('click', event => {
-    const link = event.target.closest('a[data-page]');
+    const target = event.target instanceof Element ? event.target : event.target?.parentElement;
+    const link = target?.closest('a[data-page]');
     if (!link || !nav.contains(link)) return;
-    event.preventDefault();
     const key = link.dataset.page;
     if (!pages[key]) return;
+    event.preventDefault();
+    event.stopPropagation();
     render(key,true);
-  });
+  }, true);
   window.addEventListener('popstate',() => render(new URLSearchParams(location.search).get('page') || 'overview',false));
   render(new URLSearchParams(location.search).get('page') || 'overview',false);
 })();
