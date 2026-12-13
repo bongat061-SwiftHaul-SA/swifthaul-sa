@@ -580,6 +580,27 @@ if (app === 'driver' || app === 'company') {
           '. Driver bank payout remains part of the approved driver payout request process.'
         : 'No driver earning entry is recorded against this waybill.';
       panel.append(driverLine);
+      const payoutRequest = financial.driverPayoutRequest;
+      if (payoutRequest) {
+        const payoutLine = document.createElement('p');
+        payoutLine.textContent = 'Linked driver payout request: ' + String(payoutRequest.status || 'unknown').replaceAll('_', ' ') +
+          ' · Request total ' + money(Number(payoutRequest.amount_cents || 0) / 100) +
+          (payoutRequest.admin_reference ? ' · Admin ref ' + payoutRequest.admin_reference : '');
+        panel.append(payoutLine);
+        const payoutNote = document.createElement('small');
+        payoutNote.textContent = 'This is the driver’s approved payout request, which may cover multiple deliveries; it is not proof of a separate payment for this waybill.';
+        panel.append(payoutNote);
+        if (payoutRequest.paystackTransfer) {
+          const payoutTransferLine = document.createElement('p');
+          payoutTransferLine.textContent = 'Paystack transfer: ' + String(payoutRequest.paystackTransfer.status || 'unknown') +
+            (payoutRequest.paystackTransfer.reference ? ' · Ref ' + payoutRequest.paystackTransfer.reference : '');
+          panel.append(payoutTransferLine);
+        }
+      } else {
+        const payoutPending = document.createElement('small');
+        payoutPending.textContent = 'No approved driver payout request is linked to this delivery earning yet.';
+        panel.append(payoutPending);
+      }
       const transfer = financial.fleetTransfer;
       if (transfer) {
         const transferLine = document.createElement('p');
