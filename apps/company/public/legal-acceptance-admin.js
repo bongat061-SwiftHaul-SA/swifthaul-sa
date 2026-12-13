@@ -2,7 +2,7 @@
 const $=id=>document.getElementById(id),esc=v=>String(v??"");
 let allRecords=[],selected=new Set();
 const partyLabel=v=>v==="customer"?"Customer":"Driver";
-const documentLabel=v=>v==="privacy"?"POPIA Privacy Policy":"Terms & Conditions";
+const documentLabel=(v,r)=>r?.reference_type==="booking_quote"?"Booking Terms":r?.reference_type==="dash_reward"?"Driver Dash Terms":v==="privacy"?"POPIA Privacy Policy":"EULA & Platform Terms";
 const visibleRecords=()=>allRecords.filter(r=>($("legal-register-party").value==="all"||r.party_type===$("legal-register-party").value)&&($("legal-register-document").value==="all"||r.document_type===$("legal-register-document").value));
 const keyOf=r=>String(r.source_table||"legal_acceptance_register")+":"+String(r.id);
 const selectedVisible=()=>visibleRecords().filter(r=>selected.has(keyOf(r)));
@@ -10,11 +10,11 @@ function render(){
  const body=$("legal-register-body"),rows=visibleRecords();body.replaceChildren();
  for(const item of rows){
   const tr=document.createElement("tr"),checkCell=document.createElement("td"),check=document.createElement("input");
-  check.type="checkbox";check.className="legal-register-row-select";check.checked=selected.has(keyOf(item));check.setAttribute("aria-label","Select "+partyLabel(item.party_type)+" "+documentLabel(item.document_type)+" record");
+  check.type="checkbox";check.className="legal-register-row-select";check.checked=selected.has(keyOf(item));check.setAttribute("aria-label","Select "+partyLabel(item.party_type)+" "+documentLabel(item.document_type,item)+" record");
   check.addEventListener("change",()=>{if(check.checked)selected.add(keyOf(item));else selected.delete(keyOf(item));syncSelectAll();});
   checkCell.append(check);tr.append(checkCell);
   const values=[partyLabel(item.party_type),item.user_id,item.reference_type,item.reference_id||"—",documentLabel(item.document_type),item.terms_version,new Date(item.accepted_at).toLocaleString("en-ZA",{timeZone:"Africa/Johannesburg"}),item.acceptance_method];
-  for(const value of values){const td=document.createElement("td");td.textContent=esc(value);tr.append(td);}body.append(tr);
+  for(const value of values){const td=document.createElement("td");td.textContent=esc(value);tr.append(td);}const copyCell=document.createElement("td");if(item.reference_type==="account_registration"&&item.document_type==="terms"){const link=document.createElement("a");link.href=item.party_type==="driver"?"../driver/terms.html":"../customer/terms.html";link.target="_blank";link.rel="noopener noreferrer";link.textContent="Open document";link.setAttribute("aria-label","Open current "+partyLabel(item.party_type)+" EULA and platform terms");copyCell.append(link);}else if(item.reference_type==="account_registration"&&item.document_type==="privacy"){const link=document.createElement("a");link.href="../privacy/index.html";link.target="_blank";link.rel="noopener noreferrer";link.textContent="Open document";link.setAttribute("aria-label","Open POPIA Privacy Policy");copyCell.append(link);}else{copyCell.textContent="—";}tr.append(copyCell);body.append(tr);
  }
  $("legal-register-count").textContent=rows.length+" of "+allRecords.length+" records";
  $("legal-register-status").textContent=rows.length?"Filtered acceptance history loaded. Records are read-only.":"No records match these filters.";
@@ -33,7 +33,7 @@ async function load(){
  catch(e){status.textContent=e?.message||"Could not load acceptance records.";}
 }
 function exportCsv(){
- const rows=[[ "Party","User ID","Reference type","Reference ID","Document","Document version","Accepted at (SAST)","Method"],...visibleRecords().map(r=>[partyLabel(r.party_type),r.user_id,r.reference_type,r.reference_id||"",documentLabel(r.document_type),r.terms_version,new Date(r.accepted_at).toLocaleString("en-ZA",{timeZone:"Africa/Johannesburg"}),r.acceptance_method])];
+ const rows=[[ "Party","User ID","Reference type","Reference ID","Document","Document version","Accepted at (SAST)","Method"],...visibleRecords().map(r=>[partyLabel(r.party_type),r.user_id,r.reference_type,r.reference_id||"",documentLabel(r.document_type,r),r.terms_version,new Date(r.accepted_at).toLocaleString("en-ZA",{timeZone:"Africa/Johannesburg"}),r.acceptance_method])];
  const csv=rows.map(row=>row.map(v=>'"'+String(v??"").replaceAll('"','""')+'"').join(",")).join("\r\n");
  const a=document.createElement("a"),url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));a.href=url;a.download="swifthaul-legal-acceptance-register.csv";a.click();URL.revokeObjectURL(url);
 }
