@@ -52,3 +52,19 @@ body[data-app="company"] .admin-progress-note{
 
 /* Dispatch live-driver map marker */
 body[data-app="company"] .company-tracking-legend .company-driver-dot{display:inline-block;width:11px;height:11px;border:2px solid #fff;border-radius:50%;background:#176b52;box-shadow:0 0 0 2px #176b5244;vertical-align:middle}
+
+
+/* Zendesk Human Support workspace */
+body[data-app="company"] .support-toolbar{display:flex;gap:12px;align-items:end;flex-wrap:wrap;margin:18px 0}
+body[data-app="company"] .support-toolbar label{min-width:190px}
+body[data-app="company"] .zendesk-layout{display:grid;grid-template-columns:minmax(260px,.75fr) minmax(0,1.5fr);gap:18px;align-items:start}
+body[data-app="company"] .zendesk-ticket-list,body[data-app="company"] .zendesk-ticket-detail{min-width:0;border:1px solid var(--line);border-radius:12px;padding:14px;background:#fbfcfa}
+body[data-app="company"] .zendesk-ticket-card{display:block;width:100%;text-align:left;margin:0 0 8px;padding:13px;background:#fff;border:1px solid var(--line);border-radius:9px}
+body[data-app="company"] .zendesk-ticket-card[aria-current="true"]{border-color:#748da0;background:#eef2f5}
+body[data-app="company"] .zendesk-ticket-card strong,body[data-app="company"] .zendesk-ticket-card small{display:block;overflow-wrap:anywhere}
+body[data-app="company"] .zendesk-ticket-card small{margin-top:6px;color:var(--muted);font-size:10px}
+body[data-app="company"] .zendesk-comment{padding:13px 0;border-bottom:1px solid var(--line);font-size:12px;line-height:1.7;overflow-wrap:anywhere}
+body[data-app="company"] .zendesk-comment p{white-space:pre-wrap;margin:7px 0}
+body[data-app="company"] .zendesk-reply{display:grid;gap:10px;margin-top:18px}
+body[data-app="company"] .zendesk-reply textarea{width:100%;min-height:110px;padding:12px;border:1px solid var(--line);border-radius:8px;font:inherit}
+@media(max-width:760px){body[data-app="company"] .zendesk-layout{grid-template-columns:1fr}}
