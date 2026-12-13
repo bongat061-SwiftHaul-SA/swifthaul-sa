@@ -72,6 +72,8 @@
     if (!original) return;
     original.disabled = false;
     original.checked = footerCheckbox.checked;
+    if (footerCheckbox.checked) original.dataset.eulaAcceptedAt = new Date().toISOString();
+    else delete original.dataset.eulaAcceptedAt;
     original.dispatchEvent(new Event('change', { bubbles: true }));
     acceptedNote.hidden = !footerCheckbox.checked;
     progress.hidden = footerCheckbox.checked;
@@ -88,7 +90,7 @@
     if (!link) return;
     let url;
     try { url = new URL(link.href, location.href); } catch { return; }
-    if (url.origin !== location.origin || !/(^|\\/)terms\\.html$/i.test(url.pathname)) return;
+    if (url.origin !== location.origin || !url.pathname.toLowerCase().endsWith('/terms.html')) return;
     event.preventDefault();
 
     activeSignupAcceptance = Boolean(link.closest('#terms-acceptance'));
