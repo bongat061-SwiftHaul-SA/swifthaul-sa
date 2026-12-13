@@ -68,6 +68,11 @@ if (app === 'driver' || app === 'company') {
     overview.append(head,tiles);
   }
 
+  // Render the redesigned board shell immediately; account-ready replaces the
+  // placeholder counts and loads secured booking data without waiting for a refresh click.
+  drawDispatchOverview([]);
+  message.textContent = 'Waiting for a verified Company Admin session to load live deliveries…';
+
   let active = false;
   let requestNumber = 0;
   let gpsRefreshTimer = null;
