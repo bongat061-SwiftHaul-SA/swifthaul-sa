@@ -78,6 +78,7 @@
     try{url=new URL(link.href,location.href);}catch{return;}
     if(url.origin!==location.origin)return;
     event.preventDefault();
+    event.stopImmediatePropagation();
     activeInput=input;activeType=type;readyToAccept=false;
     const app=document.body.dataset.app==='driver'?'DRIVER':'CUSTOMER';
     const title=type==='privacy'?'POPIA PRIVACY NOTICE':'TERMS & CONDITIONS / EULA';
@@ -109,5 +110,5 @@
     }catch(error){
       content.textContent=error.message||'Unable to load this document. Please try again.';
     }
-  });
+  },true);
 })();
