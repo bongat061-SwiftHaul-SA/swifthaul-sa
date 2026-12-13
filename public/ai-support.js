@@ -43,6 +43,7 @@
     escalationButton.className = "swift-ai-human";
     escalationButton.textContent = "Create a human support ticket ↗";
     escalationButton.dataset.swiftEscalate = "true";
+    escalationButton.setAttribute("data-swift-escalate", "true");
     escalationStatus = document.createElement("p");
     escalationStatus.className = "swift-ai-status";
     escalationStatus.setAttribute("role", "status");
