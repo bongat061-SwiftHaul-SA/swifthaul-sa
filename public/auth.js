@@ -88,7 +88,7 @@ function setMode(next) {
   const terms = document.getElementById('terms-acceptance');
   const acceptTerms = field('acceptTerms');
   if (terms) terms.hidden = !signup;
-  if (acceptTerms) { acceptTerms.required = signup; acceptTerms.checked = false; }
+  if (acceptTerms) { acceptTerms.required = signup; acceptTerms.disabled = signup; acceptTerms.checked = false; delete acceptTerms.dataset.eulaAcceptedAt; }
   document.getElementById('auth-title').textContent = titles[mode];
   const name = field('name');
   if (name) { name.closest('label').hidden = !signup; name.required = signup; }
@@ -217,7 +217,7 @@ async function openWorkspace() {
 form.addEventListener('submit', async event => {
   event.preventDefault();
   if (mode === 'signup' && !form.elements.acceptTerms.checked) {
-    status.textContent = 'Read and accept the terms and conditions to continue.';
+    status.textContent = 'Read the full End User License Agreement and accept it to continue.';
     form.elements.acceptTerms.reportValidity(); return;
   }
   submit.disabled = true; status.textContent = 'Please wait…';
@@ -262,7 +262,7 @@ form.addEventListener('submit', async event => {
           app_type: 'customer', full_name: form.elements.name.value.trim(),
           city: form.elements.city.value.trim(), province: form.elements.province.value,
           referral_code: form.elements.referralCode?.value.trim().toUpperCase() || '',
-          terms_accepted: true, terms_version: '2026-10-30-wallet'
+          terms_accepted: true, terms_version: '2026-12-06-counteroffer-calculator-payment-preference-v2',\n          eula_accepted: true, eula_version: '2026-12-13-customer-eula-v1',\n          eula_accepted_at: form.elements.acceptTerms.dataset.eulaAcceptedAt || new Date().toISOString()
         }}
       });
       if (error) throw error;
