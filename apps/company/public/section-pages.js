@@ -81,7 +81,8 @@
       ['Voucher discounts (ZAR)',Number(data.voucher_discounts_cents||0)/100],['Current booking statuses',JSON.stringify(data.bookings_by_current_status||{})],
       ['Failure reasons',JSON.stringify(data.failure_reasons||{})],['Accounting note',data.note||'']
     ];
-    const csv=rows.map(row=>row.map(value=>'"'+String(value??'').replaceAll('"','""')+'"').join(',')).join('\r\n');
+    const csv=rows.map(row=>row.map(value=>'"'+String(value??'').replaceAll('"','""')+'"').join(',')).join('\r
+');
     const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='swifthaul-delivery-performance-'+data.report.from+'-to-'+data.report.to+'.csv';a.click();URL.revokeObjectURL(url);
   });
   const pages = {
@@ -101,7 +102,8 @@
     deletions: { title:'Account deletion requests.', description:'Review customer and driver account closure requests while protecting active deliveries and financial records.', show:['deletions'] },
     notifications: { title:'Notifications & sign-up activity.', description:'Review customer registrations, driver applications, WhatsApp and SMS delivery receipts, automatic fallback and failed-message retries.', show:['notifications','signup-notifications'] },
     'dash-rewards': { title:'Dash Rewards verification.', description:'Verify customer game milestones and approve or reject discount rewards.', show:['dash-rewards'] },
-    'legal-register': { title:'Legal & consent register.', description:'Review recorded customer booking and driver onboarding terms acceptance. Records are read-only.', show:['legal-register'] },\n    'marketing-consent': { title:'Email marketing consent register.', description:'Review and export proof of optional promotional email consent and unsubscribe events.', show:['marketing-consent'] },
+    'legal-register': { title:'Legal & consent register.', description:'Review recorded customer booking and driver onboarding terms acceptance. Records are read-only.', show:['legal-register'] },
+    'marketing-consent': { title:'Email marketing consent register.', description:'Review and export proof of optional promotional email consent and unsubscribe events.', show:['marketing-consent'] },
     account: { title:'Company account.', description:'Company administrator profile and support information.', show:['account'] }
   };
   const nodes = { stats, dispatches, drivers, customers: root.querySelector('#customer-directory'), account, refunds, payouts, offers, finance, paystack: root.querySelector('#paystack-balance'), reports, insurance, "insurance-claims": root.querySelector("#insurance-claims-admin"), deletions: root.querySelector("#account-deletions"), notifications: root.querySelector("#notification-audit"), "signup-notifications": root.querySelector("#signup-notifications"), "cash-reconciliation": root.querySelector("#cash-reconciliation"), "dash-rewards": root.querySelector("#dash-rewards-admin"), "legal-register": root.querySelector("#legal-acceptance-register"), "marketing-consent": root.querySelector("#marketing-consent-admin") };
@@ -124,7 +126,8 @@
     if(updateUrl) history.pushState({page:key},'', '?page='+encodeURIComponent(key));
     nav?.closest('details')?.removeAttribute('open');
     window.scrollTo({top:0,behavior:'instant'});
-    if(key==='legal-register') window.swiftHaulLegalRegisterLoad?.();\n    if(key==='marketing-consent') window.swiftHaulMarketingConsentLoad?.();
+    if(key==='legal-register') window.swiftHaulLegalRegisterLoad?.();
+    if(key==='marketing-consent') window.swiftHaulMarketingConsentLoad?.();
   }
   nav?.querySelectorAll('a').forEach(link => link.addEventListener('click',event => {
     event.preventDefault(); render(link.dataset.page || 'overview',true);
