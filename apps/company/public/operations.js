@@ -555,7 +555,55 @@ if (app === 'driver' || app === 'company') {
         ? 'Recipient PIN verified: ' + new Date(order.proof.recipient_pin_verified_at).toLocaleString('en-ZA', { timeZone: 'Africa/Johannesburg' })
         : 'Recipient PIN has not yet been verified.';
       proofPanel.append(verification);
+
       card.append(proofPanel);
+    }
+    if (app === 'company' && order.status === 'delivered' && order.financial) {
+      const financial = order.financial;
+      const panel = document.createElement('section');
+      panel.className = 'admin-proof-review dispatch-financial-summary';
+      const title = document.createElement('h4'); title.textContent = 'Payment & settlement';
+      panel.append(title);
+      const payment = financial.payment;
+      const paymentLine = document.createElement('p');
+      paymentLine.textContent = payment
+        ? 'Customer payment: ' + String(payment.status || 'unknown').replaceAll('_',' ') +
+          ' · ' + money(payment.amount) + ' ' + (payment.currency || 'ZAR') +
+          (payment.provider_reference ? ' · Ref ' + payment.provider_reference : '')
+        : 'Customer payment record not found.';
+      panel.append(paymentLine);
+      const earnings = Array.isArray(financial.driverEarnings) ? financial.driverEarnings : [];
+      const earnedCents = earnings.reduce((sum, row) => sum + Number(row.amount_cents || 0), 0);
+      const driverLine = document.createElement('p');
+      driverLine.textContent = earnings.length
+        ? 'Driver earnings accrued for this waybill: ' + money(earnedCents / 100) +
+          '. Driver bank payout remains part of the approved driver payout request process.'
+        : 'No driver earning entry is recorded against this waybill.';
+      panel.append(driverLine);
+      const transfer = financial.fleetTransfer;
+      if (transfer) {
+        const transferLine = document.createElement('p');
+        transferLine.textContent = 'Waybill-linked fleet transfer: ' + money(Number(transfer.amount_cents || 0) / 100) +
+          ' · ' + String(transfer.status || 'unknown') +
+          (transfer.reference ? ' · Ref ' + transfer.reference : '');
+        panel.append(transferLine);
+      }
+      const refund = financial.refundRequest;
+      if (refund) {
+        const refundLine = document.createElement('p');
+        refundLine.textContent = 'Customer refund request: ' + String(refund.status || 'pending') +
+          ' · ' + money(Number(refund.refund_amount_cents || 0) / 100) +
+          (refund.reason ? ' · ' + refund.reason : '');
+        panel.append(refundLine);
+        const notice = document.createElement('small');
+        notice.textContent = 'Review and approval remain in the Refunds workflow. No refund is initiated from this delivery card.';
+        panel.append(notice);
+      } else {
+        const noRefund = document.createElement('small');
+        noRefund.textContent = 'No pending customer refund request for this waybill.';
+        panel.append(noRefund);
+      }
+      card.append(panel);
     }
     if (order.status === 'failed' && order.failure_reason) {
       const reason = document.createElement('p');
