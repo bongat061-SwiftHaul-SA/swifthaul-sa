@@ -65,7 +65,7 @@
     row.append(copy, switchWrap);
     list.append(row);
   });
-  dialogCard.append(list);
+  dialogCard.append(list, el("p", { className: "sh-cookie-version" }, "Email subscriptions are separate from cookie consent. ", (() => { const link = el("a", { href: "/public/email-preferences.html" }, "Manage promotional email subscriptions"); return link; })()));
   const footer = el("div", { className: "sh-cookie-dialog-actions" });
   const save = el("button", { type: "button", className: "sh-cookie-primary" }, "Save my choices");
   const acceptAll = el("button", { type: "button", className: "sh-cookie-secondary" }, "Accept all");
