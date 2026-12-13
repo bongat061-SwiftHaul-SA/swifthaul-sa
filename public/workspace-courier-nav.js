@@ -1,6 +1,7 @@
 (() => {
   const app = document.body.dataset.app;
-  if (!['driver','company'].includes(app)) return;
+  // Company Admin uses its full workspace navigation; the compact bottom bar is Driver-only.
+  if (app !== 'driver') return;
   const workspace = document.getElementById('workspace');
   const originalNav = workspace?.querySelector('.section-links');
   if (!workspace || !originalNav || workspace.querySelector('.courier-bottom-nav')) return;
