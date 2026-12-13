@@ -147,7 +147,7 @@ function setMode(next) {
   if (terms) terms.hidden = !signup;
   if (acceptTerms) { acceptTerms.required = signup; acceptTerms.disabled = signup; acceptTerms.checked = false; delete acceptTerms.dataset.eulaAcceptedAt; }
   if (privacy) privacy.hidden = !signup;
-  if (acceptPrivacy) { acceptPrivacy.required = signup; acceptPrivacy.checked = false; }
+  if (acceptPrivacy) { acceptPrivacy.required = signup; acceptPrivacy.disabled = signup; acceptPrivacy.checked = false; delete acceptPrivacy.dataset.privacyAcceptedAt; }
   document.getElementById('auth-title').textContent = titles[mode];
   const name = field('name');
   if (name) { name.closest('label').hidden = !signup; name.required = signup; }
@@ -335,7 +335,7 @@ form.addEventListener('submit', async event => {
           referral_code: form.elements.referralCode?.value.trim().toUpperCase() || '',
           terms_accepted: true, terms_version: '2026-12-13-customer-eula-v1', terms_accepted_at: consentAcceptedAt,
           eula_accepted: true, eula_version: '2026-12-13-customer-eula-v1', eula_accepted_at: form.elements.acceptTerms.dataset.eulaAcceptedAt || consentAcceptedAt,
-          privacy_policy_accepted: true, privacy_policy_version: '1.0-2026-12-10', privacy_policy_accepted_at: consentAcceptedAt,
+          privacy_policy_accepted: true, privacy_policy_version: '1.0-2026-12-10', privacy_policy_accepted_at: form.elements.acceptPrivacy.dataset.privacyAcceptedAt || consentAcceptedAt,
           turnstile_token: signupCaptchaToken
         }}
       });
