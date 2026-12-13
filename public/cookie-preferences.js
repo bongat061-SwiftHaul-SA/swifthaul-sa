@@ -65,7 +65,9 @@
     row.append(copy, switchWrap);
     list.append(row);
   });
-  const emailPrefsNote = el("p", { className: "sh-cookie-version" });\n  emailPrefsNote.append(document.createTextNode("Email subscriptions are separate from cookie consent. "), el("a", { href: "/public/email-preferences.html" }, "Manage promotional email subscriptions"));\n  dialogCard.append(list, emailPrefsNote);
+  const emailPrefsNote = el("p", { className: "sh-cookie-version" });
+  emailPrefsNote.append(document.createTextNode("Email subscriptions are separate from cookie consent. "), el("a", { href: "/public/email-preferences.html" }, "Manage promotional email subscriptions"));
+  dialogCard.append(list, emailPrefsNote);
   const footer = el("div", { className: "sh-cookie-dialog-actions" });
   const save = el("button", { type: "button", className: "sh-cookie-primary" }, "Save my choices");
   const acceptAll = el("button", { type: "button", className: "sh-cookie-secondary" }, "Accept all");
