@@ -262,7 +262,7 @@ form.addEventListener('submit', async event => {
           app_type: 'customer', full_name: form.elements.name.value.trim(),
           city: form.elements.city.value.trim(), province: form.elements.province.value,
           referral_code: form.elements.referralCode?.value.trim().toUpperCase() || '',
-          terms_accepted: true, terms_version: '2026-12-06-counteroffer-calculator-payment-preference-v2',
+          terms_accepted: true, terms_version: '2026-12-13-customer-eula-v1',
           eula_accepted: true,
           eula_version: '2026-12-13-customer-eula-v1',
           eula_accepted_at: form.elements.acceptTerms.dataset.eulaAcceptedAt || new Date().toISOString()
