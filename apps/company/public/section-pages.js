@@ -114,6 +114,7 @@
     if (grid) grid.hidden = ![dispatches,drivers,account].some(node => node && !node.hidden);
     const aside = grid?.querySelector('aside');
     if (aside) aside.hidden = ![drivers,account].some(node => node && !node.hidden);
+    grid?.classList.toggle('is-single-panel',Boolean(aside?.hidden));
     if (heading) heading.textContent = page.title;
     if (description) description.textContent = page.description;
     const navCurrent = nav?.closest('.workspace-navigation')?.querySelector('[data-nav-current]');
@@ -125,14 +126,14 @@
     });
     document.title = 'SwiftHaul SA · Company · ' + page.title.replace(/\.$/,'');
     if(updateUrl) history.pushState({page:key},'', '?page='+encodeURIComponent(key));
-    nav?.closest('details')?.removeAttribute('open');
-    window.scrollTo({top:0,behavior:'instant'});
+    // Keep the navigation available and preserve the operator's scroll position.
     if(key==='legal-register') window.swiftHaulLegalRegisterLoad?.();
     if(key==='marketing-consent') window.swiftHaulMarketingConsentLoad?.();
     if(key==='human-support') window.swiftHaulZendeskLoad?.();
   }
-  nav?.querySelectorAll('a').forEach(link => link.addEventListener('click',event => {
-    event.preventDefault(); render(link.dataset.page || 'overview',true);
+  nav?.querySelectorAll('a[data-page]').forEach(link => link.addEventListener('click',event => {
+    event.preventDefault();
+    render(link.dataset.page,true);
   }));
   window.addEventListener('popstate',() => render(new URLSearchParams(location.search).get('page') || 'overview',false));
   render(new URLSearchParams(location.search).get('page') || 'overview',false);
