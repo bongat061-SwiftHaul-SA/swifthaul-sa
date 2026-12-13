@@ -145,7 +145,7 @@ function setMode(next) {
   const privacy = document.getElementById('privacy-acceptance');
   const acceptPrivacy = field('acceptPrivacy');
   if (terms) terms.hidden = !signup;
-  if (acceptTerms) { acceptTerms.required = signup; acceptTerms.checked = false; }
+  if (acceptTerms) { acceptTerms.required = signup; acceptTerms.disabled = signup; acceptTerms.checked = false; delete acceptTerms.dataset.eulaAcceptedAt; }
   if (privacy) privacy.hidden = !signup;
   if (acceptPrivacy) { acceptPrivacy.required = signup; acceptPrivacy.checked = false; }
   document.getElementById('auth-title').textContent = titles[mode];
@@ -282,7 +282,7 @@ form.addEventListener('submit', async event => {
     return;
   }
   if (mode === 'signup' && !form.elements.acceptTerms.checked) {
-    status.textContent = 'Read and accept the terms and conditions to continue.';
+    status.textContent = 'Read the full End User License Agreement and accept it to continue.';
     form.elements.acceptTerms.reportValidity(); return;
   }
   if (mode === 'signup' && !turnstileToken) {
@@ -333,7 +333,7 @@ form.addEventListener('submit', async event => {
           app_type: 'customer', full_name: form.elements.name.value.trim(),
           city: form.elements.city.value.trim(), province: form.elements.province.value,
           referral_code: form.elements.referralCode?.value.trim().toUpperCase() || '',
-          terms_accepted: true, terms_version: '2026-10-30-wallet', terms_accepted_at: consentAcceptedAt,
+          terms_accepted: true, terms_version: '2026-12-13-customer-eula-v1', terms_accepted_at: form.elements.acceptTerms.dataset.eulaAcceptedAt || consentAcceptedAt,\n          eula_accepted: true, eula_version: '2026-12-13-customer-eula-v1', eula_accepted_at: form.elements.acceptTerms.dataset.eulaAcceptedAt || consentAcceptedAt,
           privacy_policy_accepted: true, privacy_policy_version: '1.0-2026-12-10', privacy_policy_accepted_at: consentAcceptedAt,
           turnstile_token: signupCaptchaToken
         }}
