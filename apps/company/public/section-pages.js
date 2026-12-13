@@ -131,10 +131,17 @@
     if(key==='marketing-consent') window.swiftHaulMarketingConsentLoad?.();
     if(key==='human-support') window.swiftHaulZendeskLoad?.();
   }
-  nav?.querySelectorAll('a[data-page]').forEach(link => link.addEventListener('click',event => {
+  // Keep the full navigation expanded so every Company Admin workspace is immediately discoverable.
+  const navigationDetails = nav?.closest('details.workspace-navigation');
+  if (navigationDetails) navigationDetails.open = true;
+  nav?.addEventListener('click', event => {
+    const link = event.target.closest('a[data-page]');
+    if (!link || !nav.contains(link)) return;
     event.preventDefault();
-    render(link.dataset.page,true);
-  }));
+    const key = link.dataset.page;
+    if (!pages[key]) return;
+    render(key,true);
+  });
   window.addEventListener('popstate',() => render(new URLSearchParams(location.search).get('page') || 'overview',false));
   render(new URLSearchParams(location.search).get('page') || 'overview',false);
 })();
