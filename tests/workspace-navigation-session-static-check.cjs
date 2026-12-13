@@ -56,3 +56,10 @@ assert.match(driverMap, /href="index\.html\?page=deliveries"/, 'Driver map must 
 assert.match(companyMap, /href="index\.html\?page=dispatch"/, 'Company map must return to the Company workspace and its dispatch section.');
 
 process.stdout.write('Customer, Driver and Company Admin session restoration, in-app navigation and map-return regression checks passed.\\n');
+
+const companyPages = read('apps/company/public/section-pages.js');
+assert.match(companyPages, /querySelectorAll\\('a\\[data-page\\]'\\)/, 'Company navigation must intercept only in-workspace page links; the Map link must navigate normally.');
+assert.doesNotMatch(companyPages, /closest\\('details'\\)\\?\\.removeAttribute\\('open'\\)/, 'Company navigation must remain available after selecting a section.');
+assert.match(companyPages, /is-single-panel/, 'Company dispatch view must expand to full width when its sidebar is hidden.');
+const companyCss = read('apps/company/public/company-section-pages.css');
+assert.match(companyCss, /workspace-grid\\.is-single-panel\\{grid-template-columns:minmax\\(0,1fr\\)!important\\}/, 'Company dispatch workspace must use the full available grid width.');
