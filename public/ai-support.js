@@ -35,6 +35,20 @@
   const guestBanner = document.getElementById("guest-banner");
   const customerHumanLink = document.getElementById("swift-haul-human-support");
   const history = [];
+  let escalationButton = null;
+  let escalationStatus = null;
+  if (appRole === "customer") {
+    escalationButton = document.createElement("button");
+    escalationButton.type = "button";
+    escalationButton.className = "swift-ai-human";
+    escalationButton.textContent = "Create a human support ticket ↗";
+    escalationButton.dataset.swiftEscalate = "true";
+    escalationStatus = document.createElement("p");
+    escalationStatus.className = "swift-ai-status";
+    escalationStatus.setAttribute("role", "status");
+    popup.querySelector(".swift-ai-human")?.insertAdjacentElement("afterend", escalationButton);
+    escalationButton?.insertAdjacentElement("afterend", escalationStatus);
+  }
   let busy = false;
   if (!frame || !closeButton) return;
 
@@ -72,6 +86,27 @@
   }
 
   launcher.addEventListener("click", open);
+  escalationButton?.addEventListener("click", async () => {
+    if (busy || !history.some(item => item.role === "user")) return;
+    const client = window.swiftHaulSupabase;
+    if (!client) { escalationStatus.textContent = "Secure account session unavailable. Please sign in again."; return; }
+    escalationButton.disabled = true;
+    escalationStatus.textContent = "Creating your secure support ticket…";
+    try {
+      const { data: { session }, error } = await client.auth.getSession();
+      if (error || !session?.access_token) throw new Error("Your session has expired. Sign in again.");
+      const transcript = history.map(item => (item.role === "user" ? "Customer" : "SwiftHaul AI") + ": " + item.content).join("\n\n");
+      const response = await fetch("https://swifthaul-contact-api.swifthaul-sa.workers.dev/zendesk/escalate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + session.access_token },
+        body: JSON.stringify({ subject: "SwiftHaul AI handoff: " + (history.filter(item => item.role === "user").at(-1)?.content || "Customer support").slice(0, 120), description: "Customer requested human support from the SwiftHaul AI chat.\n\nConversation transcript:\n\n" + transcript })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.success) throw new Error(data.error || "We could not create your support ticket. Please try again.");
+      escalationStatus.textContent = "Support ticket #" + data.ticket_id + " created. A human support agent will follow up by email.";
+    } catch (error) { escalationStatus.textContent = error.message || "Support ticket creation failed."; }
+    finally { escalationButton.disabled = false; }
+  });
   closeButton.addEventListener("click", close);
   document.addEventListener("keydown", event => {
     if (event.key === "Escape" && !popup.hidden) close();
