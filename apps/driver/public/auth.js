@@ -430,7 +430,7 @@ form.addEventListener('submit', async event => {
       const signupRedirect = new URL(window.location.href.split('#')[0]);
       signupRedirect.searchParams.set('driver_signup_intent', intentData.intent_id);
       sessionStorage.setItem('swifthaul.driver.signup.intent', intentData.intent_id);
-      const consentAcceptedAt = new Date().toISOString();
+      const consentAcceptedAt = form.elements.acceptTerms.dataset.eulaAcceptedAt || new Date().toISOString();
       const signupCaptchaToken = turnstileToken;
       const { data, error } = await supabase.auth.signUp({
         email,
