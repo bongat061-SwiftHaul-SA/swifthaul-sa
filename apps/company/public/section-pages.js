@@ -134,15 +134,17 @@
   // Keep the full navigation expanded so every Company Admin workspace is immediately discoverable.
   const navigationDetails = nav?.closest('details.workspace-navigation');
   if (navigationDetails) navigationDetails.open = true;
-  nav?.addEventListener('click', event => {
+  // Delegate from the document rather than the navigation element. This
+  // remains reliable when responsive workspace wrappers or other capture
+  // handlers are introduced around the navigation.
+  document.addEventListener('click', event => {
     const target = event.target instanceof Element ? event.target : event.target?.parentElement;
     const link = target?.closest('a[data-page]');
-    if (!link || !nav.contains(link)) return;
-    const key = link.dataset.page;
-    if (!pages[key]) return;
+    if (!link || !root.contains(link) || !pages[link.dataset.page]) return;
     event.preventDefault();
     event.stopPropagation();
-    render(key,true);
+    event.stopImmediatePropagation();
+    render(link.dataset.page,true);
   }, true);
   window.addEventListener('popstate',() => render(new URLSearchParams(location.search).get('page') || 'overview',false));
   render(new URLSearchParams(location.search).get('page') || 'overview',false);
