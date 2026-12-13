@@ -480,6 +480,7 @@ async function startPaystackPageCheckout(order, button) {
     const approved = await reviewPaystackInvoice(order, data);
     if (!approved) {
       report('Invoice review cancelled. You have not completed a payment; reopen the invoice when you are ready.');
+      button.disabled = false;
       return;
     }
     report('Opening secure Paystack checkout for ' + order.waybill + ' · ' +
