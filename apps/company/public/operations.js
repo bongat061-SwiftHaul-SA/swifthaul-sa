@@ -598,6 +598,20 @@ if (app === 'driver' || app === 'company') {
         const notice = document.createElement('small');
         notice.textContent = 'Review and approval remain in the Refunds workflow. No refund is initiated from this delivery card.';
         panel.append(notice);
+        if (['pending','provider_pending'].includes(String(refund.status))) {
+          const review = document.createElement('button');
+          review.type = 'button';
+          review.textContent = 'Open refund review';
+          review.addEventListener('click', () => {
+            if (typeof window.swiftHaulCompanyNavigate === 'function') {
+              window.swiftHaulCompanyNavigate('refunds');
+            } else {
+              const target = document.querySelector('[data-page="refunds"]');
+              target?.click();
+            }
+          });
+          panel.append(review);
+        }
       } else {
         const noRefund = document.createElement('small');
         noRefund.textContent = 'No pending customer refund request for this waybill.';
