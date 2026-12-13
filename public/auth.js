@@ -325,7 +325,7 @@ form.addEventListener('submit', async event => {
       form.elements.password.value = ''; setMode('login'); status.textContent = 'Password updated. You can now sign in.'; return;
     }
     if (mode === 'signup') {
-      const consentAcceptedAt = new Date().toISOString();
+      const consentAcceptedAt = form.elements.acceptTerms.dataset.eulaAcceptedAt || new Date().toISOString();
       const signupCaptchaToken = turnstileToken;
       const { data, error } = await supabase.auth.signUp({
         email, password,
