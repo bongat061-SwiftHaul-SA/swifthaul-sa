@@ -23,14 +23,15 @@ Deno.serve(async(req:Request)=>{
  if(action==="get"){
   if(!user||!profile||profile.account_status!=="active"||!["customer","driver"].includes(profile.role))return reply(403,{error:"active_customer_or_driver_required"});
   const email=String(user.email||"").trim().toLowerCase();if(!email)return reply(400,{error:"account_email_unavailable"});
-  const {data}=await db.from("email_marketing_preferences").select("id,email,party_type,status,subscribed,consent_source,consent_version,consented_at,unsubscribed_at,updated_at").eq("email",email).maybeSingle();
+  let {data}=await db.from("email_marketing_preferences").select("id,email,party_type,status,subscribed,consent_source,consent_version,consent_text,consented_at,unsubscribed_at,updated_at").eq("user_id",user.id).maybeSingle();
+  if(!data){const {data:byEmail}=await db.from("email_marketing_preferences").select("id,email,party_type,status,subscribed,consent_source,consent_version,consent_text,consented_at,unsubscribed_at,updated_at").eq("email",email).maybeSingle();data=byEmail;if(data?.id)await db.from("email_marketing_preferences").update({user_id:user.id,party_type:profile.role}).eq("id",data.id);}
   return reply(200,{success:true,preference:data||{email,party_type:profile.role,status:"unsubscribed",subscribed:false}});
  }
  if(action==="save"){
   if(!user||!profile||profile.account_status!=="active"||!["customer","driver"].includes(profile.role))return reply(403,{error:"active_customer_or_driver_required"});
   const email=String(user.email||"").trim().toLowerCase(),subscribe=body.subscribed===true;
   const {data:old}=await db.from("email_marketing_preferences").select("id,status,consented_at,consent_text,consent_source").eq("email",email).maybeSingle();
-  const now=new Date().toISOString(),row={user_id:user.id,email,party_type:profile.role,subscribed,status:subscribe?"subscribed":"unsubscribed",consent_source:subscribe?"account_settings":(old?.consent_source||"account_settings"),consent_version:subscribe?"marketing-v1":null,consent_text:subscribe?"I agree to receive optional SwiftHaul promotional and marketing emails.":(old?.consent_text||null),consented_at:subscribe?now:(old?.consented_at||null),unsubscribed_at:subscribe?null:now,confirmation_token_hash:null,confirmation_expires_at:null,updated_at:now};
+  const now=new Date().toISOString(),row={user_id:user.id,email,party_type:profile.role,subscribed,status:subscribe?"subscribed":"unsubscribed",consent_source:subscribe?"account_settings":(old?.consent_source||"account_settings"),consent_version:subscribe?"marketing-v1":(old?.consent_version||null),consent_text:subscribe?"I agree to receive optional SwiftHaul promotional and marketing emails.":(old?.consent_text||null),consented_at:subscribe?now:(old?.consented_at||null),unsubscribed_at:subscribe?null:now,confirmation_token_hash:null,confirmation_expires_at:null,updated_at:now};
   const {data:saved,error}=await db.from("email_marketing_preferences").upsert(row,{onConflict:"email"}).select("id,email,party_type,status,subscribed,consent_source,consent_version,consent_text,consented_at,unsubscribed_at,updated_at").single();
   if(error||!saved)return reply(500,{error:"preference_save_failed"});
   await db.from("email_marketing_consent_events").insert({preference_id:saved.id,user_id:user.id,email,party_type:profile.role,event_type:subscribe?(old?.status==="unsubscribed"?"resubscribed":"subscribe_confirmed"):"unsubscribed",event_source:"account_settings",consent_version:subscribe?"marketing-v1":null,consent_text:subscribe?row.consent_text:null,actor_user_id:user.id});
@@ -40,8 +41,12 @@ Deno.serve(async(req:Request)=>{
  if(action==="public_subscribe"){
   const email=String(body.email||"").trim().toLowerCase(),party=["customer","driver"].includes(String(body.party_type))?String(body.party_type):"visitor";
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254||body.consent!==true)return reply(400,{error:"valid_email_and_explicit_consent_required"});
+  const {data:existing}=await db.from("email_marketing_preferences").select("id,user_id,party_type,status").eq("email",email).maybeSingle();
+  if(existing?.status==="subscribed")return reply(200,{success:true,message:"This email address is already subscribed."});
+  const {count:recent}=await db.from("email_marketing_consent_events").select("id",{count:"exact",head:true}).eq("email",email).eq("event_type","subscribe_requested").gte("occurred_at",new Date(Date.now()-60*60*1000).toISOString());
+  if((recent||0)>=3)return reply(429,{error:"too_many_requests_try_again_later"});
   const raw=randomToken(),now=new Date().toISOString(),expires=new Date(Date.now()+24*60*60*1000).toISOString();
-  const {data:saved,error}=await db.from("email_marketing_preferences").upsert({email,party_type:party,subscribed:false,status:"pending",consent_source:"landing_page",consent_version:"marketing-v1",consent_text:"I agree to receive optional SwiftHaul promotional and marketing emails.",confirmation_token_hash:await hash(raw),confirmation_expires_at:expires,updated_at:now},{onConflict:"email"}).select("id").single();
+  const {data:saved,error}=await db.from("email_marketing_preferences").upsert({user_id:existing?.user_id||null,email,party_type:existing?.party_type||party,subscribed:false,status:"pending",consent_source:"landing_page",consent_version:"marketing-v1",consent_text:"I agree to receive optional SwiftHaul promotional and marketing emails.",confirmation_token_hash:await hash(raw),confirmation_expires_at:expires,updated_at:now},{onConflict:"email"}).select("id").single();
   if(error||!saved)return reply(500,{error:"subscription_request_failed"});
   await db.from("email_marketing_consent_events").insert({preference_id:saved.id,email,party_type:party,event_type:"subscribe_requested",event_source:"landing_page",consent_version:"marketing-v1",consent_text:"I agree to receive optional SwiftHaul promotional and marketing emails."});
   const link="https://swifthaul-sa.co.za/public/email-preferences.html?action=confirm&token="+encodeURIComponent(raw);
