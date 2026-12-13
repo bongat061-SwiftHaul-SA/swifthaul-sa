@@ -104,9 +104,10 @@
     'dash-rewards': { title:'Dash Rewards verification.', description:'Verify customer game milestones and approve or reject discount rewards.', show:['dash-rewards'] },
     'legal-register': { title:'Legal & consent register.', description:'Review recorded customer booking and driver onboarding terms acceptance. Records are read-only.', show:['legal-register'] },
     'marketing-consent': { title:'Email marketing consent register.', description:'Review and export proof of optional promotional email consent and unsubscribe events.', show:['marketing-consent'] },
+    'human-support': { title:'Human Support.', description:'Review customer escalations and reply to support tickets through Zendesk.', show:['human-support'] },
     account: { title:'Company account.', description:'Company administrator profile and support information.', show:['account'] }
   };
-  const nodes = { stats, dispatches, drivers, customers: root.querySelector('#customer-directory'), account, refunds, payouts, offers, finance, paystack: root.querySelector('#paystack-balance'), reports, insurance, "insurance-claims": root.querySelector("#insurance-claims-admin"), deletions: root.querySelector("#account-deletions"), notifications: root.querySelector("#notification-audit"), "signup-notifications": root.querySelector("#signup-notifications"), "cash-reconciliation": root.querySelector("#cash-reconciliation"), "dash-rewards": root.querySelector("#dash-rewards-admin"), "legal-register": root.querySelector("#legal-acceptance-register"), "marketing-consent": root.querySelector("#marketing-consent-admin") };
+  const nodes = { stats, dispatches, drivers, customers: root.querySelector('#customer-directory'), account, refunds, payouts, offers, finance, paystack: root.querySelector('#paystack-balance'), reports, insurance, "insurance-claims": root.querySelector("#insurance-claims-admin"), deletions: root.querySelector("#account-deletions"), notifications: root.querySelector("#notification-audit"), "signup-notifications": root.querySelector("#signup-notifications"), "cash-reconciliation": root.querySelector("#cash-reconciliation"), "dash-rewards": root.querySelector("#dash-rewards-admin"), "legal-register": root.querySelector("#legal-acceptance-register"), "marketing-consent": root.querySelector("#marketing-consent-admin"), "human-support": root.querySelector("#human-support-admin") };
   function render(key, updateUrl) {
     const page = pages[key] || pages.overview;
     Object.entries(nodes).forEach(([name,node]) => { if(node) node.hidden = !page.show.includes(name); });
@@ -128,6 +129,7 @@
     window.scrollTo({top:0,behavior:'instant'});
     if(key==='legal-register') window.swiftHaulLegalRegisterLoad?.();
     if(key==='marketing-consent') window.swiftHaulMarketingConsentLoad?.();
+    if(key==='human-support') window.swiftHaulZendeskLoad?.();
   }
   nav?.querySelectorAll('a').forEach(link => link.addEventListener('click',event => {
     event.preventDefault(); render(link.dataset.page || 'overview',true);
