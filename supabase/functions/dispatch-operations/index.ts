@@ -220,7 +220,7 @@ Deno.serve(async (req: Request) => {
   if (typeof body.waybill !== "string" || body.waybill.length > 100) return reply(400, { error: "invalid_waybill" });
 
   const { data: order, error: orderError } = await admin.from("customer_bookings")
-    .select("waybill,owner_hash,recipient_phone,tracking_code,pickup,dropoff,recipient,status,driver_user_id,pin,pin_attempts,pin_locked_until,completed_at,failed_at,failure_reason,refunded_at,arrived_pickup_at,arrived_dropoff_at,assistance_requested,assistance_status,pickup_latitude,pickup_longitude,dropoff_latitude,dropoff_longitude,payment_method,paid_at,counter_offer,counter_offer_status,original_price,price,customer_total_cents,voucher_discount_cents")
+    .select("waybill,owner_hash,recipient_phone,tracking_code,pickup,dropoff,recipient,status,driver_user_id,pin,pin_attempts,pin_locked_until,completed_at,failed_at,failure_reason,refunded_at,arrived_pickup_at,arrived_dropoff_at,assistance_requested,assistance_status,pickup_latitude,pickup_longitude,dropoff_latitude,dropoff_longitude,payment_method,paid_at,counter_offer,counter_offer_status,original_price,price,customer_total_cents,platform_fee_cents,voucher_discount_cents")
     .eq("waybill", body.waybill).maybeSingle();
   if (orderError) return reply(500, { error: "delivery_lookup_failed" });
   if (!order) return reply(404, { error: "delivery_not_found" });
@@ -238,9 +238,13 @@ Deno.serve(async (req: Request) => {
     const discountCents = Number(order.voucher_discount_cents || 0);
     const update: Record<string, unknown> = { counter_offer_status: body.decision };
     if (accepted) {
+      const offeredFareCents = Math.round(offeredFare * 100);
+      const platformFeeCents = Number(order.platform_fee_cents || 0);
+      const appliedDiscountCents = Math.min(discountCents, Math.max(0, offeredFareCents - 100));
       update.original_price = Number(order.original_price ?? order.price);
       update.price = offeredFare;
-      update.customer_total_cents = Math.max(0, Math.round(offeredFare * 100 - discountCents));
+      update.voucher_discount_cents = appliedDiscountCents;
+      update.customer_total_cents = offeredFareCents + platformFeeCents - appliedDiscountCents;
     }
     const { data: savedOffer, error: offerError } = await admin.from("customer_bookings")
       .update(update)
