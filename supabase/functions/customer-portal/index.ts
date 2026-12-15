@@ -12,10 +12,10 @@ const reply = (status: number, body: Record<string, unknown>) =>
   new Response(JSON.stringify(body), { status, headers: cors });
 const validText = (v: unknown): v is string => typeof v === "string" && v.trim().length > 0 && v.length <= 500;
 const tariffClasses = {
-  motorbike: { label: "Motorbike", capacity: 0, callOutFee: 60, distanceRate: 5, freeMinutes: 0, vehicle: "bike" },
-  light_commercial: { label: "Mini-Van / Light Commercial", capacity: 600, callOutFee: 250, distanceRate: 8.5, freeMinutes: 20, vehicle: "van" },
-  one_ton_bakkie: { label: "1-Ton Bakkie / Panel Van", capacity: 1000, callOutFee: 220, distanceRate: 11, freeMinutes: 30, vehicle: "van" },
-  closed_truck: { label: "1.5-Ton – 3-Ton Closed Truck", capacity: 3000, callOutFee: 450, distanceRate: 16.5, freeMinutes: 45, vehicle: "truck" },
+  motorbike: { label: "Motorbike", capacity: 0, callOutFee: 49, distanceRate: 8, freeMinutes: 0, vehicle: "bike" },
+  light_commercial: { label: "Mini-Van / Light Commercial", capacity: 600, callOutFee: 249, distanceRate: 18, freeMinutes: 20, vehicle: "van" },
+  one_ton_bakkie: { label: "1-Ton Bakkie / Panel Van", capacity: 1000, callOutFee: 249, distanceRate: 18, freeMinutes: 30, vehicle: "van" },
+  closed_truck: { label: "4-Ton H1 / Closed Truck", capacity: 4000, callOutFee: 599, distanceRate: 25, freeMinutes: 45, vehicle: "truck" },
   freight_truck: { label: "4-Ton – 8-Ton Freight Truck", capacity: 8000, callOutFee: 850, distanceRate: 24, freeMinutes: 60, vehicle: "truck" },
 } as const;
 type VehicleClass = keyof typeof tariffClasses;
@@ -119,7 +119,7 @@ Deno.serve(async (req: Request) => {
 
   if (req.method === "GET") {
     const { data, error } = await admin.from("customer_bookings")
-      .select("waybill,pin,pickup,dropoff,recipient,vehicle,price,distance_meters,price_band,load,distance_fee,scheduled_at,return_address,return_at,payment_method,counter_offer,counter_offer_status,original_price,paid_at,completed_at,payment_source,wallet_refund_used,wallet_promo_used,assigned_driver,pickup_latitude,pickup_longitude,pickup_plus_code,pickup_geohash,dropoff_latitude,dropoff_longitude,dropoff_plus_code,dropoff_geohash,tracking_code,refunded_at,created_at,assistance_requested,assistance_minutes,assistance_fee_cents,assistance_status,customer_total_cents,voucher_discount_cents,voucher_code,status")
+      .select("waybill,pin,pickup,dropoff,recipient,vehicle,price,distance_meters,price_band,load,distance_fee,scheduled_at,return_address,return_at,payment_method,counter_offer,counter_offer_status,original_price,paid_at,completed_at,payment_source,wallet_refund_used,wallet_promo_used,assigned_driver,pickup_latitude,pickup_longitude,pickup_plus_code,pickup_geohash,dropoff_latitude,dropoff_longitude,dropoff_plus_code,dropoff_geohash,tracking_code,refunded_at,created_at,assistance_requested,assistance_minutes,assistance_fee_cents,assistance_status,customer_total_cents,platform_fee_cents,voucher_discount_cents,voucher_code,status")
       .eq("owner_hash", owner).order("created_at", { ascending: false }).limit(100);
     if (error) return reply(500, { error: "booking_list_failed" });
     const visibleDriverIds=[...new Set((data??[]).filter((order:any)=>["accepted","picked_up","in_transit","delivered"].includes(String(order.status))&&typeof order.assigned_driver==="string").map((order:any)=>order.assigned_driver))];
@@ -328,18 +328,10 @@ Deno.serve(async (req: Request) => {
         }
       }
       const band = 0;
-      let callOutFee = load.callOutFee;
-      let distanceFee = 0;
-      if (load.vehicleClass === "motorbike") {
-        const distanceTotal = route.distance / 1000 * load.distanceRate;
-        const total = Math.max(load.callOutFee, distanceTotal);
-        distanceFee = Math.round((total - load.callOutFee + Number.EPSILON) * 100) / 100;
-      } else {
-        callOutFee = load.vehicleClass === "light_commercial"
-          ? (route.distance >= 24000 ? 450 : route.distance > 8000 ? 350 : 250)
-          : load.callOutFee;
-        distanceFee = Math.round((route.distance / 1000 * load.distanceRate + Number.EPSILON) * 100) / 100;
-      }
+      const callOutFee = load.callOutFee;
+      const additionalKm = Math.max(0, route.distance / 1000 - 5);
+      const distanceFee = Math.round((additionalKm * load.distanceRate + Number.EPSILON) * 100) / 100;
+      const platformFeeCents = 6000;
       load.callOutFee = callOutFee;
       const cents = Math.round((callOutFee + distanceFee + approachFee + Number.EPSILON) * 100);
       if (!Number.isSafeInteger(cents) || cents <= 0) throw new InputError("This route requires a manual quote. Contact dispatch.", 422);
@@ -355,10 +347,30 @@ Deno.serve(async (req: Request) => {
         expires_at: new Date(Date.now() + (approachDriverId ? 5 : 30) * 60 * 1000).toISOString(),
       }) .select("id,expires_at").single();
       if (error || !quote) return reply(503, { error: "quote_save_failed" });
-      return reply(200, { quote: { id: quote.id, expires_at: quote.expires_at, price: cents / 100, band, vehicle: load.vehicle, vehicleClass: load.vehicleClass, route, load, callOutFee, distanceFee, distanceRate: load.distanceRate, freeMinutes: load.freeMinutes, pickupApproach: { distanceMeters: approachDistanceMeters, fee: approachFee, includedKm: 8, driverMatched: Boolean(approachDriverId), requiresApproval: approachFee > 0 }, nearbyDrivers, nearbyDriverRadiusKm: 30 } });
+      return reply(200, { quote: { id: quote.id, expires_at: quote.expires_at, price: cents / 100, platformFeeCents, platformFee: platformFeeCents / 100, vat: 0, customerTotalCents: cents + platformFeeCents, band, vehicle: load.vehicle, vehicleClass: load.vehicleClass, route, load, callOutFee, distanceFee, distanceRate: load.distanceRate, freeMinutes: load.freeMinutes, pickupApproach: { distanceMeters: approachDistanceMeters, fee: approachFee, includedKm: 8, driverMatched: Boolean(approachDriverId), requiresApproval: approachFee > 0 }, nearbyDrivers, nearbyDriverRadiusKm: 30 } });
     } catch (e) {
       return reply(e instanceof InputError ? e.status : 502, { error: e instanceof Error ? e.message : "route_quote_failed" });
     }
+  }
+
+  if (body.action === "voucher_preview") {
+    if (typeof body.quote_id !== "string" || !/^[0-9a-f-]{36}$/i.test(body.quote_id) ||
+        typeof body.voucher_code !== "string" || body.voucher_code.trim().length < 4 || body.voucher_code.trim().length > 40)
+      return reply(400, { error: "enter_valid_voucher_code" });
+    const { data: quote, error } = await admin.from("delivery_quotes")
+      .select("id,price,expires_at").eq("id", body.quote_id).eq("owner_hash", owner).maybeSingle();
+    if (error) return reply(503, { error: "quote_lookup_failed" });
+    if (!quote || Date.parse(quote.expires_at) <= Date.now()) return reply(409, { error: "quote_expired_recalculate_route" });
+    const grossCents = Math.round(Number(quote.price) * 100);
+    const { data, error: previewError } = await admin.rpc("customer_dash_preview_voucher", {
+      p_user_id: owner, p_voucher_code: body.voucher_code.trim(), p_gross_cents: grossCents, p_platform_fee_cents: 6000
+    });
+    if (previewError || !data?.valid) {
+      const message = previewError?.message || "voucher_invalid_already_used_or_not_redeemed";
+      return reply(409, { error: /voucher_requires_quote_of_at_least_R200/.test(message) ? "voucher_requires_quote_of_at_least_R200" :
+        /voucher_not_applicable/.test(message) ? "voucher_not_applicable" : "voucher_invalid_already_used_or_not_redeemed" });
+    }
+    return reply(200, data);
   }
 
   if (body.action !== "book" || typeof body.quote_id !== "string" || !/^[0-9a-f-]{36}$/i.test(body.quote_id) ||
@@ -367,7 +379,7 @@ Deno.serve(async (req: Request) => {
       typeof body.recipient !== "string" || !body.recipient.trim() || body.recipient.length > 500)
     return reply(400, { error: "calculate_a_quote_and_enter_recipient" });
   const { data: existing } = await admin.from("customer_bookings")
-    .select("waybill,pin,pickup,dropoff,recipient,vehicle,price,customer_total_cents,voucher_discount_cents,voucher_code,distance_meters,price_band,load,distance_fee,scheduled_at,return_address,return_at,payment_method,counter_offer,counter_offer_status,original_price,paid_at,completed_at,payment_source,assigned_driver,pickup_latitude,pickup_longitude,pickup_plus_code,pickup_geohash,dropoff_latitude,dropoff_longitude,dropoff_plus_code,dropoff_geohash,refunded_at,created_at,assistance_requested,assistance_minutes,assistance_fee_cents,assistance_status")
+    .select("waybill,pin,pickup,dropoff,recipient,vehicle,price,customer_total_cents,platform_fee_cents,voucher_discount_cents,voucher_code,distance_meters,price_band,load,distance_fee,scheduled_at,return_address,return_at,payment_method,counter_offer,counter_offer_status,original_price,paid_at,completed_at,payment_source,assigned_driver,pickup_latitude,pickup_longitude,pickup_plus_code,pickup_geohash,dropoff_latitude,dropoff_longitude,dropoff_plus_code,dropoff_geohash,refunded_at,created_at,assistance_requested,assistance_minutes,assistance_fee_cents,assistance_status")
     .eq("quote_id", body.quote_id).eq("owner_hash", owner).maybeSingle();
   if (existing) return reply(200, { order: existing });
   const { data: quote, error: quoteError } = await admin.from("delivery_quotes")
@@ -444,9 +456,10 @@ Deno.serve(async (req: Request) => {
     voucherClaim = data;
   }
   const insert = {
+    platform_fee_cents: 6000,
     waybill, owner_hash: owner, pin: pinCode, pickup: quote.pickup, dropoff: quote.dropoff,
     recipient: body.recipient.trim(), vehicle: quote.vehicle, price: quote.price,
-    customer_total_cents: voucherClaim ? Number(voucherClaim.customer_total_cents) : grossCents,
+    customer_total_cents: voucherClaim ? Number(voucherClaim.customer_total_cents) : grossCents + 6000,
     voucher_discount_cents: voucherClaim ? Number(voucherClaim.discount_cents) : 0,
     voucher_code: voucherClaim ? String(voucherClaim.voucher_code) : null,
     distance_meters: distance, price_band: quote.price_band, quote_id: quote.id,
