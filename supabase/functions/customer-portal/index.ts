@@ -119,7 +119,7 @@ Deno.serve(async (req: Request) => {
 
   if (req.method === "GET") {
     const { data, error } = await admin.from("customer_bookings")
-      .select("waybill,pin,pickup,dropoff,recipient,vehicle,price,distance_meters,price_band,load,distance_fee,scheduled_at,return_address,return_at,payment_method,counter_offer,counter_offer_status,original_price,paid_at,completed_at,payment_source,wallet_refund_used,wallet_promo_used,assigned_driver,pickup_latitude,pickup_longitude,pickup_plus_code,pickup_geohash,dropoff_latitude,dropoff_longitude,dropoff_plus_code,dropoff_geohash,tracking_code,refunded_at,created_at,assistance_requested,assistance_minutes,assistance_fee_cents,assistance_status,customer_total_cents,platform_fee_cents,voucher_discount_cents,voucher_code,status")
+      .select("waybill,pin,pickup,dropoff,recipient,vehicle,price,distance_meters,price_band,load,distance_fee,scheduled_at,return_address,return_at,payment_method,counter_offer,counter_offer_status,original_price,paid_at,completed_at,payment_source,wallet_refund_used,wallet_promo_used,platform_fee_cents,assigned_driver,pickup_latitude,pickup_longitude,pickup_plus_code,pickup_geohash,dropoff_latitude,dropoff_longitude,dropoff_plus_code,dropoff_geohash,tracking_code,refunded_at,created_at,assistance_requested,assistance_minutes,assistance_fee_cents,assistance_status,customer_total_cents,platform_fee_cents,voucher_discount_cents,voucher_code,status")
       .eq("owner_hash", owner).order("created_at", { ascending: false }).limit(100);
     if (error) return reply(500, { error: "booking_list_failed" });
     const visibleDriverIds=[...new Set((data??[]).filter((order:any)=>["accepted","picked_up","in_transit","delivered"].includes(String(order.status))&&typeof order.assigned_driver==="string").map((order:any)=>order.assigned_driver))];
@@ -375,7 +375,7 @@ Deno.serve(async (req: Request) => {
 
   if (body.action !== "book" || typeof body.quote_id !== "string" || !/^[0-9a-f-]{36}$/i.test(body.quote_id) ||
       (body.voucher_code != null && (typeof body.voucher_code !== "string" || body.voucher_code.trim().length > 40)) ||
-      body.terms_accepted !== true || body.terms_version !== "2026-11-14-gauteng-vehicle-tariffs" ||
+      body.terms_accepted !== true || body.terms_version !== "2026-12-15-approved-commercial-tariffs-v1" ||
       typeof body.recipient !== "string" || !body.recipient.trim() || body.recipient.length > 500)
     return reply(400, { error: "calculate_a_quote_and_enter_recipient" });
   const { data: existing } = await admin.from("customer_bookings")
