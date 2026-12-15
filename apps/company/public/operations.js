@@ -237,9 +237,13 @@ if (app === 'driver' || app === 'company') {
     const route = document.createElement('p');
     route.textContent = order.pickup + ' → ' + order.dropoff;
     const summary = document.createElement('p');
+    const platformFee = Number(order.platform_fee_cents || 0) / 100;
+    const customerTotal = Number(order.customer_total_cents ?? (Math.round(Number(order.price || 0) * 100) + Number(order.platform_fee_cents || 0))) / 100;
     summary.textContent = [
       String(order.vehicle || '').toUpperCase(),
-      money(order.price),
+      'Delivery fare ' + money(order.price),
+      'Platform fee ' + money(platformFee),
+      'Customer total ' + money(customerTotal),
       statusLabel(order.status),
       order.paid_at ? 'Paid' : 'Payment pending'
     ].filter(Boolean).join(' · ');
