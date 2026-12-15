@@ -4,20 +4,11 @@
 alter table public.customer_bookings
   add column if not exists platform_fee_cents integer not null default 0;
 
-do $
-begin
-  if not exists (
-    select 1 from pg_constraint
-    where conname='customer_bookings_platform_fee_nonnegative'
-      and conrelid='public.customer_bookings'::regclass
-  ) then
-    alter table public.customer_bookings
-      add constraint customer_bookings_platform_fee_nonnegative
-      check (platform_fee_cents >= 0) not valid;
-  end if;
-end;
-$;
-
+alter table public.customer_bookings
+  drop constraint if exists customer_bookings_platform_fee_nonnegative;
+alter table public.customer_bookings
+  add constraint customer_bookings_platform_fee_nonnegative
+  check (platform_fee_cents >= 0) not valid;
 alter table public.customer_bookings
   validate constraint customer_bookings_platform_fee_nonnegative;
 
