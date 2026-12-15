@@ -198,7 +198,7 @@ function whatsapp(order) {
 *Recipient & notes:* ${order.recipient}
 *Vehicle:* ${order.load?.truckClass || order.vehicle.toUpperCase()}${order.load ? '\n*Estimated payload:* '+mass(order.load.chargeable)+' kg\n*Distance charge:* '+money(order.distance_fee) : ''}
 *Delivery fare:* ${money(order.price)}
-${Number(order.voucher_discount_cents||0)>0?'*Dash Rewards discount (SwiftHaul-funded):* −'+money(Number(order.voucher_discount_cents)/100)+'\n':''}${Number(order.load?.platformFeeCents||0)>0?'*SwiftHaul platform fee:* '+money(Number(order.load.platformFeeCents)/100)+'\n':''}${Number(order.load?.vatCents||0)>0?'*VAT (15%):* '+money(Number(order.load.vatCents)/100)+'\n':''}*Customer total due:* ${money(Number(order.customer_total_cents??Math.round(Number(order.price)*100))/100)}
+${Number(order.voucher_discount_cents||0)>0?'*Dash Rewards discount (SwiftHaul-funded):* −'+money(Number(order.voucher_discount_cents)/100)+'\n':''}${Number(order.platform_fee_cents||0)>0?'*SwiftHaul platform fee:* '+money(Number(order.platform_fee_cents)/100)+'\n':''}*Customer total due:* ${money(Number(order.customer_total_cents??Math.round(Number(order.price)*100))/100)}
 *Payment:* ${order.paid_at?'Confirmed via '+order.payment_source:order.payment_source==='pay_later'?'Pay later':order.payment_method==='cash'?'Cash selected':order.load?.paymentPreference==='cash'?'Cash preference saved · applies after driver acceptance':'Paystack preference saved · payment after driver acceptance'}${order.counter_offer?'\n*Counteroffer:* '+money(order.counter_offer)+' · '+order.counter_offer_status:''}${order.scheduled_at?'\n*Scheduled pickup:* '+localTime(order.scheduled_at):''}${order.return_address?'\n*Return request (separate quote):* '+order.return_address:''}${order.return_at?'\n*Requested return:* '+localTime(order.return_at):''}`;
   return `https://wa.me/27615083880?text=${encodeURIComponent(text)}`;
 }
@@ -302,7 +302,9 @@ function addOrder(order, prepend = false) {
   const pin = document.createElement('span'); pin.textContent = `Recipient PIN: ${order.pin} · Share only after delivery`;
   const fee = document.createElement('span'); fee.textContent = `${order.load?.truckClass || order.vehicle.toUpperCase()} · ${money(order.price)}`;
   meta.append(pin, fee);infoDetails.append(meta);
-  if(Number(order.voucher_discount_cents||0)>0){const discount=document.createElement('span');discount.textContent='Dash Rewards voucher '+String(order.voucher_code||'')+' · −'+money(Number(order.voucher_discount_cents)/100);meta.append(discount);const payable=document.createElement('strong');payable.textContent='Customer total: '+money(Number(order.customer_total_cents)/100);meta.append(payable);}
+  if(Number(order.platform_fee_cents||0)>0){const platform=document.createElement('span');platform.textContent='SwiftHaul platform fee: '+money(Number(order.platform_fee_cents)/100);meta.append(platform);}
+  if(Number(order.voucher_discount_cents||0)>0){const discount=document.createElement('span');discount.textContent='Dash Rewards voucher '+String(order.voucher_code||'')+' · −'+money(Number(order.voucher_discount_cents)/100);meta.append(discount);}
+  const payable=document.createElement('strong');payable.textContent='Customer total: '+money(Number(order.customer_total_cents??Math.round(Number(order.price)*100))/100);meta.append(payable);
   if (order.distance_meters != null) {const distance=document.createElement('span');distance.textContent=`${km(order.distance_meters)} km`;meta.append(distance);}
   if(order.assistance_requested){const handling=document.createElement('p');handling.textContent='Optional handling assistance requested · '+(Number(order.assistance_minutes)||0)+' minutes · '+money((Number(order.assistance_fee_cents)||0)/100)+' · '+String(order.assistance_status||'pending dispatch confirmation').replaceAll('_',' ');infoDetails.append(handling);}
   if(order.status==='accepted'&&!order.paid_at&&!order.refunded_at&&order.payment_method==='dispatch'&&order.load?.paymentPreference==='cash'&&!cashPreferenceApplying.has(order.waybill)){
@@ -630,10 +632,10 @@ function downloadPDF(order) {
     line(`Pickup: ${order.pickup}`); line(`Drop-off: ${order.dropoff}`);
     if (order.distance_meters != null) line(`Mapped driving distance: ${km(order.distance_meters)} km`);
     line(`Recipient and notes: ${order.recipient}`); line(`Vehicle: ${order.load?.truckClass || order.vehicle.toUpperCase()}`);
-    if(order.load) {if(order.load.callOutFee!=null) {line(`Delivery base fare (first 5 km): ${money(order.load.callOutFee)}`);line(`Additional distance rate: ${money(order.load.distanceRate)}/km; additional distance charge: ${money(order.distance_fee)}`);line(`SwiftHaul platform fee: ${money(Number(order.load.platformFeeCents||0)/100)}`);line(`VAT (15%): ${money(Number(order.load.vatCents||0)/100)}`);line(`Free loading/offloading window: ${order.load.freeMinutes} minutes`);} else line('Original booking tariff retained; see the saved fare total.');}
+    if(order.load) {if(order.load.callOutFee!=null) {line(`Delivery base fare (first 5 km): ${money(order.load.callOutFee)}`);line(`Additional distance rate: ${money(order.load.distanceRate)}/km; additional distance charge: ${money(order.distance_fee)}`);line(`SwiftHaul platform fee: ${money(Number(order.platform_fee_cents||0)/100)}`);line('VAT: Not included pending accountant confirmation.');line(`Free loading/offloading window: ${order.load.freeMinutes} minutes`);} else line('Original booking tariff retained; see the saved fare total.');}
     if(order.scheduled_at) line('Requested pickup: '+localTime(order.scheduled_at));
     if(order.return_address) line('Return request (separate quote, excluded from total): '+order.return_address+(order.return_at?' at '+localTime(order.return_at):''));
-    line(`Acceptance PIN: ${order.pin}`); line(`Delivery fare: ${money(order.price)} ZAR`); if(Number(order.voucher_discount_cents||0)>0)line(`Dash Rewards voucher ${order.voucher_code}: −${money(Number(order.voucher_discount_cents)/100)} ZAR (funded by SwiftHaul)`); if(Number(order.load?.platformFeeCents||0)>0)line(`SwiftHaul platform fee: ${money(Number(order.load.platformFeeCents)/100)} ZAR`); if(Number(order.load?.vatCents||0)>0)line(`VAT (15%): ${money(Number(order.load.vatCents)/100)} ZAR`); line(`Customer total payable: ${money(order.customer_total_cents==null?order.price:Number(order.customer_total_cents)/100)} ZAR`, 13);
+    line(`Acceptance PIN: ${order.pin}`); line(`Delivery fare: ${money(order.price)} ZAR`); if(Number(order.voucher_discount_cents||0)>0)line(`Dash Rewards voucher ${order.voucher_code}: −${money(Number(order.voucher_discount_cents)/100)} ZAR (funded by SwiftHaul)`); if(Number(order.platform_fee_cents||0)>0)line(`SwiftHaul platform fee: ${money(Number(order.platform_fee_cents)/100)} ZAR`); line(`Customer total payable: ${money(order.customer_total_cents==null?order.price:Number(order.customer_total_cents)/100)} ZAR`, 13);
     line('Payment preference: '+(order.load?.paymentPreference==='cash'?'Cash after driver acceptance':'Paystack after driver acceptance'));
     if(order.counter_offer)line('Counteroffer: '+money(order.counter_offer)+'; status: '+order.counter_offer_status+(order.counter_offer_status==='pending'?'. Original fare remains pending company approval.':'.'));
     line('Payment status: '+(order.paid_at?'Confirmed via '+order.payment_source:order.payment_source==='pay_later'?'Pay later; repayment due':'Not confirmed'));
@@ -732,7 +734,7 @@ calculateButton.addEventListener('click', async () => {
     approachApproval.onchange=updateBookButton;
 
     document.getElementById('priceBadge').textContent=money(Number(currentQuote.customerTotalCents||0)/100);
-    document.getElementById('quote-band').textContent=`SwiftHaul staging tariff · R60 platform fee included · 15% VAT calculated on delivery fare plus platform fee.`;
+    document.getElementById('quote-band').textContent='Approved commercial tariff · R60 platform fee added separately · VAT not included pending accountant confirmation.';
     document.getElementById('quote-locations').textContent=`Pickup: ${route.pickup.label}. Drop-off: ${route.dropoff.label}.`;
     document.getElementById('truck-route-note').hidden=currentQuote.vehicle!=='truck';
     document.getElementById('quote-load').textContent=`${currentQuote.load.truckClass} selected · Item details are used for dispatch context; the fare is calculated from vehicle class and mapped road distance.`;
@@ -741,7 +743,7 @@ calculateButton.addEventListener('click', async () => {
     document.getElementById('fare-distance').textContent=money(currentQuote.distanceFee);
     document.getElementById('fare-delivery').textContent=money(currentQuote.price);
     document.getElementById('fare-platform').textContent=money(currentQuote.platformFee);
-    document.getElementById('fare-vat').textContent=money(currentQuote.vat);
+    document.getElementById('fare-vat').textContent='Not included';
     document.getElementById('fare-total').textContent=money(Number(currentQuote.customerTotalCents||0)/100);
     document.getElementById('fare-window').textContent=currentQuote.freeMinutes+' minutes included';
     const directions=new URL('https://www.google.com/maps/dir/');directions.search=new URLSearchParams({api:'1',origin:data.pickup,destination:data.dropoff,travelmode:'driving'}).toString();
@@ -860,7 +862,7 @@ if(button.id==='remove-voucher-preview'){
       const result=await customerApi('POST',{action:'voucher_preview',quote_id:currentQuote.id,voucher_code:code});
       if(!result?.valid)throw new Error('This voucher could not be validated.');
       renderVoucherPricing(result);
-      if(status)status.textContent='Voucher verified: −'+money(Number(result.discount_cents||0)/100)+' from the delivery fare. Revised total including platform fee and VAT: '+money(Number(result.customer_total_cents||0)/100)+'. The voucher is reserved only when you submit the booking.';
+      if(status)status.textContent='Voucher verified: −'+money(Number(result.discount_cents||0)/100)+' from the delivery fare. Revised total including the R60 platform fee; VAT is not included pending accountant confirmation: '+money(Number(result.customer_total_cents||0)/100)+'. The voucher is reserved only when you submit the booking.';
       if(perkStatus)perkStatus.textContent='Dash Rewards voucher applied to the quote: −'+money(Number(result.discount_cents||0)/100)+'.';
       close('booking-voucher-dialog');
     }catch(error){
