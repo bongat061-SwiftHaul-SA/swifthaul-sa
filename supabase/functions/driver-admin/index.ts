@@ -3,6 +3,30 @@ import { createClient } from "npm:@supabase/supabase-js@2.49.1";
 const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info","Access-Control-Allow-Methods":"GET, POST, OPTIONS","Content-Type":"application/json","Cache-Control":"no-store"};
 const reply=(status:number,body:Record<string,unknown>)=>new Response(JSON.stringify(body),{status,headers:cors});
 const today=()=>new Date().toISOString().slice(0,10);
+const htmlSafe=(v:unknown)=>String(v??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]||ch));
+async function notifyDriver(userId:string,title:string,message:string,eventType:"document_rejected"|"driver_application_status",payload:Record<string,unknown>={}){
+ const now=new Date().toISOString();
+ const {error:inAppError}=await admin.from("driver_onboarding_notifications").insert({driver_user_id:userId,notification_type:eventType+"_"+crypto.randomUUID(),title,message});
+ if(inAppError)console.error("Driver in-app notification failed",inAppError.message);
+ const {data:account,error:accountError}=await admin.auth.admin.getUserById(userId);
+ if(accountError)console.error("Driver notification email lookup failed",accountError.message);
+ const email=account?.user?.email||"";
+ const key=Deno.env.get("RESEND_API_KEY"),from=Deno.env.get("DRIVER_EMAIL_FROM")||Deno.env.get("AUTH_EMAIL_FROM")||"SwiftHaul SA <onboarding@resend.dev>";
+ let emailSent=false;
+ if(key&&email){
+  try{const r=await fetch("https://api.resend.com/emails",{method:"POST",headers:{"Authorization":"Bearer "+key,"Content-Type":"application/json"},body:JSON.stringify({from,to:[email],subject:title,html:"<div style='font-family:Arial,sans-serif;color:#202833'><h2>"+htmlSafe(title)+"</h2><p>"+htmlSafe(message)+"</p><p><a href='https://swifthaul-sa.co.za/driver'>Open SwiftHaul Driver</a></p></div>"})});if(!r.ok)throw new Error("resend_"+r.status);emailSent=true;}catch(e){console.error("Driver status email failed",String(e));}
+ }
+ try{const r=await fetch(url+"/functions/v1/push-notifications",{method:"POST",headers:{"Authorization":"Bearer "+service,"apikey":service,"Content-Type":"application/json"},body:JSON.stringify({action:"send",user_id:userId,title,body:message,url:"./index.html?page=account",tag:eventType+"-"+userId})});if(!r.ok)console.error("Driver status push failed",r.status,await r.text());}catch(e){console.error("Driver status push failed",String(e));}
+ const {data:application}=await admin.from("driver_onboarding_applications").select("whatsapp_transactional_consent").eq("driver_user_id",userId).maybeSingle();
+ if(application?.whatsapp_transactional_consent===true){
+  const {data:driver}=await admin.from("driver_profiles").select("phone").eq("user_id",userId).maybeSingle();
+  if(driver?.phone){
+   try{const r=await fetch(url+"/functions/v1/notification-dispatch",{method:"POST",headers:{"Authorization":"Bearer "+service,"apikey":service,"Content-Type":"application/json"},body:JSON.stringify({action:"send",event_type:eventType,recipient_type:"driver",recipient_phone:driver.phone,payload_json:{title,message,...payload}})});if(!r.ok)console.error("Driver WhatsApp notification failed",r.status,await r.text());}
+   catch(e){console.error("Driver WhatsApp notification failed",String(e));}
+  }
+ }
+ return {email_sent:emailSent};
+}
 Deno.serve(async(req:Request)=>{
  if(req.method==="OPTIONS")return new Response("ok",{headers:cors});
  if(!["GET","POST"].includes(req.method))return reply(405,{error:"method_not_allowed"});
@@ -120,11 +144,10 @@ Deno.serve(async(req:Request)=>{
   }).eq("id",doc.id).select("id,driver_user_id,document_type,verification_status,expiry_date,rejection_reason,reviewed_at").maybeSingle();
   if(error||!updated)return reply(500,{error:"document_review_update_failed"});
   await admin.from("driver_verification_audit").insert({driver_user_id:doc.driver_user_id,document_id:doc.id,actor_user_id:actorId,event_type:state==="approved"?"document_approved":"document_rejected",details:{document_type:doc.document_type,rejection_reason:reason||null}});
-  if(state==="rejected")await admin.from("driver_onboarding_notifications").insert({driver_user_id:doc.driver_user_id,document_id:doc.id,notification_type:"document_rejected_"+new Date().toISOString(),title:"Document needs attention",message:"Your "+doc.document_type.replaceAll("_"," ")+" was rejected: "+reason+". Please upload a replacement document."});
-  if(state==="rejected"){
-   const {data:driverContact}=await admin.from("driver_profiles").select("phone").eq("user_id",doc.driver_user_id).maybeSingle();
-   if(driverContact?.phone)await sendNotification({event_type:"document_rejected",recipient_type:"driver",recipient_phone:driverContact.phone,payload_json:{document_name:doc.document_type.replaceAll("_"," "),rejection_reason:reason}});
-  }
+  const docName=doc.document_type.replaceAll("_"," ");
+  const docMessage=state==="rejected"?"Your "+docName+" was rejected: "+reason+". Please upload a replacement document.":"Your "+docName+" has been approved. SwiftHaul will continue checking your remaining onboarding requirements.";
+  await admin.from("driver_onboarding_notifications").insert({driver_user_id:doc.driver_user_id,document_id:doc.id,notification_type:"document_review_"+state+"_"+crypto.randomUUID(),title:state==="rejected"?"Document needs attention":"Document approved",message:docMessage});
+  await notifyDriver(doc.driver_user_id,state==="rejected"?"Document needs attention":"Document approved",docMessage,state==="rejected"?"document_rejected":"driver_application_status",{document_name:docName,rejection_reason:reason||"",status:state});
   return reply(200,{document:updated});
  }
  if(typeof body.user_id!=="string"||!/^[0-9a-f-]{36}$/i.test(body.user_id))return reply(400,{error:"invalid_driver_id"});
@@ -231,7 +254,9 @@ Deno.serve(async(req:Request)=>{
    }catch(e){console.error("Paystack recipient setup failed",e instanceof Error?e.message:"unknown");payoutSetup="recipient_creation_failed";}
   }
   await admin.from("driver_verification_audit").insert({driver_user_id:driverId,actor_user_id:actorId,event_type:"driver_activated",details:{}});
-  await admin.from("driver_onboarding_notifications").insert({driver_user_id:driverId,notification_type:"driver_activated",title:"Driver account activated",message:"Your driver documents and background clearance have been approved. You can now go online."});
+  const activatedMessage="Your driver documents and background clearance have been approved. Your SwiftHaul driver account is now approved for live delivery work. You can sign in and go online when ready.";
+  await admin.from("driver_onboarding_notifications").insert({driver_user_id:driverId,notification_type:"driver_activated_"+crypto.randomUUID(),title:"Driver account activated",message:activatedMessage});
+  await notifyDriver(driverId,"SwiftHaul driver application approved",activatedMessage,"driver_application_status",{status:"approved"});
   return reply(200,{activated:true,can_go_online:true,payout_setup:payoutSetup});
  }
  if(body.action==="reject"||body.action==="suspend"){
@@ -242,7 +267,9 @@ Deno.serve(async(req:Request)=>{
   if(error)return reply(500,{error:"driver_status_update_failed"});
   await admin.from("driver_onboarding_applications").update({verification_status:next,review_note:reason,reviewed_by:actorId,reviewed_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq("driver_user_id",driverId);
   await admin.from("driver_verification_audit").insert({driver_user_id:driverId,actor_user_id:actorId,event_type:"application_"+next,details:{reason}});
-  await admin.from("driver_onboarding_notifications").insert({driver_user_id:driverId,notification_type:"application_"+next+"_"+new Date().toISOString(),title:next==="rejected"?"Application needs changes":"Driver account suspended",message:reason||"Please contact SwiftHaul support for details."});
+  const statusMessage=reason||"Please contact SwiftHaul support for details.";
+  await admin.from("driver_onboarding_notifications").insert({driver_user_id:driverId,notification_type:"application_"+next+"_"+crypto.randomUUID(),title:next==="rejected"?"Application needs changes":"Driver account suspended",message:statusMessage});
+  await notifyDriver(driverId,next==="rejected"?"SwiftHaul application needs changes":"SwiftHaul driver account update",statusMessage,"driver_application_status",{status:next,reason:statusMessage});
   return reply(200,{updated:true,status:next});
  }
  return reply(400,{error:"unknown_admin_action"});
