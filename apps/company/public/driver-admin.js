@@ -215,8 +215,9 @@ if(panel){
     reviewPanel.append(checklist);
     const button=(label,action)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.addEventListener('click',()=>review(driver,action,b));reviewPanel.append(b);return b;};
     if(driver.verification_status!=='approved'){
-      const approveButton=button(driver.staging_test_driver?'Enable staging test dispatch':'Approve driver','approve');
-      approveButton.disabled=!driver.staging_test_driver&&(!approval.backgroundCleared||approval.missing.length>0);
+      const testAccessActive=driver.staging_test_driver&&driver.staging_test_access===true&&(!driver.staging_test_access_expires_at||new Date(driver.staging_test_access_expires_at).getTime()>Date.now());
+      const approveButton=button(testAccessActive?'Staging test dispatch enabled':driver.staging_test_driver?'Enable staging test dispatch':'Approve driver','approve');
+      approveButton.disabled=testAccessActive||(!driver.staging_test_driver&&(!approval.backgroundCleared||approval.missing.length>0));
       if(approveButton.disabled)approveButton.title='Complete the approval checklist before activation.';
     }
     if(driver.verification_status!=='rejected')button('Reject application','reject');
