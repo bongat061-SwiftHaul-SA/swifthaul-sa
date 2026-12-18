@@ -109,6 +109,29 @@ Deno.serve(async (req: Request) => {
   const { data: authData, error: authError } = await auth.auth.getUser(token);
   if (authError || !authData.user) return reply(401, { error: "invalid_or_expired_session" });
   const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
+  const notifyCompanyAdminsOfBooking = async (booking: Record<string, unknown>) => {
+    try {
+      const { data: admins, error: adminsError } = await admin.from("user_profiles")
+        .select("id").in("role", ["admin", "dispatcher"]).eq("account_status", "active");
+      if (adminsError) throw adminsError;
+      const waybill = String(booking.waybill || "");
+      const pickup = String(booking.pickup || "Pickup address");
+      const dropoff = String(booking.dropoff || "Drop-off address");
+      const message = waybill + " · " + pickup + " → " + dropoff;
+      await Promise.all((admins || []).map(async (recipient: { id: string }) => {
+        const response = await fetch(url + "/functions/v1/push-notifications", {
+          method: "POST",
+          headers: { Authorization: "Bearer " + service, apikey: anon, "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "send", user_id: recipient.id,
+            title: "SwiftHaul · New dispatch booking", body: message,
+            url: "./index.html?page=dispatch", tag: "new-dispatch-" + waybill })
+        });
+        if (!response.ok) console.error("Company Admin booking push failed", response.status, await response.text());
+      }));
+    } catch (error) {
+      console.error("Company Admin booking notification unavailable", String(error));
+    }
+  };
   const user = authData.user, owner = user.id;
   const { data: profile, error: profileError } = await admin.from("user_profiles")
     .select("role,account_status").eq("id", owner).maybeSingle();
@@ -506,6 +529,7 @@ Deno.serve(async (req: Request) => {
       console.error("Wallet booking failed", message);
       return reply(503, { error: "wallet_booking_failed" });
     }
+    if (!result.already_created && result.order) await notifyCompanyAdminsOfBooking(result.order as Record<string, unknown>);
     return reply(result.already_created ? 200 : 201, { order: result.order });
   }
 
@@ -519,5 +543,6 @@ Deno.serve(async (req: Request) => {
     console.error("Customer booking insert failed", insertError.message);
     return reply(503, { error: "booking_save_failed" });
   }
+  await notifyCompanyAdminsOfBooking(order as Record<string, unknown>);
   return reply(201, { order });
 });
