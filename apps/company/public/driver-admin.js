@@ -117,7 +117,7 @@ if(panel){
     if(!has(['drivers_licence','licence_front','licence_back']))missing.push('Driver’s licence');
     if(!has(['vehicle_document','enatis_certificate']))missing.push('Vehicle certificate');
     if(!has(['vehicle_licence_disc']))missing.push('Vehicle licence disc');
-    if(driver.prdp_holder&&!has(['prdp']))missing.push('PrDP');
+    if(!has(['prdp']))missing.push('Valid PrDP (mandatory for every delivery driver)');
     if(!driver.license_expiry||driver.license_expiry<today)missing.push('Current driver licence expiry recorded on driver profile');
     return {missing,backgroundCleared:driver.criminal_background_clearance===true};
   }
