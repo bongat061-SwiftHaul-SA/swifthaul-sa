@@ -21,6 +21,13 @@ Deno.serve(async(req:Request)=>{
  const auth=createClient(url,anon,{auth:{persistSession:false,autoRefreshToken:false}});
  const {data:u,error:ae}=await auth.auth.getUser(token);if(ae||!u.user)return reply(401,{error:"invalid_or_expired_session"});
  const db=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
+ const notifyDriver=async(title:string,message:string,whatsappConsent=false)=>{
+  await db.from("driver_onboarding_notifications").insert({driver_user_id:u.user.id,notification_type:"application_status_"+crypto.randomUUID(),title,message});
+  const email=u.user.email||"",key=Deno.env.get("RESEND_API_KEY"),from=Deno.env.get("DRIVER_EMAIL_FROM")||Deno.env.get("AUTH_EMAIL_FROM")||"SwiftHaul SA <onboarding@resend.dev>";
+  if(key&&email){try{const esc=(v:string)=>v.replace(/[&<>"]/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch]||ch));const r=await fetch("https://api.resend.com/emails",{method:"POST",headers:{"Authorization":"Bearer "+key,"Content-Type":"application/json"},body:JSON.stringify({from,to:[email],subject:title,html:"<div style='font-family:Arial,sans-serif;color:#202833'><h2>"+esc(title)+"</h2><p>"+esc(message)+"</p><p><a href='https://swifthaul-sa.co.za/driver'>Open SwiftHaul Driver</a></p></div>"})});if(!r.ok)console.error("Driver application email failed",r.status);}catch(e){console.error("Driver application email failed",String(e));}}
+  try{const r=await fetch(url+"/functions/v1/push-notifications",{method:"POST",headers:{"Authorization":"Bearer "+service,"apikey":service,"Content-Type":"application/json"},body:JSON.stringify({action:"send",user_id:u.user.id,title,body:message,url:"./index.html?page=account",tag:"driver-application-"+u.user.id})});if(!r.ok)console.error("Driver application push failed",r.status,await r.text());}catch(e){console.error("Driver application push failed",String(e));}
+  if(whatsappConsent){const {data:contact}=await db.from("driver_profiles").select("phone").eq("user_id",u.user.id).maybeSingle();if(contact?.phone){try{const r=await fetch(url+"/functions/v1/notification-dispatch",{method:"POST",headers:{"Authorization":"Bearer "+service,"apikey":service,"Content-Type":"application/json"},body:JSON.stringify({action:"send",event_type:"driver_application_status",recipient_type:"driver",recipient_phone:contact.phone,payload_json:{title,message}})});if(!r.ok)console.error("Driver application WhatsApp failed",r.status,await r.text());}catch(e){console.error("Driver application WhatsApp failed",String(e));}}}
+ };
  const {data:p,error:pe}=await db.from("user_profiles").select("role,account_status").eq("id",u.user.id).maybeSingle();
  if(pe||p?.role!=="driver"||p?.account_status!=="active")return reply(403,{error:"active_driver_account_required"});
  if(req.method==="GET"){
@@ -123,7 +130,11 @@ if(!["sa_citizen","foreign_national"].includes(identityType))return reply(400,{e
   const requiredGroups=["driver_licence","vehicle_registration","vehicle_licence_disc","prdp"];
   const groups=new Set(batchRows.map((row:any)=>row.document_group));
   const missingGroups=requiredGroups.filter(group=>!groups.has(group));
-  if(missingGroups.length)throw new Error("missing_required_upload_groups:"+missingGroups.join(","));
+  if(missingGroups.length){
+   const message="Your application is missing required documents: "+missingGroups.map(x=>x.replaceAll("_"," ")).join(", ")+". Upload each document in the Driver app before submitting again.";
+   await notifyDriver("SwiftHaul application documents missing",message,false);
+   return reply(400,{error:"missing_required_upload_groups",missing_documents:missingGroups});
+  }
   const insertedIds:string[]=[];
   for(const row of batchRows){
    const documentType=groupTypes[row.document_group];
@@ -187,7 +198,8 @@ if(!["sa_citizen","foreign_national"].includes(identityType))return reply(400,{e
   }).eq("user_id",u.user.id);
   if(profileSaveError)throw new Error("driver_profile_onboarding_update_failed");
   await db.from("driver_verification_audit").insert({driver_user_id:u.user.id,event_type:"onboarding_submitted",details:{identity_type:identityType,document_count:files.length}});
-  await db.from("driver_onboarding_notifications").insert({driver_user_id:u.user.id,notification_type:"application_submitted",title:"Application received",message:"Your driver onboarding application is pending document and background verification."});
+  const submittedMessage="Your driver onboarding application has been submitted and is awaiting document and background verification. We will notify you when your documents are reviewed.";
+  await notifyDriver("SwiftHaul driver application received",submittedMessage,whatsappConsent);
   await db.from("driver_onboarding_drafts").delete().eq("driver_user_id",u.user.id);
   return reply(201,{submitted:true,status:"pending",message:"Application submitted. You cannot go online until SwiftHaul approves your documents."});
  }catch(e){
