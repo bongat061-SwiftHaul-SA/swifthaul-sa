@@ -76,6 +76,40 @@ if (app === 'driver' || app === 'company') {
   let active = false;
   let requestNumber = 0;
   let gpsRefreshTimer = null;
+  let dispatchPollTimer = null;
+  let knownBookingWaybills = null;
+  let notificationBanner = null;
+
+  function announceNewBookings(bookings) {
+    if (!bookings.length) return;
+    const count = bookings.length;
+    const first = bookings[0];
+    if (!notificationBanner) {
+      notificationBanner = document.createElement('section');
+      notificationBanner.className = 'company-new-booking-alert';
+      notificationBanner.setAttribute('role', 'alert');
+      notificationBanner.style.cssText = 'position:sticky;top:10px;z-index:30;margin:10px 0;padding:14px 16px;border:1px solid #bfc8d2;border-radius:14px;background:#202833;color:#f7f8fa;box-shadow:0 8px 24px rgba(0,0,0,.28);display:flex;align-items:center;justify-content:space-between;gap:12px';
+      panel.insertBefore(notificationBanner, panel.children[1] || null);
+    }
+    notificationBanner.replaceChildren();
+    const copy = document.createElement('div');
+    const title = document.createElement('strong');
+    title.textContent = count === 1 ? 'New dispatch booking received' : count + ' new dispatch bookings received';
+    const detail = document.createElement('p');
+    detail.style.cssText = 'margin:4px 0 0;font-size:13px;color:#d5dbe2';
+    detail.textContent = count === 1 ? first.waybill + ' · ' + (first.pickup || 'Pickup') + ' → ' + (first.dropoff || 'Drop-off') : 'Open the dispatch board to review the new bookings.';
+    copy.append(title, detail);
+    const open = document.createElement('button');
+    open.type = 'button'; open.textContent = 'View bookings';
+    open.addEventListener('click', () => { notificationBanner.remove(); notificationBanner = null; panel.scrollIntoView({behavior:'smooth',block:'start'}); });
+    const dismiss = document.createElement('button');
+    dismiss.type = 'button'; dismiss.textContent = '×'; dismiss.setAttribute('aria-label','Dismiss new booking alert');
+    dismiss.addEventListener('click', () => { notificationBanner.remove(); notificationBanner = null; });
+    notificationBanner.append(copy, open, dismiss);
+    if ('Notification' in window && Notification.permission === 'granted') {
+      try { new Notification('SwiftHaul · New dispatch booking', { body: detail.textContent, tag: 'swifthaul-new-booking-' + first.waybill }); } catch {}
+    }
+  }
   const money = value => 'R' + Number(value || 0).toFixed(2);
   const statusLabel = value => ({
     pending: 'Awaiting dispatch', assigned: 'Assigned', accepted: 'Accepted',
@@ -108,6 +142,15 @@ if (app === 'driver' || app === 'company') {
     try {
       const data = await invoke('GET');
       if (current !== requestNumber) return;
+      if (app === 'company') {
+        const latest = (data.orders || []).filter(order => !order.refunded_at && ['pending','awaiting_assignment'].includes(order.status));
+        if (knownBookingWaybills === null) knownBookingWaybills = new Set((data.orders || []).map(order => order.waybill));
+        else {
+          const fresh = latest.filter(order => !knownBookingWaybills.has(order.waybill));
+          for (const order of (data.orders || [])) knownBookingWaybills.add(order.waybill);
+          announceNewBookings(fresh);
+        }
+      }
       qualityPanel.replaceChildren();
       const qHead=document.createElement('h3');qHead.textContent='Quality & Ratings';
       const qFilter=document.createElement('select');qFilter.setAttribute('aria-label','Filter quality alerts');qFilter.innerHTML='<option value="all">All quality alerts</option><option value="high">High priority</option><option value="critical">Critical only</option>';
@@ -917,10 +960,14 @@ if (app === 'driver' || app === 'company') {
   }
 
   refresh.addEventListener('click', load);
+  document.addEventListener('visibilitychange', () => { if (active && !document.hidden && app === 'company') load(); });
   document.addEventListener('account-ready', () => {
     active = true;
     load();
     if (app === 'company') {
+      knownBookingWaybills = null;
+      if (dispatchPollTimer) clearInterval(dispatchPollTimer);
+      dispatchPollTimer = setInterval(() => { if (active && !document.hidden) load(); }, 20000);
       if (gpsRefreshTimer) clearInterval(gpsRefreshTimer);
       gpsRefreshTimer = setInterval(() => {
         if (!active || document.hidden) return;
@@ -934,7 +981,12 @@ if (app === 'driver' || app === 'company') {
   document.addEventListener('account-cleared', () => {
     active = false;
     if (gpsRefreshTimer) clearInterval(gpsRefreshTimer);
+    if (dispatchPollTimer) clearInterval(dispatchPollTimer);
     gpsRefreshTimer = null;
+    dispatchPollTimer = null;
+    knownBookingWaybills = null;
+    if (notificationBanner) notificationBanner.remove();
+    notificationBanner = null;
     requestNumber++;
     list.replaceChildren();
     message.textContent = '';
@@ -942,7 +994,10 @@ if (app === 'driver' || app === 'company') {
   document.addEventListener('guest-preview', () => {
     active = false;
     if (gpsRefreshTimer) clearInterval(gpsRefreshTimer);
+    if (dispatchPollTimer) clearInterval(dispatchPollTimer);
     gpsRefreshTimer = null;
+    dispatchPollTimer = null;
+    knownBookingWaybills = null;
     requestNumber++;
     list.replaceChildren();
     message.textContent = 'Sign in to access assigned deliveries and company dispatch.';
