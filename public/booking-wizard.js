@@ -205,8 +205,6 @@
     const termsLink=document.createElement('a');
     termsLink.className='booking-terms-link';
     termsLink.href='terms.html#goods-in-transit';
-    termsLink.target='_blank';
-    termsLink.rel='noopener noreferrer';
     termsLink.textContent='Read Customer Protection & Handling Terms and Conditions';
     termsRead.append(termsLink);
     const consentText=document.createElement('p');
@@ -217,7 +215,7 @@
   const generalConsent=document.createElement('label');generalConsent.className='booking-general-terms-consent';
   const generalCheckbox=document.createElement('input');generalCheckbox.type='checkbox';generalCheckbox.id='terms-conditions-accepted';generalCheckbox.name='terms_conditions_accepted';generalCheckbox.value='true';generalCheckbox.required=true;
   const generalCopy=document.createElement('span');generalCopy.textContent='I have read and agree to the SwiftHaul Terms and Conditions, including the pricing and counter-offer rules.';
-  const generalLink=document.createElement('a');generalLink.href='terms.html#pricing';generalLink.target='_blank';generalLink.rel='noopener noreferrer';generalLink.textContent='View Terms & Conditions and pricing';
+  const generalLink=document.createElement('a');generalLink.href='terms.html#pricing';generalLink.textContent='View Terms & Conditions and pricing';
   const generalWrap=document.createElement('div');generalWrap.className='booking-general-terms-block';generalWrap.append(generalLink,generalConsent);generalConsent.append(generalCheckbox,generalCopy);review.append(generalWrap);
   // Show the Dash Rewards voucher action beside the live quote, not hidden until the final review step.
   const pricingPerks=review.querySelector('.booking-pricing-perks');
