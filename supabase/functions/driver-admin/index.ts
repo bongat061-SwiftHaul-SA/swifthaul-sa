@@ -269,7 +269,7 @@ Deno.serve(async(req:Request)=>{
   await admin.from("driver_verification_audit").insert({driver_user_id:driverId,actor_user_id:actorId,event_type:"application_"+next,details:{reason}});
   const statusMessage=reason||"Please contact SwiftHaul support for details.";
   await admin.from("driver_onboarding_notifications").insert({driver_user_id:driverId,notification_type:"application_"+next+"_"+crypto.randomUUID(),title:next==="rejected"?"Application needs changes":"Driver account suspended",message:statusMessage});
-  await notifyDriver(driverId,next==="rejected"?"SwiftHaul application needs changes":"SwiftHaul driver account update",statusMessage,"driver_application_status",{status:next,reason:statusMessage});
+  await notifyDriver(admin,url,service,driverId,next==="rejected"?"SwiftHaul application needs changes":"SwiftHaul driver account update",statusMessage,"driver_application_status",{status:next,reason:statusMessage});
   return reply(200,{updated:true,status:next});
  }
  return reply(400,{error:"unknown_admin_action"});
