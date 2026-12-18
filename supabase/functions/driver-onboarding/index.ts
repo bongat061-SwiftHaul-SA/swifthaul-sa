@@ -76,7 +76,7 @@ Deno.serve(async(req:Request)=>{
  const licenceCode=text(form.get("licence_code"),5),licenceExpiry=text(form.get("licence_expiry"),10),vehicleType=text(form.get("vehicle_type"),30);
  const plate=text(form.get("registration_plate"),20),year=Number(text(form.get("vehicle_year"),4));
  const idNumber=text(form.get("id_number"),13),dob=text(form.get("date_of_birth"),10),passport=text(form.get("passport_number"),30),trn=text(form.get("traffic_register_number"),30);
- const prdp=true,gvm=Number(text(form.get("vehicle_gvm_kg"),8)),prdpCategory=text(form.get("prdp_category"),30),prdpExpiry=text(form.get("prdp_expiry"),10);
+ const prdp=true,whatsappConsent=text(form.get("whatsapp_updates_consent"),5)==="on",gvm=Number(text(form.get("vehicle_gvm_kg"),8)),prdpCategory=text(form.get("prdp_category"),30),prdpExpiry=text(form.get("prdp_expiry"),10);
  const batchRaw=text(form.get("upload_batch_ids"),4000);let batchIds:string[]=[];
  try{batchIds=batchRaw?JSON.parse(batchRaw):[];}catch{return reply(400,{error:"invalid_upload_batch_ids"});}
  if(!Array.isArray(batchIds)||batchIds.length<1||batchIds.length>15||batchIds.some((id:any)=>typeof id!=="string"))return reply(400,{error:"required_document_uploads_missing"});
@@ -169,7 +169,7 @@ if(!["sa_citizen","foreign_national"].includes(identityType))return reply(400,{e
    encryptGcm(db,account)
   ]);
   if(identityCipher.error||bankCipher.error||!identityCipher.data||!bankCipher.data)throw new Error("secure_pii_encryption_unavailable");
-  const {error:saveError}=await db.from("driver_onboarding_applications").upsert({driver_user_id:u.user.id,identity_type:identityType,identity_details:{},identity_details_encrypted:identityCipher,licence_details:licence,vehicle_details:vehicle,banking_details:{},banking_details_encrypted:bankCipher,verification_status:"pending",terms_version:driverTermsVersion,terms_accepted_at:driverTermsAcceptedAt,background_consent_at:driverTermsAcceptedAt,submitted_at:new Date().toISOString(),updated_at:new Date().toISOString()},{onConflict:"driver_user_id"});
+  const {error:saveError}=await db.from("driver_onboarding_applications").upsert({driver_user_id:u.user.id,identity_type:identityType,identity_details:{},identity_details_encrypted:identityCipher,licence_details:licence,vehicle_details:vehicle,banking_details:{},banking_details_encrypted:bankCipher,whatsapp_transactional_consent:whatsappConsent,whatsapp_transactional_consent_at:whatsappConsent?driverTermsAcceptedAt:null,verification_status:"pending",terms_version:driverTermsVersion,terms_accepted_at:driverTermsAcceptedAt,background_consent_at:driverTermsAcceptedAt,submitted_at:new Date().toISOString(),updated_at:new Date().toISOString()},{onConflict:"driver_user_id"});
   if(saveError)throw new Error("application_save_failed");
   const {error:legalRecordError}=await db.from("legal_acceptance_register").insert({party_type:"driver",user_id:u.user.id,reference_type:"driver_application",reference_id:u.user.id,terms_version:driverTermsVersion,accepted_at:driverTermsAcceptedAt,acceptance_method:"checkbox",source_table:"driver_onboarding_applications",source_record_id:crypto.randomUUID()}).select("id").maybeSingle();
   if(legalRecordError)throw new Error("driver_terms_acceptance_record_failed");
