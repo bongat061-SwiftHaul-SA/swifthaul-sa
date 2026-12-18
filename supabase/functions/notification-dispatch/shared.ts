@@ -1,6 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2.49.1";
 
-export type NotificationEvent = "order_dispatched" | "delivery_otp" | "document_expiry" | "payout_success" | "document_rejected" | "sos_alert" | "driver_en_route_pickup" | "driver_arrived_pickup" | "driver_en_route_dropoff" | "driver_arrived_dropoff" | "delivery_completed";
+export type NotificationEvent = "driver_application_status" | "order_dispatched" | "delivery_otp" | "document_expiry" | "payout_success" | "document_rejected" | "sos_alert" | "driver_en_route_pickup" | "driver_arrived_pickup" | "driver_en_route_dropoff" | "driver_arrived_dropoff" | "delivery_completed";
 export type RecipientType = "sender" | "recipient" | "driver";
 
 export function formatSAPhoneNumber(input: string): string {
@@ -62,6 +62,7 @@ async function sendSms(phone: string, text: string) {
 export function plainTextFor(event: NotificationEvent, payload: Record<string, unknown>) {
   const p = (key: string) => String(payload[key] ?? "");
   switch (event) {
+    case "driver_application_status": return "SwiftHaul driver application update: " + p("title") + ". " + p("message") + " Please open the Driver app for details.";
     case "order_dispatched": return "SwiftHaul: Your delivery is dispatched. Driver " + p("driver_first_name") + ", vehicle " + p("vehicle_registration") + ". Track: " + p("tracking_url");
     case "delivery_otp": return "SwiftHaul delivery OTP: " + p("otp") + ". Share this code only with your driver when your parcel is delivered.";
     case "document_expiry": return "SwiftHaul driver alert: " + p("document_name") + " " + p("expiry_message") + ". Please update your document in the Driver app.";
