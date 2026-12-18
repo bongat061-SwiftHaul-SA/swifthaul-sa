@@ -20,8 +20,8 @@ Deno.serve(async(req:Request)=>{
  let user:any=null;
  if(token){
   const auth=createClient(url,anon,{auth:{persistSession:false,autoRefreshToken:false}});
-  const {data:a,error:ae}=await auth.auth.getUser(token);if(ae||!user)return reply(401,{error:"invalid_or_expired_session"});
-  user=user;
+  const {data:a,error:ae}=await auth.auth.getUser(token);if(ae||!a.user)return reply(401,{error:"invalid_or_expired_session"});
+  user=a.user;
  }else{
   const userId=typeof body?.user_id==="string"?body.user_id:"";
   if(!userId)return reply(401,{error:"missing_bearer_token"});
@@ -45,7 +45,7 @@ Deno.serve(async(req:Request)=>{
  if(notificationError){console.error("Driver notification status lookup failed",notificationError.message);return reply(500,{error:"notification_status_unavailable"});}
  const now=new Date().toISOString();let welcome=!!row?.welcome_email_sent_at,adminEmail=!!row?.admin_email_sent_at,wa=!!row?.admin_whatsapp_sent_at;
  const key=Deno.env.get("RESEND_API_KEY"),from=Deno.env.get("DRIVER_EMAIL_FROM")||Deno.env.get("AUTH_EMAIL_FROM")||"SwiftHaul SA <onboarding@resend.dev>",email=user.email||"";
- const appUrl=Deno.env.get("DRIVER_APP_URL")||"https://bongat061-swifthaul-sa.github.io/swifthaul-sa-preview/apps/driver/public/";
+ const appUrl=Deno.env.get("DRIVER_APP_URL")||"https://swifthaul-sa.co.za/driver";
  const name=clean(p.full_name||user.user_metadata?.full_name,120);
  await admin.from("email_marketing_preferences").upsert({user_id:user.id,email:email.toLowerCase(),party_type:"driver",subscribed:false,status:"unsubscribed",consent_source:"account_signup_default"},{onConflict:"email",ignoreDuplicates:true});
  const {data:marketingPreference}=await admin.from("email_marketing_preferences").select("id").eq("email",email.toLowerCase()).maybeSingle();
