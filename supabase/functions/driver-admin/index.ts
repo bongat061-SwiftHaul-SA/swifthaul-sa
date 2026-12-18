@@ -4,7 +4,7 @@ const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"au
 const reply=(status:number,body:Record<string,unknown>)=>new Response(JSON.stringify(body),{status,headers:cors});
 const today=()=>new Date().toISOString().slice(0,10);
 const htmlSafe=(v:unknown)=>String(v??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]||ch));
-async function notifyDriver(userId:string,title:string,message:string,eventType:"document_rejected"|"driver_application_status",payload:Record<string,unknown>={}){
+async function notifyDriver(admin:any,url:string,service:string,userId:string,title:string,message:string,eventType:"document_rejected"|"driver_application_status",payload:Record<string,unknown>={}){
  const now=new Date().toISOString();
  const {error:inAppError}=await admin.from("driver_onboarding_notifications").insert({driver_user_id:userId,notification_type:eventType+"_"+crypto.randomUUID(),title,message});
  if(inAppError)console.error("Driver in-app notification failed",inAppError.message);
@@ -147,7 +147,7 @@ Deno.serve(async(req:Request)=>{
   const docName=doc.document_type.replaceAll("_"," ");
   const docMessage=state==="rejected"?"Your "+docName+" was rejected: "+reason+". Please upload a replacement document.":"Your "+docName+" has been approved. SwiftHaul will continue checking your remaining onboarding requirements.";
   await admin.from("driver_onboarding_notifications").insert({driver_user_id:doc.driver_user_id,document_id:doc.id,notification_type:"document_review_"+state+"_"+crypto.randomUUID(),title:state==="rejected"?"Document needs attention":"Document approved",message:docMessage});
-  await notifyDriver(doc.driver_user_id,state==="rejected"?"Document needs attention":"Document approved",docMessage,state==="rejected"?"document_rejected":"driver_application_status",{document_name:docName,rejection_reason:reason||"",status:state});
+  await notifyDriver(admin,url,service,doc.driver_user_id,state==="rejected"?"Document needs attention":"Document approved",docMessage,state==="rejected"?"document_rejected":"driver_application_status",{document_name:docName,rejection_reason:reason||"",status:state});
   return reply(200,{document:updated});
  }
  if(typeof body.user_id!=="string"||!/^[0-9a-f-]{36}$/i.test(body.user_id))return reply(400,{error:"invalid_driver_id"});
@@ -256,7 +256,7 @@ Deno.serve(async(req:Request)=>{
   await admin.from("driver_verification_audit").insert({driver_user_id:driverId,actor_user_id:actorId,event_type:"driver_activated",details:{}});
   const activatedMessage="Your driver documents and background clearance have been approved. Your SwiftHaul driver account is now approved for live delivery work. You can sign in and go online when ready.";
   await admin.from("driver_onboarding_notifications").insert({driver_user_id:driverId,notification_type:"driver_activated_"+crypto.randomUUID(),title:"Driver account activated",message:activatedMessage});
-  await notifyDriver(driverId,"SwiftHaul driver application approved",activatedMessage,"driver_application_status",{status:"approved"});
+  await notifyDriver(admin,url,service,driverId,"SwiftHaul driver application approved",activatedMessage,"driver_application_status",{status:"approved"});
   return reply(200,{activated:true,can_go_online:true,payout_setup:payoutSetup});
  }
  if(body.action==="reject"||body.action==="suspend"){
