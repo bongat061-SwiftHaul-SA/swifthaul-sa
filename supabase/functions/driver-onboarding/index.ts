@@ -76,7 +76,7 @@ Deno.serve(async(req:Request)=>{
  const licenceCode=text(form.get("licence_code"),5),licenceExpiry=text(form.get("licence_expiry"),10),vehicleType=text(form.get("vehicle_type"),30);
  const plate=text(form.get("registration_plate"),20),year=Number(text(form.get("vehicle_year"),4));
  const idNumber=text(form.get("id_number"),13),dob=text(form.get("date_of_birth"),10),passport=text(form.get("passport_number"),30),trn=text(form.get("traffic_register_number"),30);
- const prdp=["on","true"].includes(text(form.get("prdp_holder"),5)),gvm=Number(text(form.get("vehicle_gvm_kg"),8)),prdpCategory=text(form.get("prdp_category"),30),prdpExpiry=text(form.get("prdp_expiry"),10);
+ const prdp=true,gvm=Number(text(form.get("vehicle_gvm_kg"),8)),prdpCategory=text(form.get("prdp_category"),30),prdpExpiry=text(form.get("prdp_expiry"),10);
  const batchRaw=text(form.get("upload_batch_ids"),4000);let batchIds:string[]=[];
  try{batchIds=batchRaw?JSON.parse(batchRaw):[];}catch{return reply(400,{error:"invalid_upload_batch_ids"});}
  if(!Array.isArray(batchIds)||batchIds.length<1||batchIds.length>15||batchIds.some((id:any)=>typeof id!=="string"))return reply(400,{error:"required_document_uploads_missing"});
@@ -120,7 +120,7 @@ if(!["sa_citizen","foreign_national"].includes(identityType))return reply(400,{e
    .eq("driver_user_id",u.user.id).in("id",batchIds);
   if(batchError||!batchRows||batchRows.length!==batchIds.length||batchRows.some((row:any)=>row.upload_completed!==true||row.classification_status!=="pending_classification"))throw new Error("uploaded_document_batch_not_found_or_incomplete");
   const groupTypes:Record<string,string>={driver_licence:"drivers_licence",vehicle_registration:"vehicle_document",vehicle_licence_disc:"vehicle_licence_disc",prdp:"prdp",identity_personal:"id_document",residential_address:"proof_of_address",vehicle_insurance:"vehicle_insurance"};
-  const requiredGroups=["driver_licence","vehicle_registration","vehicle_licence_disc",...(prdp?["prdp"]:[])];
+  const requiredGroups=["driver_licence","vehicle_registration","vehicle_licence_disc","prdp"];
   const groups=new Set(batchRows.map((row:any)=>row.document_group));
   const missingGroups=requiredGroups.filter(group=>!groups.has(group));
   if(missingGroups.length)throw new Error("missing_required_upload_groups:"+missingGroups.join(","));
