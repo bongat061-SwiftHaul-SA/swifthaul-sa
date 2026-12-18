@@ -42,11 +42,22 @@ Deno.serve(async(req:Request)=>{
  }
  const raw=await req.text();if(raw.length>8000)return reply(413,{error:"request_too_large"});
  let b:Record<string,unknown>;try{b=JSON.parse(raw)}catch{return reply(400,{error:"invalid_json"})}
- const name=b.full_name??"",phone=b.phone??"",vehicle=b.vehicle_type??"",registration=b.vehicle_registration??"",expiry=b.license_expiry??"",emergencyName=b.emergency_contact_name??"",emergencyPhone=b.emergency_contact_phone??"";
- if(!valid(name,120)||!valid(phone,40)||!valid(registration,30)||!valid(emergencyName,120)||!valid(emergencyPhone,40)||(emergencyPhone!==""&&!/^\\+27[6-8][0-9]{8}$/.test(String(emergencyPhone).trim()))||!["","bike","bakkie","van","truck"].includes(String(vehicle))||!valid(expiry,10)||expiry&&!/^\d{4}-\d{2}-\d{2}$/.test(String(expiry)))return reply(400,{error:"check_profile_fields"});
- const {error:updateError}=await admin.from("driver_profiles").update({phone:String(phone).trim(),vehicle_type:vehicle||null,vehicle_registration:String(registration).trim().toUpperCase()||null,license_expiry:expiry||null,emergency_contact_name:String(emergencyName).trim()||null,emergency_contact_phone:String(emergencyPhone).trim()||null,updated_at:new Date().toISOString()}).eq("user_id",owner);
- if(updateError)return reply(500,{error:"driver_profile_save_failed"});
- const {error:userError}=await admin.from("user_profiles").update({full_name:String(name).trim(),phone:String(phone).trim(),updated_at:new Date().toISOString()}).eq("id",owner);
- if(userError)return reply(500,{error:"account_profile_sync_failed"});
+ const name=typeof b.full_name==="string"?b.full_name.trim():"",phone=typeof b.phone==="string"?b.phone.trim():"",vehicle=typeof b.vehicle_type==="string"?b.vehicle_type.trim():"",registration=typeof b.vehicle_registration==="string"?b.vehicle_registration.trim().toUpperCase():"",expiry=typeof b.license_expiry==="string"?b.license_expiry.trim():"",emergencyName=typeof b.emergency_contact_name==="string"?b.emergency_contact_name.trim():"",emergencyPhoneRaw=typeof b.emergency_contact_phone==="string"?b.emergency_contact_phone.trim():"";
+ if(!name||name.length>120)return reply(400,{error:"Enter your full name (maximum 120 characters)."});
+ if(phone.length<7||phone.length>30)return reply(400,{error:"Enter a valid phone number (7 to 30 characters)."});
+ if(!["bike","bakkie","van","truck"].includes(vehicle))return reply(400,{error:"Select a vehicle type."});
+ if(registration.length<3||registration.length>30)return reply(400,{error:"Enter a vehicle registration (3 to 30 characters)."});
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(expiry)||Number.isNaN(Date.parse(expiry))||new Date(expiry+"T00:00:00.000Z").toISOString().slice(0,10)!==expiry)return reply(400,{error:"Enter a valid licence expiry date."});
+ if(emergencyName.length>120)return reply(400,{error:"Emergency contact name must be 120 characters or fewer."});
+ if(emergencyPhoneRaw.length>40)return reply(400,{error:"Emergency contact number is too long."});
+ const emergencyPhone=emergencyPhoneRaw?emergencyPhoneRaw.replace(/[\s()-]/g,"").replace(/^0([6-8][0-9]{8})$/,"+27$1").replace(/^27([6-8][0-9]{8})$/,"+27$1"):"";
+ if(emergencyPhone&&!/^\+27[6-8][0-9]{8}$/.test(emergencyPhone))return reply(400,{error:"Enter the emergency contact as a South African mobile number, for example +27821234567."});
+ const {data:existingDriver,error:existingDriverError}=await admin.from("driver_profiles").select("user_id").eq("user_id",owner).maybeSingle();
+ if(existingDriverError)return reply(500,{error:"We couldn't check your driver profile. Please try again."});
+ if(!existingDriver)return reply(409,{error:"Your driver profile record is missing. Please contact SwiftHaul Support so we can restore it before saving these details."});
+ const {error:updateError}=await admin.from("driver_profiles").update({phone,vehicle_type:vehicle,vehicle_registration:registration,license_expiry:expiry,emergency_contact_name:emergencyName||null,emergency_contact_phone:emergencyPhone||null,updated_at:new Date().toISOString()}).eq("user_id",owner);
+ if(updateError){console.error("Driver account details save failed",updateError.message);return reply(500,{error:"Your driver details could not be saved. Please try again; if the problem continues, contact Support."});}
+ const {error:userError}=await admin.from("user_profiles").update({full_name:name,phone,updated_at:new Date().toISOString()}).eq("id",owner);
+ if(userError){console.error("Driver account profile sync failed",userError.message);return reply(500,{error:"Your driver details were saved, but your account profile could not be synchronised. Please contact Support."});}
  return reply(200,{saved:true});
 });
