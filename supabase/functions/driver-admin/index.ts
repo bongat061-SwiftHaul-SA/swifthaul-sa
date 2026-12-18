@@ -175,7 +175,7 @@ Deno.serve(async(req:Request)=>{
   if(!has(["drivers_licence","licence_front","licence_back"]))missing.push("Driver’s licence");
   if(!has(["vehicle_document","enatis_certificate"]))missing.push("Vehicle certificate");
   if(!has(["vehicle_licence_disc"]))missing.push("Vehicle licence disc");
-  if(profile.prdp_holder&&!has(["prdp"]))missing.push("PrDP");
+  if(!has(["prdp"]))missing.push("Valid PrDP (mandatory for every delivery driver)");
   if(missing.length)return reply(409,{error:"required_documents_not_approved",missing_documents:missing});
   const {error:updateError}=await admin.from("driver_profiles").update({onboarding_status:"approved",verification_status:"approved",is_online:false,availability_status:"offline"}).eq("user_id",driverId);
   if(updateError)return reply(500,{error:"driver_activation_failed"});
