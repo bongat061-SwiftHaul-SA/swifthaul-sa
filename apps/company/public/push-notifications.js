@@ -17,13 +17,12 @@
   }
   function mount(){
     if(document.body.dataset.guestPreview==='true'||!supported())return;
-    const account=document.querySelector('#settings, #account-details, #account-settings, [data-account-page], .account-settings');
-    if(!account)return;
+    const account=document.body;
     if(!button){
       const panel=document.createElement('section');
       panel.className='push-alert-settings';
       panel.setAttribute('aria-labelledby','push-alert-settings-title');
-      panel.style.cssText='margin-top:18px;padding:18px;border:1px solid var(--line,#dfe6e2);border-radius:14px;background:rgba(127,139,153,.06);display:grid;gap:10px';
+      panel.style.cssText='display:none!important';
       const heading=document.createElement('h3');
       heading.id='push-alert-settings-title';
       heading.textContent='Delivery notifications';
