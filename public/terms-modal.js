@@ -68,10 +68,10 @@
   });
   content.addEventListener('scroll',updateReadState,{passive:true});
   document.addEventListener('click',async event=>{
-    const link=event.target.closest('#terms-acceptance a[href], #privacy-acceptance a[href]');
+    const link=event.target.closest('#terms-acceptance a[href], #privacy-acceptance a[href], .booking-review-consent .booking-terms-link, .booking-general-terms-block > a[href]');
     if(!link)return;
-    const wrapper=link.closest('#terms-acceptance, #privacy-acceptance');
-    const type=wrapper?.id==='privacy-acceptance'?'privacy':'terms';
+    const wrapper=link.closest('#terms-acceptance, #privacy-acceptance, .booking-review-consent, .booking-general-terms-block');
+    const type=wrapper?.id==='privacy-acceptance'?'privacy':wrapper?.classList.contains('booking-review-consent')?'protection':'terms';
     const input=wrapper?.querySelector('input[type="checkbox"]');
     if(!input)return;
     let url;
@@ -81,11 +81,13 @@
     event.stopImmediatePropagation();
     activeInput=input;activeType=type;readyToAccept=false;
     const app=document.body.dataset.app==='driver'?'DRIVER':'CUSTOMER';
-    const title=type==='privacy'?'POPIA PRIVACY NOTICE':'TERMS & CONDITIONS / EULA';
+    const title=type==='privacy'?'POPIA PRIVACY NOTICE':type==='protection'?'CUSTOMER PROTECTION & HANDLING TERMS':'TERMS & CONDITIONS / EULA';
     dialog.querySelector('[data-legal-heading]').textContent='SWIFTHAUL//SA · '+app+' · '+title;
     footerLabelText.textContent=type==='privacy'
       ?'I have read and acknowledge this POPIA Privacy Notice and how my personal information is handled.'
-      :'I have read and agree to the End User License Agreement and applicable Terms and Conditions.';
+      :type==='protection'
+        ?'I have read and agree to the Customer Protection & Handling Terms and Conditions.'
+        :'I have read and agree to the SwiftHaul Terms and Conditions, including pricing and booking rules.';
     foot.hidden=false;footerLabel.hidden=true;acceptedNote.hidden=true;progress.hidden=false;
     progress.textContent='Read the entire document to the end to unlock acceptance.';
     footerCheckbox.checked=Boolean(input.checked);footerCheckbox.disabled=true;
