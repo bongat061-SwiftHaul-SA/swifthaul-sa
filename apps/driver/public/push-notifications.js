@@ -17,23 +17,21 @@
   }
   function mount(){
     if(document.body.dataset.guestPreview==='true'||!supported())return;
-    const account=document.querySelector('.topbar .account');
+    const account=document.body;
     if(!account)return;
     if(!button){
       button=document.createElement('button');
       button.type='button';button.className='quiet push-alert-toggle';
       button.textContent='Enable alerts';
-      button.style.cssText='margin-right:8px;white-space:nowrap';
+      button.style.cssText='display:none!important';
       status=document.createElement('span');status.className='push-alert-status';status.setAttribute('role','status');status.setAttribute('aria-live','polite');
       button.addEventListener('click',enable);
       testButton=document.createElement('button');
       testButton.type='button';testButton.className='quiet push-alert-test';
       testButton.textContent='Send test alert';
-      testButton.style.cssText='margin-right:8px;white-space:nowrap';
+      testButton.style.cssText='display:none!important';
       testButton.addEventListener('click',sendTest);
-      account.insertBefore(button,account.querySelector('#sign-out')||account.firstChild);
-      account.insertBefore(testButton,account.querySelector('#sign-out')||null);
-      account.append(status);
+      const hiddenPanel=document.createElement('div');hiddenPanel.className='push-alert-settings';hiddenPanel.style.cssText='display:none!important';hiddenPanel.append(button,testButton,status);account.append(hiddenPanel);
     }
     button.hidden=false;
     testButton.hidden=Notification.permission!=='granted';
